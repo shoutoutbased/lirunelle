@@ -4,13 +4,11 @@
    ============================================================ */
 window.PROMO_CONFIG = {
   enabled: true,
-  proposedLabel: "Proposed · pending approval",
 
   // Welcome offer: every visitor unlocks the same best welcome offer
   // (via the inline welcome reveal or by finishing Heart Tap).
   bestOfferPercent: 10,
   bestOfferLabel: "10% off",
-  bestOfferCode: "[CODE TBD]",
 
   // Gift boxes in the welcome reveal are unlabeled on purpose: the boxes do not
   // represent different prizes, and the reveal never claims odds or randomness.
@@ -26,11 +24,11 @@ window.PROMO_CONFIG = {
     // Only used when allowStacking is ON.
     gameOfferPercent: 5,
     gameOfferLabel: "5% off",
-    gameOfferCode: "[GAME CODE TBD]"
+    gameOfferCode: ""
   },
 
   // Email signup offer (Josh: signing up for email updates unlocks 10% off)
-  emailSignup: { enabled: true, percent: 10, label: "10% off", code: "[EMAIL CODE TBD]" },
+  emailSignup: { enabled: true, percent: 10, label: "10% off", code: "" },
 
   // Multi-buy tiers: total quantity of pendants + engraved necklaces in the cart.
   multiBuy: {
@@ -48,7 +46,7 @@ window.PROMO_CONFIG = {
   },
 
   // Optional add-on (upsell). Price not known: placeholder, not added to totals.
-  giftPackaging: { enabled: true, priceLabel: "[Price TBD]" },
+  giftPackaging: { enabled: false, priceLabel: "" },
 
   /* DISCOUNT COMBINATION RULE (default):
      - Order-level offers (welcome / Heart Tap / email signup) never stack with

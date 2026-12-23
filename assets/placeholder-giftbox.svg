@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Placeholder illustration of a gift box">
-  <defs><linearGradient id="bb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#f1e4e2"/></linearGradient></defs>
-  <rect x="80" y="170" width="240" height="160" rx="8" fill="url(#bb)" stroke="#d9c7c3"/>
-  <rect x="66" y="140" width="268" height="40" rx="8" fill="#fff" stroke="#d9c7c3"/>
-  <rect x="186" y="140" width="28" height="190" fill="#8e2f45" opacity=".85"/>
-  <path d="M200 140 C170 100 120 104 132 132 C140 150 180 146 200 140 C220 146 260 150 268 132 C280 104 230 100 200 140Z" fill="none" stroke="#8e2f45" stroke-width="8" stroke-linejoin="round" opacity=".85"/>
-</svg>

@@ -77,8 +77,8 @@
       var count = document.querySelector("[data-char-count]");
       var max = parseInt(input.getAttribute("maxlength") || "0", 10);
       var update = function () {
-        if (prev) prev.textContent = input.value.trim() || "Your engraving preview";
-        if (count && max) count.textContent = input.value.length + " / " + max + " characters (limit placeholder)";
+        if (prev) prev.textContent = input.value.trim() || "Your engraving";
+        if (count && max) count.textContent = input.value.length + " / " + max + " characters ";
       };
       input.addEventListener("input", update); update();
     }

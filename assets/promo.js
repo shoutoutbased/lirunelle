@@ -91,10 +91,10 @@
     var ws = welcomeStatus();
     var html = "";
     if (ws === "active") {
-      html = '<span class="offer-heart">' + HEART + '</span><span>Welcome offer: <b>' + esc(C.bestOfferLabel) + '</b> · code <b>' + esc(C.bestOfferCode) + '</b></span>' +
+      html = '<span class="offer-heart">' + HEART + '</span><span>Welcome offer: <b>' + esc(C.bestOfferLabel) + '</b> · applied automatically in your cart</span>' +
              '<span class="offer-timer">ends in <span data-offer-timer>' + fmt(state.welcomeExpiresAt - now()) + '</span></span>';
     } else if (emailUnlocked()) {
-      html = '<span class="offer-heart">' + HEART + '</span><span>Email signup offer: <b>' + esc(E.label) + '</b> · code <b>' + esc(E.code) + '</b></span>';
+      html = '<span class="offer-heart">' + HEART + '</span><span>Email signup offer: <b>' + esc(E.label) + '</b> · applied automatically in your cart</span>';
     }
     if (html && C.stackingMode !== "stack" && ws === "active" && emailUnlocked()) html += '<span class="offer-note">Best single offer applies</span>';
     strip.innerHTML = html ? '<div class="wrap offer-inner">' + html + '</div>' : "";
@@ -145,7 +145,6 @@
           '<button type="submit" class="btn btn-primary btn-block">Reveal my offer</button>' +
         '</form>' +
         '<p class="small muted" id="welcome-consent">By signing up, you agree to receive occasional emails from Lirunelle. Unsubscribe anytime.</p>' +
-        '<p class="small muted">Draft form: your email is not sent or stored anywhere.</p>' +
         '<button type="button" class="promo-skip" data-welcome-dismiss>No thanks</button>' +
       '</div>' +
       '<div data-welcome-result hidden></div>' +
@@ -222,8 +221,8 @@
         '<p class="eyebrow">Your welcome offer</p>' +
         '<h2>You unlocked <span class="placeholder-text">' + esc(C.bestOfferLabel) + '</span></h2>' +
         '<p class="muted">Every visitor who opens a welcome gift unlocks this same best welcome offer.</p>' +
-        '<div class="offer-code">Code: <b>' + esc(C.bestOfferCode) + '</b> · ends in <b data-welcome-timer>' + fmt(state.welcomeExpiresAt - now()) + '</b></div>' +
-        '<p class="small muted">This ' + C.offerMinutes + '-minute window starts now and does not restart after it ends. Draft: no discount is applied yet.</p>' +
+        '<div class="offer-code">Applied automatically in your cart · ends in <b data-welcome-timer>' + fmt(state.welcomeExpiresAt - now()) + '</b></div>' +
+        '<p class="small muted">This ' + C.offerMinutes + '-minute window starts now and does not restart after it ends.</p>' +
         '<button type="button" class="btn btn-primary" data-welcome-dismiss>Continue browsing</button></div></div>';
     } else {
       box.innerHTML = '<div class="welcome-result"><div class="reveal-heart ended">' + HEART + '</div><div><h2>Your welcome offer has ended</h2>' +
@@ -303,7 +302,7 @@
     if (C.allowStacking) {
       var gs = unlockGameOffer();
       body = gs === "active"
-        ? '<h3>You unlocked <span class="placeholder-text">' + esc(C.game.gameOfferLabel) + '</span></h3><div class="offer-code">Code: <b>' + esc(C.game.gameOfferCode) + '</b></div>'
+        ? '<h3>You unlocked <span class="placeholder-text">' + esc(C.game.gameOfferLabel) + '</span></h3><div class="offer-code">Applied automatically in your cart</div>'
         : '<h3>Your game offer has ended</h3>';
     } else {
       var before = welcomeStatus();
@@ -311,9 +310,9 @@
       if (ws === "active") {
         body = '<p class="eyebrow">' + (before === "none" ? "Welcome offer unlocked" : "Your welcome offer is active") + '</p>' +
           '<h3><span class="placeholder-text">' + esc(C.bestOfferLabel) + '</span></h3>' +
-          '<div class="offer-code">Code: <b>' + esc(C.bestOfferCode) + '</b> · ends in <b data-game-offer-timer>' + fmt(state.welcomeExpiresAt - now()) + '</b></div>' +
+          '<div class="offer-code">Applied automatically in your cart · ends in <b data-game-offer-timer>' + fmt(state.welcomeExpiresAt - now()) + '</b></div>' +
           '<p class="small muted">' + (before === "none" ? 'This is the same best welcome offer every visitor can reveal. ' : 'Playing does not add a second discount or extend the timer. ') +
-          'The ' + C.offerMinutes + '-minute window does not restart after it ends. Draft: no discount is applied yet.</p>';
+          'The ' + C.offerMinutes + '-minute window does not restart after it ends.</p>';
       } else {
         body = '<h3>Thanks for playing!</h3><p class="muted">Your welcome offer has ended. It does not restart.</p>';
       }
@@ -362,8 +361,8 @@
           : '<p class="small muted">Only the best single offer applies: <b>' + esc(info.applied.label) + '</b>. Offers are not combined.</p>';
       }
       emailBox.innerHTML = '<div class="email-copy"><p class="eyebrow">Email updates</p><h3>You unlocked ' + esc(E.label) + '</h3>' +
-        '<div class="offer-code">Code: <b>' + esc(E.code) + '</b></div>' + extra +
-        '<p class="small muted">Draft: your email was not sent or saved anywhere.</p></div>';
+        '<div class="offer-code">Applied automatically in your cart</div>' + extra +
+        '</div>';
     } else {
       emailBox.innerHTML = '<div class="email-copy"><p class="eyebrow">Email updates</p><h3>Sign up for email updates and unlock ' + esc(E.label) + '</h3>' +
         '<p class="muted small">Occasional new arrivals and seasonal edits. Unsubscribe anytime.</p></div>' +
@@ -371,7 +370,7 @@
         '<input id="email-signup-input" type="email" placeholder="Email address" autocomplete="off">' +
         '<button class="btn btn-primary" type="submit">Sign up</button>' +
         '<p class="small placeholder-text email-error" data-email-error hidden>Please enter a valid email address.</p>' +
-        '<p class="small muted email-draft-note">Draft form: emails are not sent or stored yet.</p></form>';
+        '</form>';
     }
   }
 
