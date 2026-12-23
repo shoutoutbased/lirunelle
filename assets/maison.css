@@ -362,3 +362,34 @@ html,body{overflow-x:clip}
 .gift-pick .gift-lid{flex:0 0 17px;height:17px;width:92%;margin-bottom:3px}
 .gift-pick .gift-body{flex:0 0 58px;height:58px;width:82%;margin-top:0}
 .draft-note{color:#b9b1a4}
+
+
+/* ---------- phone layout: keep hero centered, open up engraving form ---------- */
+.hero-grid{grid-template-columns:minmax(0,1fr)}
+.hero-grid > *{min-width:0;max-width:100%}
+.hero h1{font-size:clamp(2.6rem,12.4vw,7.5rem)}
+@media (max-width:759px){.hero h1 .indent{padding-left:0}}
+@media (max-width:759px){
+  .hero-stage{
+    width:100vw;
+    max-width:100vw;
+    margin-left:calc(50% - 50vw);
+    margin-right:calc(50% - 50vw);
+  }
+}
+.personalize{
+  border:0;
+  border-top:1px solid var(--line);
+  border-bottom:1px solid var(--line);
+  border-radius:0;
+  background:transparent;
+  padding:2rem 0 1.8rem;
+  margin:2.2rem 0 2rem;
+}
+.personalize .field label{margin-bottom:.9rem}
+.personalize .field input{padding:1.05rem 0}
+.engrave-preview{margin-top:1.5rem;padding:2.6rem 1.2rem}
+.personalize .small{margin-top:1rem !important}
+.buy-row{gap:1rem;margin-top:2.2rem}
+.product-info .price{margin:.45rem 0 1.5rem}
+.product-desc{margin-bottom:.4rem;line-height:1.7}
