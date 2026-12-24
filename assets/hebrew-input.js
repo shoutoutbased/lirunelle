@@ -65,7 +65,11 @@
     ryan: "ראיין", samantha: "סמנתה", samuel: "סמואל", sara: "שרה", sarah: "שרה",
     sophia: "סופיה", sophie: "סופי", stephanie: "סטפני", steven: "סטיבן",
     susan: "סוזן", thomas: "תומאס", victoria: "ויקטוריה", william: "ויליאם",
-    zoe: "זואי"
+    zoe: "זואי",
+    bella: "בלה", stella: "סטלה", tessa: "טסה", vanessa: "ונסה", alyssa: "אליסה",
+    kayla: "קיילה", layla: "ליילה", tina: "טינה", nina: "נינה", luna: "לונה",
+    carla: "קרלה", paula: "פולה", aria: "אריה", mila: "מילה", nora: "נורה",
+    sienna: "סיינה", brianna: "בריאנה", alana: "אלנה", charlotte: "שרלוט"
   };
 
   function transliterateWord(raw) {
@@ -76,6 +80,10 @@
     function peek(n) { return w.slice(i, i + (n || 1)); }
     function take(n) { var s = w.slice(i, i + n); i += n; return s; }
     function vowel(ch) { return "aeiouy".indexOf(ch) >= 0; }
+    function skipDoubled() {
+      var prev = w.charAt(i - 1);
+      while (i < w.length && w.charAt(i) === prev && !vowel(prev)) i++;
+    }
     if (peek(2) === "kn") take(1);
     while (i < w.length) {
       var two = peek(2), three = peek(3), ch = peek(1), next = peek(2).charAt(1) || "";
@@ -95,7 +103,11 @@
       if (two === "ai" || two === "ay" || two === "ei" || two === "ey") { out += "יי"; take(2); continue; }
       if (two === "oy" || two === "oi") { out += "וי"; take(2); continue; }
       if (two === "ow" || two === "ou") { out += "או"; take(2); continue; }
-      if (ch === "a") { if (!out) out += "א"; take(1); continue; }
+      if (ch === "a") {
+        if (!out) out += "א";
+        else if (i === w.length - 1 || (i === w.length - 2 && next === "h")) out += "ה";
+        take(1); continue;
+      }
       if (ch === "e") {
         if (!out) out += "א";
         else if (i === w.length - 1) { take(1); continue; }
@@ -103,26 +115,26 @@
       }
       if (ch === "i" || ch === "y") { out += "י"; take(1); continue; }
       if (ch === "o" || ch === "u") { out += "ו"; take(1); continue; }
-      if (ch === "b") { out += "ב"; take(1); continue; }
-      if (ch === "c") { out += (next === "e" || next === "i" || next === "y") ? "ס" : "ק"; take(1); continue; }
-      if (ch === "d") { out += "ד"; take(1); continue; }
-      if (ch === "f") { out += "פ"; take(1); continue; }
-      if (ch === "g") { out += (next === "e" || next === "i" || next === "y") ? "ג׳" : "ג"; take(1); continue; }
+      if (ch === "b") { out += "ב"; take(1); skipDoubled(); continue; }
+      if (ch === "c") { out += (next === "e" || next === "i" || next === "y") ? "ס" : "ק"; take(1); skipDoubled(); continue; }
+      if (ch === "d") { out += "ד"; take(1); skipDoubled(); continue; }
+      if (ch === "f") { out += "פ"; take(1); skipDoubled(); continue; }
+      if (ch === "g") { out += (next === "e" || next === "i" || next === "y") ? "ג׳" : "ג"; take(1); skipDoubled(); continue; }
       if (ch === "h") { if (!out) out += "ה"; take(1); continue; }
       if (ch === "j") { out += "ג׳"; take(1); continue; }
-      if (ch === "k") { out += "ק"; take(1); continue; }
-      if (ch === "l") { out += "ל"; take(1); continue; }
-      if (ch === "m") { out += "מ"; take(1); continue; }
-      if (ch === "n") { out += "נ"; take(1); continue; }
-      if (ch === "p") { out += "פ"; take(1); continue; }
+      if (ch === "k") { out += "ק"; take(1); skipDoubled(); continue; }
+      if (ch === "l") { out += "ל"; take(1); skipDoubled(); continue; }
+      if (ch === "m") { out += "מ"; take(1); skipDoubled(); continue; }
+      if (ch === "n") { out += "נ"; take(1); skipDoubled(); continue; }
+      if (ch === "p") { out += "פ"; take(1); skipDoubled(); continue; }
       if (ch === "q") { out += "ק"; take(1); continue; }
-      if (ch === "r") { out += "ר"; take(1); continue; }
-      if (ch === "s") { out += "ס"; take(1); continue; }
-      if (ch === "t") { out += "ט"; take(1); continue; }
+      if (ch === "r") { out += "ר"; take(1); skipDoubled(); continue; }
+      if (ch === "s") { out += "ס"; take(1); skipDoubled(); continue; }
+      if (ch === "t") { out += "ט"; take(1); skipDoubled(); continue; }
       if (ch === "v") { out += "ו"; take(1); continue; }
       if (ch === "w") { out += "ו"; take(1); continue; }
       if (ch === "x") { out += "קס"; take(1); continue; }
-      if (ch === "z") { out += "ז"; take(1); continue; }
+      if (ch === "z") { out += "ז"; take(1); skipDoubled(); continue; }
       take(1);
     }
     return tidy(out.replace(/מ$/g, "ם").replace(/נ$/g, "ן").replace(/פ$/g, "ף").replace(/כ$/g, "ך").replace(/צ$/g, "ץ"));
