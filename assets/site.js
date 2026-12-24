@@ -102,10 +102,10 @@
     var styleCatalog = [
       { id: "horizontal-bar", name: "Horizontal bar", cover: "assets/horizontal-bar-gold.jpg", price: "$99" },
       { id: "birthstone-bar", name: "Horizontal bar with birthstone", cover: "assets/horizontal-bar-birthstone-gold.jpg", price: "" },
-      { id: "vertical-bar", name: "Vertical bar", cover: "assets/covers/vertical-bar.png", price: "" },
-      { id: "disc", name: "Disc", cover: "assets/covers/disc.png", price: "" },
-      { id: "square", name: "Square", cover: "assets/covers/square.png", price: "" },
-      { id: "heart", name: "Heart", cover: "assets/covers/heart.png", price: "" },
+      { id: "vertical-bar", name: "Vertical bar", cover: "assets/covers/vertical-bar.png", price: "$99" },
+      { id: "disc", name: "Disc", cover: "assets/covers/disc.png", price: "$99" },
+      { id: "square", name: "Square", cover: "assets/covers/square.png", price: "$99" },
+      { id: "heart", name: "Heart", cover: "assets/covers/heart.png", price: "$99" },
       { id: "heart-pendant", name: "Heart pendant", cover: "assets/covers/heart-pendant.png", price: "" },
       { id: "coin-pendant", name: "Coin pendant", cover: "assets/covers/coin-pendant.png", price: "" },
       { id: "rectangle-pendant", name: "Rectangle pendant", cover: "assets/covers/rectangle-pendant.png", price: "" },
@@ -214,6 +214,10 @@
     }
 
     // Style chosen on the picker
+    var isPriced = function (style) {
+      var list = (window.PRICING && window.PRICING.pricedStyles) || ["horizontal-bar"];
+      return list.indexOf(style) >= 0;
+    };
     var styleNames = {
       "horizontal-bar": "Horizontal bar",
       "birthstone-bar": "Horizontal bar with birthstone",
@@ -259,7 +263,7 @@
       if (styleInput) styleInput.value = requestedStyle;
       var photos = document.querySelector("[data-bar-photos]");
       if (photos) photos.hidden = requestedStyle !== "horizontal-bar";
-      var priced = requestedStyle === "horizontal-bar";
+      var priced = isPriced(requestedStyle);
       var price = document.querySelector("[data-bar-price]");
       var note = document.querySelector("[data-price-note]");
       if (price) price.hidden = !priced;
@@ -336,7 +340,7 @@
         summary.innerHTML = rows.join("");
         summary.hidden = !rows.length;
         var buy = document.querySelector("[data-buy-row]");
-        var pricedPiece = (document.body.getAttribute("data-style") || "horizontal-bar") === "horizontal-bar";
+        var pricedPiece = isPriced(document.body.getAttribute("data-style") || "horizontal-bar");
         if (buy) buy.hidden = !finished || !pricedPiece;
         var unpriced = document.querySelector("[data-unpriced-note]");
         if (unpriced) unpriced.hidden = !finished || pricedPiece;

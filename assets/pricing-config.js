@@ -8,5 +8,15 @@ window.PRICING = {
   currency: "USD",
   products: {
     engraved: { name: "Personalized Engraved Necklace", price: 99 }
+  },
+  /* Styles sold at the engraved price. Approved by Josh on Dec 24, 2026:
+     Jeweliful charges the same for these as for the horizontal bar. */
+  pricedStyles: ["horizontal-bar", "vertical-bar", "disc", "square", "heart"],
+  styleNames: {
+    "horizontal-bar": "Horizontal bar necklace",
+    "vertical-bar": "Vertical bar necklace",
+    "disc": "Disc necklace",
+    "square": "Square necklace",
+    "heart": "Heart necklace"
   }
 };
