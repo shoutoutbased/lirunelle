@@ -42,7 +42,11 @@ window.PRICING = {
       MULTI15: { percent: 15, min: 138 },
       MULTI20: { percent: 20, min: 207 }
     },
-    multiBuy: [ { qty: 3, code: "MULTI20" }, { qty: 2, code: "MULTI15" } ]
+    multiBuy: [ { qty: 3, code: "MULTI20" }, { qty: 2, code: "MULTI15" } ],
+    /* The checkout server (checkout-server/worker.js). When this is set, the
+       whole cart pays in one Stripe checkout and multi-buy counts any mix of
+       pieces. Empty = each piece uses its own payment link, as before. */
+    serverUrl: ""
   },
   /* Styles on sale. */
   pricedStyles: ["horizontal-bar", "vertical-bar", "disc", "square", "heart",

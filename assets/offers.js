@@ -148,6 +148,37 @@
     if (d.save > 0) return t + ". " + esc(d.code) + " is already filled in.";
     return t + ".";
   }
+  var SERVER = /^https:\/\/[a-z0-9.-]+(\/[A-Za-z0-9._\/-]*)?$/i.test(CO.serverUrl || "") ? CO.serverUrl.replace(/\/$/, "") : "";
+  /* With the checkout server, multi-buy counts every piece in the cart. */
+  function cartDeal(c) {
+    var sub = c.lines.reduce(function (n, l) { return n + l.qty * linePrice(l.options); }, 0);
+    var auto = null;
+    (CO.multiBuy || []).forEach(function (t) { if (!auto && c.engraved >= t.qty && saving(t.code, sub) > 0) auto = t.code; });
+    var typed = typedCode(), autoSave = auto ? saving(auto, sub) : 0;
+    if (typed && CODES[typed]) {
+      var ts = saving(typed, sub);
+      if (ts >= autoSave && ts > 0) return { code: typed, save: ts, kind: "typed", beat: auto };
+      if (auto) return { code: auto, save: autoSave, kind: "multi", beat: typed };
+      return { code: typed, save: 0, kind: "short" };
+    }
+    if (typed) return auto ? { code: auto, save: autoSave, kind: "multi", unknown: typed } : { code: "", save: 0, kind: "unknown" };
+    return auto ? { code: auto, save: autoSave, kind: "multi" } : { code: "", save: 0, kind: "" };
+  }
+  function goServer(btn) {
+    var c = cart();
+    if (!c.lines.length) return;
+    var lines = [];
+    c.lines.forEach(function (l) { var o = cleanOptions(l.options); lines.push({ qty: l.qty, style: o.style || "horizontal-bar", metal: o.metal, chainStyle: o.chainStyle, chainLength: o.chainLength, font: o.font, name: o.name, birthMonth: o.birthMonth, giftMessage: o.giftMessage, design: o.design }); });
+    btn.setAttribute("aria-busy", "true"); btn.textContent = "Opening secure checkout…";
+    fetch(SERVER + "/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: lines, code: typedCode() }) })
+      .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.url || d.url.indexOf("https://checkout.stripe.com/") !== 0) throw new Error(d.error || "checkout"); return d; }); })
+      .then(function (d) { location.href = d.url; })
+      .catch(function () {
+        btn.removeAttribute("aria-busy"); btn.textContent = "Checkout";
+        var note = document.querySelector("[data-checkout-note]");
+        if (note) note.textContent = "Checkout didn't open. Please try again in a moment.";
+      });
+  }
   function linePayUrl(line) { return payUrl(line.options, lineDeal(line).code); }
 
   function cart() {
@@ -261,8 +292,8 @@
         '<p class="price" style="margin:.35rem 0 0">' + money(linePrice(line.options)).replace(".00", "") + ' <span class="price-status">' + esc(P.statusLabel) + '</span></p>' +
         '<div class="cart-line-actions"><div class="qty"><button type="button" data-line="' + index + '" data-d="-1" aria-label="Decrease quantity">−</button><span>' + line.qty + '</span><button type="button" data-line="' + index + '" data-d="1" aria-label="Increase quantity">+</button></div>' +
         '<button type="button" class="promo-skip" data-remove-line="' + index + '">Remove</button></div>' +
-        (linePayUrl(line) && c.lines.length > 1 ? '<a class="btn btn-primary cart-pay" href="' + esc(linePayUrl(line)) + '">Checkout this piece</a>' : '') +
-        (linePayUrl(line) && line.qty > 1 ? '<p class="small muted" style="margin:.4rem 0 0">' + qtyNote(line) + '</p>' : '') +
+        (!SERVER && linePayUrl(line) && c.lines.length > 1 ? '<a class="btn btn-primary cart-pay" href="' + esc(linePayUrl(line)) + '">Checkout this piece</a>' : '') +
+        (!SERVER && linePayUrl(line) && line.qty > 1 ? '<p class="small muted" style="margin:.4rem 0 0">' + qtyNote(line) + '</p>' : '') +
         '</div></div>');
     });
     if (c.gift && C.giftPackaging.enabled) {
@@ -291,7 +322,7 @@
     if (r.bundleType === "bogo" && r.bundleSave > 0) names.push("Bundle");
     if (r.bundleType === "multi" && r.bundleSave > 0) names.push("Multi-buy");
     if (r.orderSave > 0 && r.order.best) names.push(r.order.best.name.replace(" offer", ""));
-    var deals = r.c.lines.map(lineDeal);
+    var deals = SERVER ? [cartDeal(r.c)] : r.c.lines.map(lineDeal);
     var dealSave = deals.reduce(function (n, d) { return n + d.save; }, 0);
     names = [];
     deals.forEach(function (d) { if (d.save > 0 && names.indexOf(d.code) < 0) names.push(d.code); });
@@ -339,7 +370,7 @@
     });
     var hint = document.createElement("p");
     hint.className = "small muted promo-hint";
-    hint.textContent = "Buy 2 of the same piece and save 15%, or 3 or more and save 20%.";
+    hint.textContent = SERVER ? "Buy any 2 pieces and save 15%, or 3 or more and save 20%." : "Buy 2 of the same piece and save 15%, or 3 or more and save 20%.";
     var total = document.querySelector("[data-cart-total]");
     if (total && total.parentNode) total.parentNode.parentNode.insertBefore(hint, total.parentNode.nextSibling);
   }
@@ -351,6 +382,15 @@
     if (!main || !off || !note) return;
     var lines = r.c.lines;
     var live = lines.length > 0 && lines.every(function (l) { return !!payUrl(l.options); });
+    if (SERVER && lines.length) {
+      main.hidden = false; off.hidden = true; main.href = "#checkout";
+      if (!main.getAttribute("data-server")) {
+        main.setAttribute("data-server", "1");
+        main.addEventListener("click", function (e) { e.preventDefault(); goServer(main); });
+      }
+      note.textContent = "You'll pay securely on Stripe, all pieces together, with your engraving details already filled in.";
+      return;
+    }
     main.hidden = !live || lines.length !== 1;
     off.hidden = live;
     if (live && lines.length === 1) main.href = linePayUrl(lines[0]);
