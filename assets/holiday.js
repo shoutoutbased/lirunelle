@@ -11,13 +11,13 @@
   css.textContent =
     ".holiday-line{background:#7a1e1e;color:#fbf6ee;text-align:center;font-size:.82rem;letter-spacing:.04em;padding:.45rem 1rem;line-height:1.3}" +
     ".hat-l{position:relative;display:inline-block}" +
-    ".hat-l svg{position:absolute;left:-.42em;top:-.78em;width:1.15em;height:1.15em;transform:rotate(-14deg);pointer-events:none}" +
+    ".hat-l svg{position:absolute;left:-.5em;top:-1.05em;width:1.6em;height:1.6em;transform:rotate(-16deg);pointer-events:none;overflow:visible}" +
     ".holiday-snow{position:fixed;inset:0;pointer-events:none;z-index:15}";
   document.head.appendChild(css);
 
   var HAT = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M8 46 C14 22 30 8 50 12 C44 18 46 30 52 40 Z" fill="#b3262d"/>' +
     '<path d="M50 12 C44 18 46 30 52 40" fill="none" stroke="#8c1b21" stroke-width="2"/>' +
-    '<rect x="4" y="42" width="52" height="11" rx="5.5" fill="#fbf6ee"/><circle cx="53" cy="41" r="6.5" fill="#fbf6ee"/></svg>';
+    '<rect x="4" y="42" width="52" height="11" rx="5.5" fill="#ffffff" stroke="#d8cdbf" stroke-width="1.5"/><circle cx="53" cy="41" r="6.5" fill="#ffffff" stroke="#d8cdbf" stroke-width="1.5"/></svg>';
 
   function dress() {
     var brand = document.querySelector(".site-header .brand");
