@@ -607,3 +607,81 @@ body.section-men .viewer-stage{background:#fff}
 .style-card img{height:auto}
 /* the chain fades out behind the caption */
 .viewer-stage canvas{-webkit-mask-image:linear-gradient(#0000 15%,#000 34%);mask-image:linear-gradient(#0000 15%,#000 34%)}
+
+
+/* ---------- gift card ---------- */
+.gift-card-box{display:grid;grid-template-columns:minmax(0,18rem) 1fr;gap:1.6rem;align-items:center;border-radius:28px}
+.gift-card-preview{width:100%;height:auto;border-radius:16px;box-shadow:0 14px 34px rgba(48,38,28,.12)}
+.gift-steps ol{padding-left:1.2rem;display:grid;gap:.4rem}
+.gift-actions{display:flex;flex-wrap:wrap;gap:.6rem;margin:1rem 0}
+.gift-form{border-radius:28px}
+.gift-grid{display:grid;grid-template-columns:1fr 1fr;gap:.9rem 1rem;margin-bottom:1.2rem}
+.gift-grid label{display:grid;gap:.35rem;font-size:.92rem;color:var(--ink-2)}
+.gift-grid .gift-wide{grid-column:1/-1}
+.gift-grid input,.gift-grid select,.gift-grid textarea{font:inherit;padding:.8rem 1rem;border:0;border-radius:18px;background:#fff;box-shadow:0 6px 18px rgba(48,38,28,.06);color:var(--ink)}
+.cart-pay{margin-top:.7rem;display:inline-block}
+@media (max-width:640px){.gift-card-box{grid-template-columns:1fr}.gift-grid{grid-template-columns:1fr}}
+
+/* ---------- one-page designer ---------- */
+.page-designer .designer-stage{position:sticky;top:5.5rem;align-self:start}
+.viewer-badge{position:absolute;left:1rem;bottom:.8rem;margin:0;font-size:.75rem;padding:.25rem .6rem;border-radius:999px;background:rgba(28,25,23,.06);color:var(--ink-2);pointer-events:none}
+.engrave-mode{display:inline-flex;gap:.3rem;padding:.3rem;border-radius:999px;background:#efe8de;margin:.6rem 0 1rem}
+.mode-btn{border:0;background:transparent;border-radius:999px;padding:.6rem 1.05rem;font:inherit;font-size:.92rem;cursor:pointer;color:var(--ink)}
+.mode-btn[aria-pressed="true"]{background:#1c1917;color:#fffdfb}
+.name-first input{font-size:1.25rem;padding:1rem 1.2rem}
+.name-first .char-count{display:flex;justify-content:space-between;gap:1rem;font-size:.85rem;color:var(--muted);margin:0}
+.design-box{display:grid;gap:.7rem;margin-bottom:1rem;justify-items:start}
+.design-pick{cursor:pointer}
+.design-preview{background:#1c1917;border-radius:18px;padding:.6rem;max-width:12rem}
+.design-mask{display:block;width:100%;height:auto;border-radius:12px;filter:invert(1)}
+.visually-hidden{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.choice-table-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.55rem}
+.style-group{margin:1rem 0 .45rem;font-size:.8rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.style-choice{position:relative;display:grid;gap:.15rem;align-content:center}
+.style-choice .style-name{font-weight:500}
+.style-choice .style-price{font-size:.82rem;opacity:.75}
+.style-badge{position:absolute;top:.5rem;right:.7rem;font-size:.7rem;padding:.1rem .45rem;border-radius:999px;background:#b08d57;color:#fff}
+.home-feature{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin:2.5rem auto}
+.feature-card{background:#fff;border-radius:28px;padding:1.6rem;box-shadow:0 12px 30px rgba(48,38,28,.06)}
+.feature-card h2{margin:.2rem 0 .5rem}
+@media (max-width:759px){
+  .page-designer .designer-stage{position:static}
+  .choice-table-3{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .home-feature{grid-template-columns:1fr}
+}
+.design-box[hidden],.name-field[hidden],.design-preview[hidden]{display:none}
+
+/* ---- Dec 24: product photo first, materials, shop ---- */
+.product-photo{margin:0 0 1.2rem;background:var(--paper,#f7f3ec);border:1px solid var(--line)}
+.product-photo img{display:block;width:100%;height:auto}
+.product-photo figcaption{font-size:.72rem;color:var(--muted);padding:.6rem .9rem;border-top:1px solid var(--line)}
+.product-photo[hidden],.stage-label[hidden]{display:none}
+.stage-label{font-size:.62rem;letter-spacing:.26em;text-transform:uppercase;color:var(--muted);margin:0 0 .5rem}
+.crumb{margin:0 0 .6rem}.crumb a{color:var(--muted);text-decoration:underline;text-underline-offset:3px}
+.material-line{margin:.1rem 0 .9rem;font-size:.86rem;color:var(--ink-2)}
+.metal-choice{display:flex;flex-direction:column;align-items:flex-start;gap:.15rem;text-align:left;position:relative}
+.metal-name{display:flex;justify-content:space-between;width:100%;gap:.6rem;font-weight:500}
+.metal-price{font-variant-numeric:tabular-nums}
+.metal-note{font-size:.72rem;color:var(--muted);line-height:1.35}
+.metal-choice .swatch{margin-bottom:.2rem}
+.materials{padding:3rem 0 1rem}
+.materials h2{font-family:var(--serif);font-weight:400;margin:.2rem 0 1.2rem}
+.materials-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:1rem}
+.material-card{border:1px solid var(--line);padding:1.3rem 1.4rem;background:var(--paper,#f7f3ec)}
+.material-card h3{font-family:var(--serif);font-weight:400;font-size:1.3rem;margin:.5rem 0 .4rem}
+.material-card p{margin:.3rem 0}
+.material-card-fine{border-color:var(--ink)}
+.feature-photo{display:block;width:100%;height:auto;margin:.4rem 0 .8rem;border:1px solid var(--line)}
+.shop-head{padding:2.4rem 0 1rem;max-width:40rem}
+.shop-head h1{font-family:var(--serif);font-weight:400;margin:.2rem 0 .6rem}
+.shop-lede{color:var(--ink-2);margin:0}
+.shop-group{padding:1.6rem 0 .6rem}
+.shop-group h2{font-size:.7rem;letter-spacing:.26em;text-transform:uppercase;font-weight:500;margin:0 0 1rem;color:var(--muted)}
+.shop-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(14rem,1fr));gap:1.4rem}
+.shop-tile{color:var(--ink);text-decoration:none;display:block}
+.shop-tile-img{aspect-ratio:1/1;background:var(--paper,#f7f3ec);border:1px solid var(--line);overflow:hidden;display:flex;align-items:center;justify-content:center}
+.shop-tile-img img{width:100%;height:100%;object-fit:cover;transition:transform .4s ease}
+.shop-tile:hover .shop-tile-img img{transform:scale(1.03)}
+.shop-tile-blank{font-family:var(--serif);font-size:1.1rem;color:var(--muted)}
+.shop-tile h3{font-family:var(--serif);font-weight:400;font-size:1.15rem;margin:.7rem 0 .15rem}
+.shop-tile p{margin:.1rem 0}

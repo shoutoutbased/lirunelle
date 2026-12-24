@@ -24,11 +24,12 @@
   var prop = '<span class="proposed-tag">proposed</span>';
 
   function defaultOptions() {
-    return { name: "", font: "font-1", metal: "gold-plated", chainStyle: "cable", chainLength: "18", giftMessage: "", style: "horizontal-bar", birthMonth: "" };
+    return { name: "", font: "font-1", metal: "gold-plated", chainStyle: "cable", chainLength: "18", giftMessage: "", style: "horizontal-bar", birthMonth: "", design: "" };
   }
   function cleanOptions(raw) {
     var d = defaultOptions(), o = raw || {};
     var name = String(o.name || "").trim().slice(0, 10);
+    var design = o.design === "picture" ? "picture" : "";
     var font = /^font-(?:[1-9]|[1-3][0-9]|4[0-7]|5[5-9]|60)$/.test(o.font) ? o.font : d.font;
     var metals = { "gold-plated": 1, "rose-gold-plated": 1, "silver-plated": 1, "sterling-silver": 1 };
     var styles = { cable: 1, box: 1, figaro: 1, paperclip: 1 };
@@ -41,12 +42,13 @@
       chainLength: lengths[String(o.chainLength)] ? String(o.chainLength) : d.chainLength,
       giftMessage: String(o.giftMessage || "").trim(),
       style: o.style || d.style,
-      birthMonth: o.birthMonth || ""
+      birthMonth: o.birthMonth || "",
+      design: design
     };
   }
   function optionKey(o) {
     o = cleanOptions(o);
-    return [o.name, o.font, o.metal, o.chainStyle, o.chainLength, o.giftMessage, o.style, o.birthMonth].join("\u0001");
+    return [o.name, o.font, o.metal, o.chainStyle, o.chainLength, o.giftMessage, o.style, o.birthMonth, o.design].join("\u0001");
   }
   function readProductOptions() {
     var box = document.querySelector("[data-product-options]");
@@ -63,7 +65,8 @@
       chainLength: val("chainLength"),
       giftMessage: String(val("giftMessage") || "").trim(),
       style: val("style") || "horizontal-bar",
-      birthMonth: val("birthMonth")
+      birthMonth: val("birthMonth"),
+      design: val("design")
     };
   }
   function optionLabels(o) {
@@ -71,14 +74,45 @@
     var metal = { "gold-plated": "Gold plated", "rose-gold-plated": "Rose gold plated", "silver-plated": "Silver plated", "sterling-silver": "925 sterling silver" };
     var style = { cable: "Cable", box: "Box", figaro: "Figaro", paperclip: "Paperclip" };
     var rows = [
-      "Name: " + (o.name || "—"),
-      "Font: Font " + String(o.font || "font-1").replace("font-", ""),
-      "Metal: " + (metal[o.metal] || o.metal),
-      "Chain: " + (style[o.chainStyle] || o.chainStyle) + ", " + o.chainLength + " inches"
+      o.design === "picture" ? "Engraving: your picture (we'll check it before it's made)" : "Name: " + (o.name || "—"),
+      "Metal: " + (metal[o.metal] || o.metal)
     ];
+    if (o.style !== "hebrew-name" && o.design !== "picture") rows.splice(1, 0, "Font: Font " + String(o.font || "font-1").replace("font-", ""));
+    if (String(o.style).indexOf("keychain") < 0) rows.push("Chain: " + (style[o.chainStyle] || o.chainStyle) + ", " + o.chainLength + " inches");
+    if (o.birthMonth) rows.push("Birth month: " + o.birthMonth);
     if (o.giftMessage) rows.push("Gift message: " + o.giftMessage);
     return rows;
   }
+  /* ---------- Stripe checkout ---------- */
+  var CO = (P && P.checkout) || {};
+  var LINK_RE = /^https:\/\/buy\.stripe\.com\/[A-Za-z0-9_]+$/;
+  /* One Stripe payment link per price tier (plated, plated with stone,
+     sterling, sterling with stone). */
+  function linkFor(o) {
+    var tier = P.tierFor ? P.tierFor(o.style || "horizontal-bar", o.metal) : "plated";
+    var l = (CO.links || {})[tier] || "";
+    return LINK_RE.test(l) ? l : "";
+  }
+  function linePrice(o) { return P.priceFor ? P.priceFor(o.style || "horizontal-bar", o.metal) : P.products.engraved.price; }
+  var stripeLink = Object.keys(CO.links || {}).some(function (k) { return LINK_RE.test(CO.links[k] || ""); }) ? "set" : "";
+  /* Stripe keeps a reference of up to 200 letters, digits, dashes and
+     underscores with the payment, so the order's choices travel with it. */
+  function orderRef(o) {
+    o = cleanOptions(o);
+    var clean = function (s) { return String(s || "").replace(/[^A-Za-z0-9]/g, ""); };
+    var parts = [
+      clean(o.style), clean(o.metal.replace("-plated", "")), clean(o.chainStyle),
+      clean(o.chainLength), "F" + clean(String(o.font).replace("font-", "")), clean(o.name)
+    ];
+    if (o.birthMonth) parts.push("M" + clean(o.birthMonth));
+    if (o.design === "picture") parts.push("PICTURE");
+    return parts.join("_").slice(0, 200);
+  }
+  function payUrl(o) {
+    var l = linkFor(o);
+    return l ? l + "?client_reference_id=" + encodeURIComponent(orderRef(o)) : "";
+  }
+
   function cart() {
     var c = load(CART, null);
     if (!c) c = { engraved: 0, gift: false, lines: [] };
@@ -144,8 +178,7 @@
   /* ---------- pricing math ---------- */
   function compute() {
     var c = cart();
-    var pe = P.products.engraved.price;
-    var sub = c.engraved * pe;
+    var sub = c.lines.reduce(function (n, line) { return n + line.qty * linePrice(line.options); }, 0);
     var qty = c.engraved;
 
     // multi-buy
@@ -185,12 +218,15 @@
       var lineStyle = line.options.style || "horizontal-bar";
       var lineName = (P.styleNames && P.styleNames[lineStyle]) || P.products.engraved.name;
       var opts = optionLabels(line.options).map(function (row) { return "<li>" + esc(row) + "</li>"; }).join("");
-      rows.push('<div class="cart-item"><div class="ph ph-photo"><img src="' + (lineStyle === "horizontal-bar" ? "assets/engraved-gold.jpg" : "assets/covers/" + esc(lineStyle) + ".webp") + '" alt=""></div><div>' +
+      rows.push('<div class="cart-item"><div class="ph ph-photo"><img src="' + (lineStyle === "horizontal-bar" ? "assets/catalog/horizontal-bar.jpg" : "assets/covers/" + esc(lineStyle) + ".webp") + '" alt="" onerror="this.style.visibility=\'hidden\'"></div><div>' +
         '<h3 style="margin:0"><a href="product-engraved.html?style=' + esc(lineStyle) + '" style="color:var(--ink)">' + esc(lineName) + '</a></h3>' +
         '<ul class="cart-options">' + opts + '</ul>' +
-        '<p class="price" style="margin:.35rem 0 0">' + money(P.products.engraved.price).replace(".00", "") + ' <span class="price-status">' + esc(P.statusLabel) + '</span></p>' +
+        '<p class="price" style="margin:.35rem 0 0">' + money(linePrice(line.options)).replace(".00", "") + ' <span class="price-status">' + esc(P.statusLabel) + '</span></p>' +
         '<div class="cart-line-actions"><div class="qty"><button type="button" data-line="' + index + '" data-d="-1" aria-label="Decrease quantity">−</button><span>' + line.qty + '</span><button type="button" data-line="' + index + '" data-d="1" aria-label="Increase quantity">+</button></div>' +
-        '<button type="button" class="promo-skip" data-remove-line="' + index + '">Remove</button></div></div></div>');
+        '<button type="button" class="promo-skip" data-remove-line="' + index + '">Remove</button></div>' +
+        (payUrl(line.options) && c.lines.length > 1 ? '<a class="btn btn-primary cart-pay" href="' + esc(payUrl(line.options)) + '">Checkout this piece</a>' : '') +
+        (payUrl(line.options) && line.qty > 1 ? '<p class="small muted" style="margin:.4rem 0 0">Set the quantity to ' + line.qty + ' on the payment page.</p>' : '') +
+        '</div></div>');
     });
     if (c.gift && C.giftPackaging.enabled) {
       rows.push('<div class="cart-item"><div class="ph"><img src="assets/placeholder-giftbox.svg" alt="Placeholder gift box illustration"></div><div>' +
@@ -198,8 +234,8 @@
         '<p class="price placeholder-text" style="margin:.2rem 0">' + esc(C.giftPackaging.priceLabel) + '</p>' +
         '<button type="button" class="promo-skip" data-gift-remove>Remove</button></div></div>');
     }
-    if (!c.engraved) rows.push('<p class="muted">Your cart is empty. <a href="collection.html">Browse the collection</a></p>');
-    rows.push('<a class="link-line" href="collection.html" style="margin-top:1.4rem">Continue shopping</a>');
+    if (!c.engraved) rows.push('<p class="muted">Your cart is empty. <a href="shop.html">Browse the shop</a></p>');
+    rows.push('<a class="link-line" href="shop.html" style="margin-top:1.4rem">Continue shopping</a>');
     itemsBox.innerHTML = rows.join("");
   }
 
@@ -225,8 +261,25 @@
     if (saved > 0) { dEl.textContent = "\u2212" + money(saved); if (dRow) { dRow.hidden = false; var lab = dRow.querySelector("span"); if (lab) lab.textContent = names.length ? "Discount \u00b7 " + names.join(" + ") : "Discount"; } }
     else { dEl.textContent = "\u2014"; if (dRow) dRow.hidden = true; }
     slot.querySelector("[data-cart-total]").textContent = money(r.total);
+    renderCheckout(r);
 
     renderUpsells(r);
+  }
+
+  function renderCheckout(r) {
+    var main = document.querySelector("[data-checkout-main]");
+    var off = document.querySelector("[data-checkout-off]");
+    var note = document.querySelector("[data-checkout-note]");
+    if (!main || !off || !note) return;
+    var lines = r.c.lines;
+    var live = lines.length > 0 && lines.every(function (l) { return !!payUrl(l.options); });
+    main.hidden = !live || lines.length !== 1;
+    off.hidden = live;
+    if (live && lines.length === 1) main.href = payUrl(lines[0].options);
+    if (!stripeLink || (lines.length && !live)) note.textContent = "Online ordering is not open yet.";
+    else if (!lines.length) note.textContent = "Your cart is empty.";
+    else if (lines.length === 1) note.textContent = "You'll pay securely on Stripe and type the engraving name once more there, so it's engraved exactly as you want.";
+    else note.textContent = "Each piece checks out on its own for now. Use the Checkout button under each piece.";
   }
 
   function renderUpsells(r) {
@@ -315,7 +368,8 @@
       if (k !== "engraved") return;
       if (c.engraved >= 9) { location.href = "cart.html"; return; }
       var opts = readProductOptions();
-      if (!opts.metal || !opts.chainStyle || !opts.chainLength || !opts.font || !opts.name) return;
+      if (!opts.metal || !opts.chainStyle || !opts.chainLength || !opts.font) return;
+      if (!opts.name && opts.design !== "picture") return;
       if ((P.pricedStyles || ["horizontal-bar"]).indexOf(opts.style || "horizontal-bar") < 0) return;
       opts = cleanOptions(opts);
       var key = optionKey(opts);

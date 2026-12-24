@@ -3,7 +3,9 @@
    Every percentage below is PROPOSED and pending Josh approval.
    ============================================================ */
 window.PROMO_CONFIG = {
-  enabled: true,
+  // Off: Stripe Payment Links charge the listed price, so the site must not
+  // promise discounts that checkout would not apply.
+  enabled: false,
 
   // Welcome offer: every visitor unlocks the same best welcome offer
   // (via the inline welcome reveal or by finishing Heart Tap).
@@ -19,7 +21,7 @@ window.PROMO_CONFIG = {
 
   // Heart Tap game
   game: {
-    enabled: true,
+    enabled: false,
     seconds: 18,
     // Only used when allowStacking is ON.
     gameOfferPercent: 5,
@@ -28,11 +30,11 @@ window.PROMO_CONFIG = {
   },
 
   // Email signup offer (Josh: signing up for email updates unlocks 10% off)
-  emailSignup: { enabled: true, percent: 10, label: "10% off", code: "" },
+  emailSignup: { enabled: false, percent: 10, label: "10% off", code: "" },
 
   // Multi-buy tiers: total quantity of engraved necklaces in the cart.
   multiBuy: {
-    enabled: true,
+    enabled: false,
     tiers: [ { qty: 2, percent: 5 }, { qty: 3, percent: 10 } ]   // 3 or more = 10%
   },
 

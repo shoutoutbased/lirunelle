@@ -10,12 +10,12 @@
 <link rel="stylesheet" href="assets/styles.css">
 <script src="assets/themes.js"></script>
 <link rel="stylesheet" href="assets/promo.css">
-<link rel="stylesheet" href="assets/maison.css?v=soft3">
-<script src="assets/site.js?v=2"></script>
-<script src="assets/pricing-config.js"></script>
-<script src="assets/promo-config.js"></script>
+<link rel="stylesheet" href="assets/maison.css?v=soft5">
+<script src="assets/site.js?v=3"></script>
+<script src="assets/pricing-config.js?v=3"></script>
+<script src="assets/promo-config.js?v=3"></script>
 <script src="assets/promo.js"></script>
-<script src="assets/offers.js?v=2"></script>
+<script src="assets/offers.js?v=3"></script>
 </head>
 <body>
 <header class="site-header">
@@ -48,11 +48,11 @@
       <div class="summary-row"><span>Subtotal</span><span data-cart-subtotal></span></div>
       <div data-cart-offers></div>
       <div class="summary-row" data-discount-row><span>Discount</span><span data-cart-discount>—</span></div>
-      <div class="summary-row"><span>Shipping</span><span class="muted">Calculated later</span></div>
-      <div class="summary-row"><span>Tax</span><span class="muted">Calculated later</span></div>
+      <div class="summary-row"><span>Shipping</span><span class="muted">Free in the US</span></div>
       <div class="summary-row summary-total"><span>Total</span><span data-cart-total></span></div>
-      <button class="btn btn-block" type="button" disabled aria-disabled="true" style="margin-top:1.2rem">Checkout</button>
-      <p class="small muted" style="text-align:center;margin:.8rem 0 0">Online ordering is not open yet.</p>
+      <a class="btn btn-block btn-primary" data-checkout-main href="#" hidden style="margin-top:1.2rem">Checkout</a>
+      <button class="btn btn-block" type="button" disabled aria-disabled="true" data-checkout-off style="margin-top:1.2rem">Checkout</button>
+      <p class="small muted" data-checkout-note style="text-align:center;margin:.8rem 0 0">Online ordering is not open yet.</p>
     </aside>
   </div>
 </main>

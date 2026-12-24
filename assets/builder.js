@@ -222,7 +222,7 @@ function start() {
         maker.querySelector('[data-option="' + k + '"]').value = k === "birthMonth" && answers.style !== "birthstone-bar" ? "" : (answers[k] || "");
       });
       var buy = el("div", "maker-buy");
-      buy.appendChild(el("p", "maker-price", "$" + pricing.products.engraved.price));
+      buy.appendChild(el("p", "maker-price", "$" + (pricing.priceFor ? pricing.priceFor(answers.style, answers.metal) : pricing.products.engraved.price)));
       var add = el("button", "btn btn-primary", "Add to cart"); add.type = "button"; add.setAttribute("data-add-to-cart", "engraved");
       buy.appendChild(add);
       box.appendChild(buy);

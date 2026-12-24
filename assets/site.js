@@ -100,12 +100,12 @@
 
     // Style picker covers
     var styleCatalog = [
-      { id: "horizontal-bar", name: "Horizontal bar", cover: "assets/covers/horizontal-bar.webp", price: "$99" },
+      { id: "horizontal-bar", name: "Horizontal bar", cover: "assets/covers/horizontal-bar.webp", price: "From $69" },
       { id: "birthstone-bar", name: "Horizontal bar with birthstone", cover: "assets/covers/birthstone-bar.webp", price: "" },
-      { id: "vertical-bar", name: "Vertical bar", cover: "assets/covers/vertical-bar.webp", price: "$99" },
-      { id: "disc", name: "Disc", cover: "assets/covers/disc.webp", price: "$99" },
-      { id: "square", name: "Square", cover: "assets/covers/square.webp", price: "$99" },
-      { id: "heart", name: "Heart", cover: "assets/covers/heart.webp", price: "$99" },
+      { id: "vertical-bar", name: "Vertical bar", cover: "assets/covers/vertical-bar.webp", price: "From $69" },
+      { id: "disc", name: "Disc", cover: "assets/covers/disc.webp", price: "From $69" },
+      { id: "square", name: "Square", cover: "assets/covers/square.webp", price: "From $69" },
+      { id: "heart", name: "Heart", cover: "assets/covers/heart.webp", price: "From $69" },
       { id: "heart-pendant", name: "Heart pendant", cover: "assets/covers/heart-pendant.webp", price: "" },
       { id: "coin-pendant", name: "Coin pendant", cover: "assets/covers/coin-pendant.webp", price: "" },
       { id: "rectangle-pendant", name: "Rectangle pendant", cover: "assets/covers/rectangle-pendant.webp", price: "" },
@@ -436,6 +436,51 @@
       sel.addEventListener("change", function () {
         var p = new URLSearchParams(location.search); p.set("theme", sel.value);
         location.search = p.toString();
+      });
+    }
+
+    // Gift card: buy buttons and the redeem form
+    var checkoutCfg = (window.PRICING && window.PRICING.checkout) || {};
+    var giftLink = /^https:\/\/buy\.stripe\.com\/[A-Za-z0-9_]+$/.test(checkoutCfg.giftCardLink || "") ? checkoutCfg.giftCardLink : "";
+    document.querySelectorAll("[data-gift-buy]").forEach(function (a) {
+      if (giftLink) { a.href = giftLink; a.hidden = false; }
+    });
+    document.querySelectorAll("[data-gift-soon]").forEach(function (p) { p.hidden = !!giftLink; });
+    var giftForm = document.querySelector("[data-gift-form]");
+    if (giftForm) {
+      var orderEmail = /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(checkoutCfg.orderEmail || "") ? checkoutCfg.orderEmail : "";
+      var sendBtn = giftForm.querySelector("[data-gift-send]");
+      var giftNote = giftForm.querySelector("[data-gift-note]");
+      if (!orderEmail) {
+        if (sendBtn) sendBtn.disabled = true;
+        if (giftNote) giftNote.textContent = "Gift redemption opens soon.";
+      }
+      giftForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        if (!orderEmail) return;
+        var f = new FormData(giftForm);
+        var font = String(f.get("font") || "").replace(/[^0-9]/g, "");
+        var n = parseInt(font, 10);
+        if (!(n >= 1 && n <= 47) && !(n >= 55 && n <= 60)) {
+          if (giftNote) giftNote.textContent = "Choose a font number from 1 to 47 or 55 to 60.";
+          return;
+        }
+        var lines = [
+          "Gift code: " + f.get("code"),
+          "Style: " + f.get("style"),
+          "Metal: " + f.get("metal"),
+          "Chain: " + f.get("chain") + ", " + f.get("length"),
+          "Font: Font " + n,
+          "Name to engrave: " + f.get("engrave"),
+          "",
+          "Ship to:",
+          f.get("fullname"),
+          f.get("address"),
+          "",
+          "Email: " + f.get("email")
+        ];
+        location.href = "mailto:" + orderEmail + "?subject=" + encodeURIComponent("Gift card choice " + f.get("code")) + "&body=" + encodeURIComponent(lines.join("\n"));
+        if (giftNote) giftNote.textContent = "Your email app should open with your choices. Press Send there to finish.";
       });
     }
 
