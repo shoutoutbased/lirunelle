@@ -294,6 +294,8 @@
           var hc = stepper.querySelector("[data-char-count]");
           window.LirunelleHebrew.attach(hn, { after: hc || hn });
           if (hc) hc.hidden = true;
+          var hl = hn.id ? document.querySelector('label[for="' + hn.id + '"]') : null;
+          if (hl) hl.textContent = "Your name in Hebrew letters, up to 10";
         }
       }
       var labels = {
