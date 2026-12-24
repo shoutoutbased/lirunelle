@@ -121,7 +121,7 @@ function start() {
     look.textContent = SHOW[at].say;
     if (!stage) return;
     stage.mode("show");
-    stage.zoom(0.92);
+    stage.zoom(1.08);
     stage.prepare(showLook((at + 1) % SHOW.length));
     var next = function () {
       at = (at + 1) % SHOW.length;

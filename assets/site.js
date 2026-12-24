@@ -102,11 +102,11 @@
     /* Real Jeweliful catalog photos where we have them (Ray allowed catalog
        photo use on Dec 24); the rest keep their 3D covers. */
     var styleCatalog = [
-      { id: "name-necklace", name: "Name necklace", cover: "assets/covers/name-necklace.webp", shape: "names", type: "necklaces" },
-      { id: "name-birthstone", name: "Name with birthstone", cover: "assets/covers/name-birthstone.webp", shape: "names", type: "necklaces" },
+      { id: "name-necklace", name: "Name necklace", cover: "assets/covers/name-necklace.webp", photo: "assets/styled/name-necklace.jpg", shape: "names", type: "necklaces" },
+      { id: "name-birthstone", name: "Name with birthstone", cover: "assets/covers/name-birthstone.webp", photo: "assets/styled/name-birthstone.jpg", shape: "names", type: "necklaces" },
       { id: "hebrew-name", name: "Hebrew name", cover: "assets/styled/hebrew-name.jpg", photo: "assets/styled/hebrew-name.jpg", shape: "names", type: "necklaces" },
       { id: "heart", name: "Heart", cover: "assets/covers/heart.webp", photo: "assets/styled/heart.jpg", shape: "hearts", type: "necklaces" },
-      { id: "heart-pendant", name: "Heart pendant", cover: "assets/covers/heart-pendant.webp", shape: "hearts", type: "necklaces" },
+      { id: "heart-pendant", name: "Heart pendant", cover: "assets/covers/heart-pendant.webp", photo: "assets/styled/heart-pendant.jpg", shape: "hearts", type: "necklaces" },
       { id: "heart-keychain", name: "Heart keychain", cover: "assets/covers/heart-keychain.webp", photo: "assets/styled/heart-keychain.jpg", shape: "hearts", type: "keychains" },
       { id: "disc", name: "Disc", cover: "assets/covers/disc.webp", photo: "assets/styled/disc.jpg", shape: "circles", type: "necklaces" },
       { id: "coin-pendant", name: "Coin pendant", cover: "assets/covers/coin-pendant.webp", photo: "assets/styled/coin-pendant.jpg", shape: "circles", type: "necklaces" },
@@ -149,9 +149,9 @@
       }).map(function (style) {
         var useMen = section === "men";
         /* cards use the 600px copy of each styled photo, for speed on phones */
-        var src = style.photo && !useMen ? style.photo.replace("assets/styled/", "assets/styled/sm/") : (useMen ? style.cover.replace("covers/", "covers/men/") : style.cover);
-        var cls = style.photo && !useMen ? "style-card is-photo" : "style-card";
-        return '<a class="' + cls + '" href="' + page + "?style=" + style.id + '"><img src="' + src + '" width="800" height="800" loading="lazy" alt="' + style.name + (style.photo && !useMen ? ", shown with an example name" : "") + '"><div class="card-body"><h3>' + style.name + '</h3><p class="price">' + priceText(style) + "</p></div></a>";
+        var src = useMen ? "assets/covers/men/" + style.id + ".webp" : (style.photo ? style.photo.replace("assets/styled/", "assets/styled/sm/") : style.cover);
+        var cls = useMen || style.photo ? "style-card is-photo" : "style-card";
+        return '<a class="' + cls + '" href="' + page + "?style=" + style.id + '"><img src="' + src + '" width="800" height="800" loading="lazy" alt="' + style.name + (useMen || style.photo ? ", shown with an example name" : "") + '"><div class="card-body"><h3>' + style.name + '</h3><p class="price">' + priceText(style) + "</p></div></a>";
       }).join("");
     });
     {
