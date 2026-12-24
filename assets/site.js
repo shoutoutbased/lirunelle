@@ -136,7 +136,7 @@
         if (f[0]) q.set("show", f[0]);
         var href = "collection.html" + (q.toString() ? "?" + q.toString() : "");
         return '<a href="' + href + '"' + (f[0] === showWanted ? ' aria-current="page"' : "") + ">" + f[1] + "</a>";
-      }).join("");
+      }).join("") + '<a href="upload.html">Custom</a>';
     });
     document.querySelectorAll("[data-style-grid]").forEach(function (grid) {
       var section = grid.getAttribute("data-style-grid");
