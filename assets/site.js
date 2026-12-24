@@ -100,12 +100,12 @@
 
     // Style picker covers
     var styleCatalog = [
-      { id: "horizontal-bar", name: "Horizontal bar", cover: "assets/horizontal-bar-gold.jpg", price: "$99" },
+      { id: "horizontal-bar", name: "Horizontal bar", cover: "assets/horizontal-bar-gold.jpg", price: "From $69" },
       { id: "birthstone-bar", name: "Horizontal bar with birthstone", cover: "assets/horizontal-bar-birthstone-gold.jpg", price: "" },
-      { id: "vertical-bar", name: "Vertical bar", cover: "assets/covers/vertical-bar.png", price: "$99" },
-      { id: "disc", name: "Disc", cover: "assets/covers/disc.png", price: "$99" },
-      { id: "square", name: "Square", cover: "assets/covers/square.png", price: "$99" },
-      { id: "heart", name: "Heart", cover: "assets/covers/heart.png", price: "$99" },
+      { id: "vertical-bar", name: "Vertical bar", cover: "assets/covers/vertical-bar.png", price: "From $69" },
+      { id: "disc", name: "Disc", cover: "assets/covers/disc.png", price: "From $69" },
+      { id: "square", name: "Square", cover: "assets/covers/square.png", price: "From $69" },
+      { id: "heart", name: "Heart", cover: "assets/covers/heart.png", price: "From $69" },
       { id: "heart-pendant", name: "Heart pendant", cover: "assets/covers/heart-pendant.png", price: "" },
       { id: "coin-pendant", name: "Coin pendant", cover: "assets/covers/coin-pendant.png", price: "" },
       { id: "rectangle-pendant", name: "Rectangle pendant", cover: "assets/covers/rectangle-pendant.png", price: "" },

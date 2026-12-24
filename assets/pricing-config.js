@@ -1,17 +1,36 @@
 /* ============================================================
-   PRICING CONFIG — prices approved by Josh on Dec 23, 2026.
-   See PRICING-PROPOSAL.md for the math. Change values here only.
+   PRICING CONFIG. Change values here only.
+   Dec 24, 2026: Josh approved pricing at 3 times the landed Jeweliful cost
+   (piece + $6 shipping + $1 pouch), rounded up to end in 4 or 9:
+     plated $14.90 -> $22.20 cost -> $69
+     plated with birthstone $16.90 -> $24.20 -> $74
+     925 sterling $19.90 -> $27.20 -> $84
+     sterling with birthstone $21.90 -> $29.20 -> $89
+   Price depends on the metal and whether the style has a birthstone.
    ============================================================ */
 window.PRICING = {
   status: "approved",            // approved Dec 23, 2026
   statusLabel: "",
   currency: "USD",
   products: {
-    engraved: { name: "Personalized Engraved Necklace", price: 99 }
+    engraved: { name: "Personalized Engraved Necklace", price: 69 }
   },
-  /* Styles sold at the engraved price. Josh approved $99 for the bars, disc,
-     square and heart on Dec 24 and asked me to price the rest; these others
-     are my proposal at the same $99 while he reviews them. */
+  /* One price per tier. Each tier needs its own Stripe payment link. */
+  tiers: {
+    plated:        { label: "Gold, rose gold or silver plated", price: 69 },
+    platedStone:   { label: "Plated, with birthstone", price: 74 },
+    sterling:      { label: "925 sterling silver", price: 84 },
+    sterlingStone: { label: "925 sterling silver, with birthstone", price: 89 }
+  },
+  stoneStyles: ["birthstone-bar", "name-birthstone"],
+  checkout: {
+    /* Paste each Stripe payment link here (https://buy.stripe.com/...). */
+    links: { plated: "", platedStone: "", sterling: "", sterlingStone: "" },
+    giftCardLink: "",
+    giftCardPrice: 89,
+    orderEmail: ""
+  },
+  /* Styles on sale. */
   pricedStyles: ["horizontal-bar", "vertical-bar", "disc", "square", "heart",
     "birthstone-bar", "hebrew-name", "name-necklace", "name-birthstone",
     "heart-pendant", "coin-pendant", "rectangle-pendant", "vertical-bar-pendant",
@@ -35,4 +54,12 @@ window.PRICING = {
     "rectangle-keychain": "Rectangle keychain",
     "vertical-bar-keychain": "Vertical bar keychain"
   }
+};
+window.PRICING.tierFor = function (style, metal) {
+  var stone = window.PRICING.stoneStyles.indexOf(style) >= 0;
+  var sterling = metal === "sterling-silver";
+  return (sterling ? "sterling" : "plated") + (stone ? "Stone" : "");
+};
+window.PRICING.priceFor = function (style, metal) {
+  return window.PRICING.tiers[window.PRICING.tierFor(style, metal)].price;
 };

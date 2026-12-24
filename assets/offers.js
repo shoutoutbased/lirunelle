@@ -85,7 +85,16 @@
   }
   /* ---------- Stripe checkout ---------- */
   var CO = (P && P.checkout) || {};
-  var stripeLink = /^https:\/\/buy\.stripe\.com\/[A-Za-z0-9_]+$/.test(CO.necklaceLink || "") ? CO.necklaceLink : "";
+  var LINK_RE = /^https:\/\/buy\.stripe\.com\/[A-Za-z0-9_]+$/;
+  /* One Stripe payment link per price tier (plated, plated with stone,
+     sterling, sterling with stone). */
+  function linkFor(o) {
+    var tier = P.tierFor ? P.tierFor(o.style || "horizontal-bar", o.metal) : "plated";
+    var l = (CO.links || {})[tier] || "";
+    return LINK_RE.test(l) ? l : "";
+  }
+  function linePrice(o) { return P.priceFor ? P.priceFor(o.style || "horizontal-bar", o.metal) : P.products.engraved.price; }
+  var stripeLink = Object.keys(CO.links || {}).some(function (k) { return LINK_RE.test(CO.links[k] || ""); }) ? "set" : "";
   /* Stripe keeps a reference of up to 200 letters, digits, dashes and
      underscores with the payment, so the order's choices travel with it. */
   function orderRef(o) {
@@ -100,7 +109,8 @@
     return parts.join("_").slice(0, 200);
   }
   function payUrl(o) {
-    return stripeLink ? stripeLink + "?client_reference_id=" + encodeURIComponent(orderRef(o)) : "";
+    var l = linkFor(o);
+    return l ? l + "?client_reference_id=" + encodeURIComponent(orderRef(o)) : "";
   }
 
   function cart() {
@@ -168,8 +178,7 @@
   /* ---------- pricing math ---------- */
   function compute() {
     var c = cart();
-    var pe = P.products.engraved.price;
-    var sub = c.engraved * pe;
+    var sub = c.lines.reduce(function (n, line) { return n + line.qty * linePrice(line.options); }, 0);
     var qty = c.engraved;
 
     // multi-buy
@@ -212,11 +221,11 @@
       rows.push('<div class="cart-item"><div class="ph ph-photo"><img src="' + (lineStyle === "horizontal-bar" ? "assets/engraved-gold.jpg" : "assets/covers/" + esc(lineStyle) + ".png") + '" alt="" onerror="this.style.visibility=\'hidden\'"></div><div>' +
         '<h3 style="margin:0"><a href="product-engraved.html?style=' + esc(lineStyle) + '" style="color:var(--ink)">' + esc(lineName) + '</a></h3>' +
         '<ul class="cart-options">' + opts + '</ul>' +
-        '<p class="price" style="margin:.35rem 0 0">' + money(P.products.engraved.price).replace(".00", "") + ' <span class="price-status">' + esc(P.statusLabel) + '</span></p>' +
+        '<p class="price" style="margin:.35rem 0 0">' + money(linePrice(line.options)).replace(".00", "") + ' <span class="price-status">' + esc(P.statusLabel) + '</span></p>' +
         '<div class="cart-line-actions"><div class="qty"><button type="button" data-line="' + index + '" data-d="-1" aria-label="Decrease quantity">−</button><span>' + line.qty + '</span><button type="button" data-line="' + index + '" data-d="1" aria-label="Increase quantity">+</button></div>' +
         '<button type="button" class="promo-skip" data-remove-line="' + index + '">Remove</button></div>' +
-        (stripeLink && c.lines.length > 1 ? '<a class="btn btn-primary cart-pay" href="' + esc(payUrl(line.options)) + '">Checkout this piece</a>' : '') +
-        (stripeLink && line.qty > 1 ? '<p class="small muted" style="margin:.4rem 0 0">Set the quantity to ' + line.qty + ' on the payment page.</p>' : '') +
+        (payUrl(line.options) && c.lines.length > 1 ? '<a class="btn btn-primary cart-pay" href="' + esc(payUrl(line.options)) + '">Checkout this piece</a>' : '') +
+        (payUrl(line.options) && line.qty > 1 ? '<p class="small muted" style="margin:.4rem 0 0">Set the quantity to ' + line.qty + ' on the payment page.</p>' : '') +
         '</div></div>');
     });
     if (c.gift && C.giftPackaging.enabled) {
@@ -225,8 +234,8 @@
         '<p class="price placeholder-text" style="margin:.2rem 0">' + esc(C.giftPackaging.priceLabel) + '</p>' +
         '<button type="button" class="promo-skip" data-gift-remove>Remove</button></div></div>');
     }
-    if (!c.engraved) rows.push('<p class="muted">Your cart is empty. <a href="collection.html">Browse the collection</a></p>');
-    rows.push('<a class="link-line" href="collection.html" style="margin-top:1.4rem">Continue shopping</a>');
+    if (!c.engraved) rows.push('<p class="muted">Your cart is empty. <a href="shop.html">Browse the shop</a></p>');
+    rows.push('<a class="link-line" href="shop.html" style="margin-top:1.4rem">Continue shopping</a>');
     itemsBox.innerHTML = rows.join("");
   }
 
@@ -263,11 +272,11 @@
     var note = document.querySelector("[data-checkout-note]");
     if (!main || !off || !note) return;
     var lines = r.c.lines;
-    var live = !!stripeLink && lines.length > 0;
+    var live = lines.length > 0 && lines.every(function (l) { return !!payUrl(l.options); });
     main.hidden = !live || lines.length !== 1;
     off.hidden = live;
     if (live && lines.length === 1) main.href = payUrl(lines[0].options);
-    if (!stripeLink) note.textContent = "Online ordering is not open yet.";
+    if (!stripeLink || (lines.length && !live)) note.textContent = "Online ordering is not open yet.";
     else if (!lines.length) note.textContent = "Your cart is empty.";
     else if (lines.length === 1) note.textContent = "You'll pay securely on Stripe and type the engraving name once more there, so it's engraved exactly as you want.";
     else note.textContent = "Each piece checks out on its own for now. Use the Checkout button under each piece.";

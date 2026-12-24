@@ -7,7 +7,17 @@
 
   var P = window.PRICING || {};
   var priced = P.pricedStyles || ["horizontal-bar"];
-  var priceLabel = "$" + ((P.products && P.products.engraved && P.products.engraved.price) || 99);
+  function priceOf(id, metal) { return P.priceFor ? P.priceFor(id, metal || "gold-plated") : 69; }
+  function fromLabel(id) { return "From $" + priceOf(id, "gold-plated"); }
+  /* Real Jeweliful catalog photos (Ray allowed catalog photo use on Dec 24). */
+  var PHOTOS = { "horizontal-bar": 1, "vertical-bar": 1, "disc": 1, "heart": 1, "birthstone-bar": 1, "hebrew-name": 1 };
+  /* What each metal is, as Jeweliful describes it. Plated pieces are not solid gold. */
+  var METAL_NOTES = {
+    "gold-plated": "Gold plating over brass, tarnish-resistant",
+    "rose-gold-plated": "Rose gold plating over brass, tarnish-resistant",
+    "silver-plated": "Silver plating over brass, tarnish-resistant",
+    "sterling-silver": "Solid 925 sterling silver, our finest metal"
+  };
 
   /* Sizes come from what Jeweliful told Joshua on Dec 24; pendant and
      keychain shapes are the ones Jeweliful's Engrave Lab offers. */
@@ -128,7 +138,7 @@
           var b = choiceButton("style", s.id, "");
           b.classList.add("style-choice");
           b.appendChild(el("span", "style-name", s.name));
-          b.appendChild(el("span", "style-price", isPriced(s.id) ? priceLabel : "Price not listed"));
+          b.appendChild(el("span", "style-price", isPriced(s.id) ? fromLabel(s.id) : "Price not listed"));
           if (s.group === "Featured" && s.id === "hebrew-name") b.appendChild(el("span", "style-badge", "Featured"));
           row.appendChild(b);
         });
@@ -143,7 +153,14 @@
       Object.keys(LABELS.metal).forEach(function (v) {
         var dot = el("span", "swatch " + sw[v]);
         dot.setAttribute("aria-hidden", "true");
-        table.appendChild(choiceButton(key, v, LABELS.metal[v], dot));
+        var mb = choiceButton(key, v, "", dot);
+        mb.classList.add("metal-choice");
+        var top = el("span", "metal-name", LABELS.metal[v]);
+        top.appendChild(el("span", "metal-price", "$" + priceOf(state.style, v)));
+        mb.appendChild(top);
+        mb.appendChild(el("span", "metal-note", METAL_NOTES[v]));
+        if (v === "sterling-silver") mb.appendChild(el("span", "style-badge", "Finest"));
+        table.appendChild(mb);
       });
     } else if (key === "chainStyle") {
       table = el("div", "choice-table choice-table-2");
@@ -221,7 +238,9 @@
     root.querySelector("[data-style-title]").textContent = s.name;
     root.querySelector("[data-style-desc]").textContent = s.desc;
     var priceEl = root.querySelector("[data-style-price]");
-    priceEl.textContent = isPriced(s.id) ? priceLabel : "Price not listed yet";
+    priceEl.textContent = !isPriced(s.id) ? "Price not listed yet" : (state.metal ? "$" + priceOf(s.id, state.metal) : fromLabel(s.id));
+    var matEl = root.querySelector("[data-style-material]");
+    if (matEl) matEl.textContent = state.metal ? METAL_NOTES[state.metal] + "." : "Gold, rose gold or silver plated from $" + priceOf(s.id, "gold-plated") + ", or solid 925 sterling silver for $" + priceOf(s.id, "sterling-silver") + ".";
     priceEl.classList.toggle("price-note", !isPriced(s.id));
 
     var problem = nameProblem();
@@ -235,8 +254,20 @@
     buyNote.textContent = !finished ? "" : (!isPriced(s.id) ? "This style doesn't have a price yet." : problem);
     buyNote.hidden = !buyNote.textContent;
 
+    var fig = document.querySelector("[data-product-photo]");
+    if (fig) {
+      var hasPhoto = !!PHOTOS[s.id] && state.mode === "name";
+      fig.hidden = !hasPhoto;
+      var lab = document.querySelector("[data-stage-label]");
+      if (lab) lab.hidden = !hasPhoto;
+      if (hasPhoto) {
+        var im = fig.querySelector("img");
+        var src = "assets/catalog/" + s.id + ".jpg";
+        if (im.getAttribute("src") !== src) { im.src = src; im.alt = s.name + ", a real piece with an example name"; }
+      }
+    }
     var photos = document.querySelector("[data-bar-photos]");
-    if (photos) photos.hidden = s.id !== "horizontal-bar";
+    if (photos) photos.hidden = true;
     var modeBtns = root.querySelectorAll("[data-mode]");
     modeBtns.forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-mode") === state.mode ? "true" : "false"); });
     root.querySelector("[data-name-box]").hidden = state.mode !== "name";
