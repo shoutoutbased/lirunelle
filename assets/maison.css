@@ -685,3 +685,5 @@ body.section-men .viewer-stage{background:#fff}
 .shop-tile-blank{font-family:var(--serif);font-size:1.1rem;color:var(--muted)}
 .shop-tile h3{font-family:var(--serif);font-weight:400;font-size:1.15rem;margin:.7rem 0 .15rem}
 .shop-tile p{margin:.1rem 0}
+
+.btn[hidden],[data-checkout-off][hidden],[data-checkout-main][hidden],[data-gift-buy][hidden]{display:none !important}

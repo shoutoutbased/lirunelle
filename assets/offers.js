@@ -234,8 +234,8 @@
         '<p class="price placeholder-text" style="margin:.2rem 0">' + esc(C.giftPackaging.priceLabel) + '</p>' +
         '<button type="button" class="promo-skip" data-gift-remove>Remove</button></div></div>');
     }
-    if (!c.engraved) rows.push('<p class="muted">Your cart is empty. <a href="shop.html">Browse the shop</a></p>');
-    rows.push('<a class="link-line" href="shop.html" style="margin-top:1.4rem">Continue shopping</a>');
+    if (!c.engraved) rows.push('<p class="muted">Your cart is empty. <a href="collection.html">Browse the styles</a></p>');
+    rows.push('<a class="link-line" href="collection.html" style="margin-top:1.4rem">Continue shopping</a>');
     itemsBox.innerHTML = rows.join("");
   }
 
