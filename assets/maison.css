@@ -642,3 +642,4 @@ body.section-men .viewer-stage{background:#fff}
   .choice-table-3{grid-template-columns:repeat(2,minmax(0,1fr))}
   .home-feature{grid-template-columns:1fr}
 }
+.design-box[hidden],.name-field[hidden],.design-preview[hidden]{display:none}

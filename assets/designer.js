@@ -52,6 +52,7 @@
     who: params.get("for") === "him" || params.get("for") === "men" ? "him" : (params.get("for") === "her" || params.get("for") === "women" ? "her" : ""),
     style: byId[params.get("style")] ? params.get("style") : "name-necklace",
     mode: "name",
+    styleChosen: !!byId[params.get("style")],
     metal: "", birthMonth: "", chainStyle: "", chainLength: "", font: "", giftMessage: ""
   };
   var current = state.who ? "style" : "who";
@@ -87,7 +88,7 @@
 
   function display(key) {
     var v = state[key];
-    if (key === "style") return style().name;
+    if (key === "style") return state.styleChosen ? style().name : "";
     if (!v) return "";
     if (key === "font") return "Font " + v.replace("font-", "");
     if (key === "chainLength") return v + " inches";
@@ -282,6 +283,7 @@
     if (pick) {
       var key = pick.getAttribute("data-pick");
       state[key] = pick.getAttribute("data-value");
+      if (key === "style") state.styleChosen = true;
       next(key);
       return;
     }
