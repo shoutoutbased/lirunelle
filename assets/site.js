@@ -134,16 +134,83 @@
       });
     }
 
+    // Picture upload: a drop area with a preview, in place of the plain file button
     var uploadInput = document.querySelector("[data-upload-input]");
-    if (uploadInput) {
-      uploadInput.addEventListener("change", function () {
-        var file = uploadInput.files && uploadInput.files[0];
-        var preview = document.querySelector("[data-upload-preview]");
-        if (!file || !preview) return;
-        preview.src = URL.createObjectURL(file);
-        preview.hidden = false;
+    var dropzone = document.querySelector("[data-dropzone]");
+    if (uploadInput && dropzone) {
+      var emptyBox = dropzone.querySelector("[data-dropzone-empty]");
+      var fileBox = dropzone.querySelector("[data-dropzone-file]");
+      var preview = dropzone.querySelector("[data-upload-preview]");
+      var nameEl = dropzone.querySelector("[data-upload-name]");
+      var sizeEl = dropzone.querySelector("[data-upload-size]");
+      var errorEl = document.querySelector("[data-upload-error]");
+      var submitBtn = document.querySelector("[data-upload-submit]");
+      var maxBytes = 10 * 1024 * 1024;
+      var lastUrl = "";
+      var showError = function (msg) {
+        if (!errorEl) return;
+        errorEl.textContent = msg || "";
+        errorEl.hidden = !msg;
+      };
+      var prettySize = function (n) {
+        return n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
+      };
+      var clearFile = function () {
+        if (lastUrl) URL.revokeObjectURL(lastUrl);
+        lastUrl = "";
+        uploadInput.value = "";
+        if (preview) preview.removeAttribute("src");
+        fileBox.hidden = true;
+        emptyBox.hidden = false;
+        dropzone.classList.remove("has-file");
+        if (submitBtn) submitBtn.disabled = true;
+      };
+      var useFile = function (file) {
+        showError("");
+        if (!file) { clearFile(); return; }
+        if (!/^image\//.test(file.type) && !/\.(png|jpe?g|webp|heic|svg)$/i.test(file.name)) {
+          clearFile();
+          showError("That file is not a picture. Choose a PNG, JPG, WEBP, HEIC or SVG file.");
+          return;
+        }
+        if (file.size > maxBytes) {
+          clearFile();
+          showError("That picture is " + prettySize(file.size) + ". Choose one up to 10 MB.");
+          return;
+        }
+        if (lastUrl) URL.revokeObjectURL(lastUrl);
+        lastUrl = URL.createObjectURL(file);
+        if (preview) preview.src = lastUrl;
+        if (nameEl) nameEl.textContent = file.name;
+        if (sizeEl) sizeEl.textContent = prettySize(file.size);
+        emptyBox.hidden = true;
+        fileBox.hidden = false;
+        dropzone.classList.add("has-file");
+        if (submitBtn) submitBtn.disabled = false;
         try { localStorage.setItem("lirunelle_upload_name", file.name); } catch (err) {}
+      };
+      uploadInput.addEventListener("change", function () {
+        useFile(uploadInput.files && uploadInput.files[0]);
       });
+      ["dragenter", "dragover"].forEach(function (ev) {
+        dropzone.addEventListener(ev, function (e) { e.preventDefault(); dropzone.classList.add("is-over"); });
+      });
+      ["dragleave", "dragend", "drop"].forEach(function (ev) {
+        dropzone.addEventListener(ev, function () { dropzone.classList.remove("is-over"); });
+      });
+      dropzone.addEventListener("drop", function (e) {
+        e.preventDefault();
+        var file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (!file) return;
+        try {
+          var dt = new DataTransfer();
+          dt.items.add(file);
+          uploadInput.files = dt.files;
+        } catch (err) {}
+        useFile(file);
+      });
+      var removeBtn = dropzone.querySelector("[data-upload-remove]");
+      if (removeBtn) removeBtn.addEventListener("click", function () { clearFile(); showError(""); });
     }
 
     // Style chosen on the picker
