@@ -146,7 +146,8 @@
         return !showWanted || style.type === showWanted || style.shape === showWanted;
       }).map(function (style) {
         var useMen = section === "men";
-        var src = style.photo && !useMen ? style.photo : (useMen ? style.cover.replace("covers/", "covers/men/") : style.cover);
+        /* cards use the 600px copy of each styled photo, for speed on phones */
+        var src = style.photo && !useMen ? style.photo.replace("assets/styled/", "assets/styled/sm/") : (useMen ? style.cover.replace("covers/", "covers/men/") : style.cover);
         var cls = style.photo && !useMen ? "style-card is-photo" : "style-card";
         return '<a class="' + cls + '" href="' + page + "?style=" + style.id + '"><img src="' + src + '" width="800" height="800" loading="lazy" alt="' + style.name + (style.photo && !useMen ? ", shown with an example name" : "") + '"><div class="card-body"><h3>' + style.name + '</h3><p class="price">' + priceText(style) + "</p></div></a>";
       }).join("");
@@ -268,6 +269,8 @@
       document.body.setAttribute("data-style", requestedStyle);
       var title = document.querySelector("[data-style-title]");
       if (title) title.textContent = styleNames[requestedStyle];
+      /* the tab and shared-link title follow the piece, for ad landing pages */
+      if (styleNames[requestedStyle]) document.title = styleNames[requestedStyle] + ", engraved to order · Lirunelle";
       var styleDescs = {
         "hebrew-name": "Your name in Hebrew letters, cut from the metal and hung from one loop at the centre. About 10 mm tall; the width follows the name.",
         "horizontal-bar": "A horizontal bar, engraved with a name, hung from two small rings on a fine chain.",

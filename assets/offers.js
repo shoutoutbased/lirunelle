@@ -187,7 +187,13 @@
     btn.setAttribute("aria-busy", "true"); btn.textContent = "Opening secure checkout…";
     fetch(SERVER + "/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: lines, code: typedCode() }) })
       .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.url || d.url.indexOf("https://checkout.stripe.com/") !== 0) throw new Error(d.error || "checkout"); return d; }); })
-      .then(function (d) { location.href = d.url; })
+      .then(function (d) {
+        /* for the ad pixels: what this checkout is worth, read on the thanks page */
+        var deal = cartDeal(c), sub = c.lines.reduce(function (n, l) { return n + l.qty * linePrice(l.options); }, 0);
+        try { localStorage.setItem("lirunelle_last_total", String(Math.max(0, sub - deal.save))); } catch (e) {}
+        if (window.LirunellePixels) window.LirunellePixels.track("InitiateCheckout", sub - deal.save);
+        location.href = d.url;
+      })
       .catch(function () {
         btn.removeAttribute("aria-busy"); btn.textContent = "Checkout";
         /* Payment links only exist for the old tier prices. With none set,
@@ -525,6 +531,7 @@
       else c.lines.push({ qty: 1, options: opts });
       c.engraved = c.lines.reduce(function (n, line) { return n + line.qty; }, 0);
       save(CART, c); updateCartCount();
+      if (window.LirunellePixels) window.LirunellePixels.track("AddToCart", linePrice(opts));
       location.href = "cart.html";
     });
     setInterval(function () {
