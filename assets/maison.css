@@ -94,8 +94,8 @@ em,i{font-style:italic}
 .hero-stage{position:relative;margin:0 calc(50% - 50vw);background:var(--stone)}
 .hero-stage .ph{aspect-ratio:4/5;background:transparent}
 .hero-stage .ph img{object-fit:cover;object-position:center 42%}
-.hero-stage .ph-photo{aspect-ratio:4/3;background:#f3efe8}
-.hero-stage .ph-photo img{object-fit:contain;object-position:center;background:#f3efe8}
+.hero-stage .ph.ph-photo{aspect-ratio:4/3;background:#f3efe8}
+.hero-stage .ph.ph-photo img{object-fit:contain;object-position:center;background:#f3efe8}
 .hero-stage .stage-no{position:absolute;left:1.25rem;top:1.25rem;font-size:.6rem;letter-spacing:.3em;text-transform:uppercase;color:var(--ink-2);writing-mode:vertical-rl;transform:rotate(180deg)}
 .hero-stage .stage-cap{position:absolute;right:1.25rem;bottom:1.1rem;text-align:right;font-size:.6rem;letter-spacing:.28em;text-transform:uppercase;color:var(--ink-2)}
 .hero-stage:has(.ph-photo){background:transparent}
@@ -309,6 +309,7 @@ section{padding:4.2rem 0}
   .hero-top{padding:4.5rem 0 3.4rem}
   .hero-stage{margin:0;width:min(760px,100%);margin-inline:auto}
   .hero-stage .ph{aspect-ratio:4/5}
+  .hero-stage .ph.ph-photo{aspect-ratio:4/3}
   .hero-foot{grid-template-columns:1fr auto 1fr;text-align:left;align-items:start;padding:2.6rem 0 5rem}
   .hero-foot .countdown{justify-self:start;align-items:flex-start}
   .hero-foot .hero-ctas{flex-direction:row;gap:2.4rem;justify-self:center}
