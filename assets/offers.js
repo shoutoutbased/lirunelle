@@ -97,12 +97,24 @@
   var stripeLink = Object.keys(CO.links || {}).some(function (k) { return LINK_RE.test(CO.links[k] || ""); }) ? "set" : "";
   /* Stripe keeps a reference of up to 200 letters, digits, dashes and
      underscores with the payment, so the order's choices travel with it. */
+  /* A Hebrew name can't go in Stripe's reference as it is, so each letter is
+     written as its place in the Hebrew alphabet block (2 hex digits after "HE"),
+     spaces as "20". The order's own metadata keeps the Hebrew name itself. */
+  function refName(name) {
+    var s = String(name || "");
+    if (!/[\u05D0-\u05EA]/.test(s)) return s.replace(/[^A-Za-z0-9]/g, "");
+    return "HE" + s.split("").map(function (ch) {
+      if (ch === " ") return "20";
+      var c = ch.charCodeAt(0) - 0x0500;
+      return c >= 0xD0 && c <= 0xEA ? c.toString(16).toUpperCase() : "";
+    }).join("");
+  }
   function orderRef(o) {
     o = cleanOptions(o);
     var clean = function (s) { return String(s || "").replace(/[^A-Za-z0-9]/g, ""); };
     var parts = [
       clean(o.style), clean(o.metal.replace("-plated", "")), clean(o.chainStyle),
-      clean(o.chainLength), "F" + clean(String(o.font).replace("font-", "")), clean(o.name)
+      clean(o.chainLength), "F" + clean(String(o.font).replace("font-", "")), refName(o.name)
     ];
     if (o.birthMonth) parts.push("M" + clean(o.birthMonth));
     if (o.design === "picture") parts.push("PICTURE");
@@ -157,6 +169,7 @@
     var auto = null;
     (CO.multiBuy || []).forEach(function (t) { if (!auto && c.engraved >= t.qty && saving(t.code, sub) > 0) auto = t.code; });
     var typed = typedCode(), autoSave = auto ? saving(auto, sub) : 0;
+    if (typed && CODES[typed] && CODES[typed].auto) typed = "";
     if (typed && CODES[typed]) {
       var ts = saving(typed, sub);
       if (ts >= autoSave && ts > 0) return { code: typed, save: ts, kind: "typed", beat: auto };
@@ -176,9 +189,16 @@
       .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.url || d.url.indexOf("https://checkout.stripe.com/") !== 0) throw new Error(d.error || "checkout"); return d; }); })
       .then(function (d) { location.href = d.url; })
       .catch(function () {
+        btn.removeAttribute("aria-busy"); btn.textContent = "Checkout";
+        /* Payment links only exist for the old tier prices. With none set,
+           stay on the checkout server and ask the shopper to try again. */
+        if (!cart().lines.every(function (l) { return !!linkFor(l.options); })) {
+          var n0 = document.querySelector("[data-checkout-note]");
+          if (n0) n0.textContent = "Checkout didn't open. Please try again in a moment.";
+          return;
+        }
         /* Fall back to the payment links, one piece at a time. */
         serverDown = true;
-        btn.removeAttribute("aria-busy"); btn.textContent = "Checkout";
         renderAll();
         var single = cart().lines.length === 1 ? linePayUrl(cart().lines[0]) : "";
         if (single) { location.href = single; return; }

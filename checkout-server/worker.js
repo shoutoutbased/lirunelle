@@ -1,29 +1,39 @@
 /* Lirunelle checkout server (Cloudflare Worker).
    Turns the whole cart into ONE Stripe Checkout Session, so mixed pieces pay
-   together. Prices come from Stripe price IDs set here on the server, never
-   from the browser. One discount at a time: the multi-buy code (2 pieces
-   MULTI15, 3 or more MULTI20, any mix) or a typed code, whichever saves more.
+   together. Each style has its own price, held here on the server (never
+   taken from the browser) and sent to Stripe as the line's amount. One
+   discount at a time: the multi-buy discount (2 pieces 15%, 3 or more 20%,
+   any mix) or GIFT25, whichever saves more.
 
    Settings (Worker > Settings > Variables and Secrets):
-     STRIPE_KEY            secret: a Stripe restricted key (never in this file)
-     PRICE_PLATED          price ID for plated pieces           ($69)
-     PRICE_PLATED_STONE    price ID for plated with birthstone  ($74)
-     PRICE_STERLING        price ID for 925 sterling silver     ($84)
-     PRICE_STERLING_STONE  price ID for sterling with birthstone ($89)
+     STRIPE_KEY   secret: a Stripe restricted key (never in this file)
+   The old PRICE_* variables are no longer used and can be left or removed.
 */
 const SITE = "https://lirunelle.com";
 const ALLOWED_ORIGINS = [SITE, "https://www.lirunelle.com"];
-const STONE_STYLES = ["birthstone-bar", "name-birthstone"];
-const STYLES = ["horizontal-bar", "birthstone-bar", "vertical-bar", "disc", "square", "heart", "heart-pendant",
-  "coin-pendant", "rectangle-pendant", "vertical-bar-pendant", "heart-keychain", "coin-keychain",
-  "rectangle-keychain", "vertical-bar-keychain", "name-birthstone", "hebrew-name"];
+/* Each style's price in cents: [plated, 925 sterling]. null = not made in
+   sterling. Keep in step with assets/pricing-config.js. */
+const STYLE_PRICES = {
+  "coin-keychain": [3600, null], "vertical-bar-keychain": [3700, null], "rectangle-keychain": [3800, null], "heart-keychain": [3900, null],
+  "coin-pendant": [4400, 5400], "vertical-bar-pendant": [4600, 5600], "disc": [4800, 5800], "rectangle-pendant": [4900, 5900],
+  "square": [4900, 5900], "vertical-bar": [5200, 6200], "heart-pendant": [5200, 6200], "horizontal-bar": [5400, 6400],
+  "heart": [5600, 6600], "name-necklace": [5800, 6800], "hebrew-name": [5900, 6900], "birthstone-bar": [6200, 7200],
+  "name-birthstone": [6400, 7400]
+};
+const STYLE_NAMES = {
+  "coin-keychain": "Coin keychain", "vertical-bar-keychain": "Vertical bar keychain", "rectangle-keychain": "Rectangle keychain",
+  "heart-keychain": "Heart keychain", "coin-pendant": "Coin pendant", "vertical-bar-pendant": "Vertical bar pendant", "disc": "Disc necklace",
+  "rectangle-pendant": "Rectangle pendant", "square": "Square necklace", "vertical-bar": "Vertical bar necklace", "heart-pendant": "Heart pendant",
+  "horizontal-bar": "Horizontal bar necklace", "heart": "Heart necklace", "name-necklace": "Name necklace", "hebrew-name": "Hebrew name necklace",
+  "birthstone-bar": "Bar with birthstone", "name-birthstone": "Name necklace with birthstone"
+};
+const STYLES = Object.keys(STYLE_PRICES);
 const METALS = ["gold-plated", "rose-gold-plated", "silver-plated", "sterling-silver"];
 const CHAINS = ["cable", "box", "figaro", "paperclip"];
 const LENGTHS = ["14", "16", "18", "20", "22", "24"];
 /* Codes the shop offers, with what each takes off and the order minimum in
    cents that Stripe also checks. Only these are accepted. */
-const CODES = { GIFT25: { percent: 25, min: 0 }, MULTI15: { percent: 15, min: 13800 }, MULTI20: { percent: 20, min: 20700 } };
-const TIER_CENTS = { plated: 6900, platedStone: 7400, sterling: 8400, sterlingStone: 8900 };
+const CODES = { GIFT25: { percent: 25, typed: true }, MULTI15: { percent: 15 }, MULTI20: { percent: 20 } };
 const MAX_PIECES = 9;
 
 function cors(origin) {
@@ -33,20 +43,12 @@ function cors(origin) {
 function json(body, status, origin) {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...cors(origin) } });
 }
-function tierFor(style, metal) {
-  return (metal === "sterling-silver" ? "sterling" : "plated") + (STONE_STYLES.includes(style) ? "Stone" : "");
-}
-/* Lirunelle's Stripe price IDs (not secret). Settings with the same names
-   override these. */
-const DEFAULT_PRICES = {
-  PRICE_PLATED: "price_1UqHIJEiIbxknyS1nxfHNBpx",
-  PRICE_PLATED_STONE: "price_1UqHIJEiIbxknyS1uHAJMoSe",
-  PRICE_STERLING: "price_1UqHIKEiIbxknyS1IvhWz1ff",
-  PRICE_STERLING_STONE: "price_1UqHILEiIbxknyS15qa8b3dz"
-};
-function priceOf(env, k) { return (env && env[k]) || DEFAULT_PRICES[k]; }
-function priceIdFor(tier, env) {
-  return { plated: priceOf(env, "PRICE_PLATED"), platedStone: priceOf(env, "PRICE_PLATED_STONE"), sterling: priceOf(env, "PRICE_STERLING"), sterlingStone: priceOf(env, "PRICE_STERLING_STONE") }[tier];
+const METAL_NAMES = { "gold-plated": "gold plated", "rose-gold-plated": "rose gold plated", "silver-plated": "silver plated", "sterling-silver": "925 sterling silver" };
+function centsFor(style, metal) {
+  const p = STYLE_PRICES[style];
+  if (!p) return 0;
+  if (metal === "sterling-silver") return p[1] || 0;
+  return p[0];
 }
 function clean(s, max) { return String(s == null ? "" : s).replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, max); }
 
@@ -60,6 +62,7 @@ function readLines(raw) {
     const metal = METALS.includes(l.metal) ? l.metal : null;
     const name = clean(l.name, 12);
     if (!style || !metal || (!name && l.design !== "picture")) throw new Error("line");
+    if (!centsFor(style, metal)) throw new Error("metal");
     return {
       qty, style, metal, name,
       chain: CHAINS.includes(l.chainStyle) ? l.chainStyle : "cable",
@@ -74,14 +77,15 @@ function readLines(raw) {
   return { lines, pieces };
 }
 
-/* One discount: the bigger of the multi-buy code and the typed code. */
+/* One discount: the bigger of the multi-buy discount (by piece count) and a
+   typed code. Multi-buy codes can't be typed; they come from the count. */
 function pickCode(lines, pieces, typed) {
-  const subtotal = lines.reduce((n, l) => n + l.qty * TIER_CENTS[tierFor(l.style, l.metal)], 0);
-  const save = (code) => (CODES[code] && subtotal >= CODES[code].min ? subtotal * CODES[code].percent / 100 : 0);
+  const subtotal = lines.reduce((n, l) => n + l.qty * centsFor(l.style, l.metal), 0);
+  const save = (code) => (CODES[code] ? subtotal * CODES[code].percent / 100 : 0);
   const auto = pieces >= 3 ? "MULTI20" : pieces >= 2 ? "MULTI15" : "";
-  let best = auto && save(auto) > 0 ? auto : "";
+  let best = auto;
   const t = String(typed || "").toUpperCase();
-  if (CODES[t] && save(t) > save(best)) best = t;
+  if (CODES[t] && CODES[t].typed && save(t) > save(best)) best = t;
   return best;
 }
 
@@ -96,14 +100,19 @@ async function stripe(env, method, path, form) {
   return data;
 }
 
-async function promotionId(env, code) {
+/* The promotion code's coupon. Multi-buy uses the coupon itself, so the
+   order minimums set on the old codes don't block the lower prices. */
+async function promotion(env, code) {
   const q = new URLSearchParams({ code, active: "true", limit: "1" });
   const data = await stripe(env, "GET", "promotion_codes?" + q.toString());
-  return data.data && data.data[0] ? data.data[0].id : "";
+  const p = data.data && data.data[0];
+  if (!p) return { id: "", coupon: "" };
+  const c = p.coupon || (p.promotion && p.promotion.coupon) || "";
+  return { id: p.id, coupon: typeof c === "string" ? c : (c && c.id) || "" };
 }
 
 function describe(l) {
-  return [l.name || "Picture", l.style.replace(/-/g, " "), l.metal.replace(/-/g, " "), l.chain + " " + l.length + "in", l.font ? "font " + l.font.replace("font-", "") : "", l.month ? "month " + l.month : "", l.qty > 1 ? "x" + l.qty : ""].filter(Boolean).join(", ");
+  return [l.name || "Picture", l.style.replace(/-/g, " "), l.metal.replace(/-/g, " "), l.chain + " " + l.length + "in", l.font && l.style !== "hebrew-name" ? "Jeweliful catalog font " + l.font.replace("font-", "") : "", l.month ? "month " + l.month : "", l.qty > 1 ? "x" + l.qty : ""].filter(Boolean).join(", ");
 }
 
 async function createSession(env, body) {
@@ -114,20 +123,26 @@ async function createSession(env, body) {
   form.set("cancel_url", SITE + "/cart.html");
   form.set("shipping_address_collection[allowed_countries][0]", "US");
   form.set("phone_number_collection[enabled]", "false");
-  /* Group lines that share a price, so Stripe shows one row per price. */
-  const byTier = {};
-  lines.forEach((l) => { const t = tierFor(l.style, l.metal); byTier[t] = (byTier[t] || 0) + l.qty; });
+  /* Group lines that share a style and metal, so Stripe shows one row each. */
+  const rows = {};
+  lines.forEach((l) => { const k = l.style + "|" + l.metal; rows[k] = rows[k] || { style: l.style, metal: l.metal, qty: 0 }; rows[k].qty += l.qty; });
   let i = 0;
-  for (const tier of Object.keys(byTier)) {
-    const price = priceIdFor(tier, env);
-    if (!price) throw new Error("price");
-    form.set(`line_items[${i}][price]`, price);
-    form.set(`line_items[${i}][quantity]`, String(byTier[tier]));
+  for (const r of Object.values(rows)) {
+    const cents = centsFor(r.style, r.metal);
+    if (!cents) throw new Error("price");
+    form.set(`line_items[${i}][price_data][currency]`, "usd");
+    form.set(`line_items[${i}][price_data][unit_amount]`, String(cents));
+    form.set(`line_items[${i}][price_data][product_data][name]`, STYLE_NAMES[r.style] + ", " + METAL_NAMES[r.metal]);
+    form.set(`line_items[${i}][quantity]`, String(r.qty));
     i++;
   }
   /* Every piece's engraving goes with the payment and on the receipt page. */
   lines.forEach((l, k) => {
     form.set(`metadata[piece_${k + 1}]`, describe(l).slice(0, 480));
+    /* The font as Jeweliful's catalog numbers it (its order page shows
+       "Catalog font N"). Its product-page picker counts only that product's
+       fonts, so the "Font N" there can be a different number. */
+    if (l.font && l.style !== "hebrew-name") form.set(`metadata[catalog_font_${k + 1}]`, l.font.replace("font-", ""));
     if (l.gift) form.set(`metadata[gift_note_${k + 1}]`, l.gift.slice(0, 480));
   });
   form.set("metadata[pieces]", String(pieces));
@@ -136,8 +151,9 @@ async function createSession(env, body) {
   form.set("payment_intent_data[description]", ("Lirunelle order: " + lines.map((l) => l.name || "Picture").join(", ")).slice(0, 1000));
   const code = pickCode(lines, pieces, body.code);
   if (code) {
-    const id = await promotionId(env, code);
-    if (id) { form.set("discounts[0][promotion_code]", id); form.set("metadata[discount]", code); }
+    const p = await promotion(env, code);
+    if (CODES[code].typed && p.id) { form.set("discounts[0][promotion_code]", p.id); form.set("metadata[discount]", code); }
+    else if (p.coupon) { form.set("discounts[0][coupon]", p.coupon); form.set("metadata[discount]", code); }
   }
   const session = await stripe(env, "POST", "checkout/sessions", form);
   return { url: session.url, code: code || "" };
@@ -148,7 +164,7 @@ export default {
     const origin = request.headers.get("Origin") || "";
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(origin) });
     const url = new URL(request.url);
-    if (url.pathname === "/health") return json({ ok: true, key: !!env.STRIPE_KEY, prices: ["PRICE_PLATED", "PRICE_PLATED_STONE", "PRICE_STERLING", "PRICE_STERLING_STONE"].every((k) => /^price_[A-Za-z0-9]+$/.test(priceOf(env, k) || "")) }, 200, origin);
+    if (url.pathname === "/health") return json({ ok: true, key: !!env.STRIPE_KEY, prices: true, pricing: "per-style" }, 200, origin);
     if (url.pathname !== "/checkout" || request.method !== "POST") return json({ error: "not_found" }, 404, origin);
     if (!ALLOWED_ORIGINS.includes(origin)) return json({ error: "origin" }, 403, origin);
     if (!env.STRIPE_KEY) return json({ error: "not_set_up" }, 503, origin);

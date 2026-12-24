@@ -1,12 +1,11 @@
 /* ============================================================
    PRICING CONFIG. Change values here only.
-   Dec 24, 2026: Josh approved pricing at 3 times the landed Jeweliful cost
-   (piece + $6 shipping + $1 pouch), rounded up to end in 4 or 9:
-     plated $14.90 -> $22.20 cost -> $69
-     plated with birthstone $16.90 -> $24.20 -> $74
-     925 sterling $19.90 -> $27.20 -> $84
-     sterling with birthstone $21.90 -> $29.20 -> $89
-   Price depends on the metal and whether the style has a birthstone.
+   Dec 24, 2026: Josh asked for lower prices that differ by piece. Each style
+   has its own price, set from Jeweliful's landed cost (piece + $6 US
+   shipping): $20.90 plated, $22.90 with a birthstone, +$5 for 925 sterling.
+   Keychains are made plated only, so they have no sterling price.
+   The checkout server (checkout-server/worker.js) holds the same table, so
+   Stripe always charges these amounts. Change both together.
    ============================================================ */
 window.PRICING = {
   status: "approved",            // approved Dec 23, 2026
@@ -15,22 +14,40 @@ window.PRICING = {
   products: {
     engraved: { name: "Personalized Engraved Necklace", price: 69 }
   },
-  /* One price per tier. Each tier needs its own Stripe payment link. */
+  /* Old tier prices, kept only for the gift card and older code paths. */
   tiers: {
     plated:        { label: "Gold, rose gold or silver plated", price: 69 },
     platedStone:   { label: "Plated, with birthstone", price: 74 },
     sterling:      { label: "925 sterling silver", price: 84 },
     sterlingStone: { label: "925 sterling silver, with birthstone", price: 89 }
   },
+  /* Each style's price: [plated, 925 sterling]. null = not made in sterling. */
+  stylePrices: {
+    "coin-keychain":         [36, null],
+    "vertical-bar-keychain": [37, null],
+    "rectangle-keychain":    [38, null],
+    "heart-keychain":        [39, null],
+    "coin-pendant":          [44, 54],
+    "vertical-bar-pendant":  [46, 56],
+    "disc":                  [48, 58],
+    "rectangle-pendant":     [49, 59],
+    "square":                [49, 59],
+    "vertical-bar":          [52, 62],
+    "heart-pendant":         [52, 62],
+    "horizontal-bar":        [54, 64],
+    "heart":                 [56, 66],
+    "name-necklace":         [58, 68],
+    "hebrew-name":           [59, 69],
+    "birthstone-bar":        [62, 72],
+    "name-birthstone":       [64, 74]
+  },
   stoneStyles: ["birthstone-bar", "name-birthstone"],
   checkout: {
     /* Paste each Stripe payment link here (https://buy.stripe.com/...). */
-    links: {
-      plated: "https://buy.stripe.com/aFafZh3qE2PX1lQ3ird7q00",
-      platedStone: "https://buy.stripe.com/aFafZhd1ecqx0hM2end7q01",
-      sterling: "https://buy.stripe.com/00wcN54uI0HPc0ucT1d7q02",
-      sterlingStone: "https://buy.stripe.com/6oU7sLbXa76d0hMaKTd7q03"
-    },
+    /* Piece payment links are off: they were made for the old tier prices,
+       and every piece now has its own price, which only the checkout
+       server charges. The gift card keeps its link. */
+    links: {},
     giftCardLink: "https://buy.stripe.com/4gMdR97GU6290hM2end7q04",
     giftCardPrice: 89,
     orderEmail: "",
@@ -39,8 +56,8 @@ window.PRICING = {
        order minimum Stripe checks for that code. */
     promoCodes: {
       GIFT25: { percent: 25, min: 0 },
-      MULTI15: { percent: 15, min: 138 },
-      MULTI20: { percent: 20, min: 207 }
+      MULTI15: { percent: 15, min: 0, auto: true },
+      MULTI20: { percent: 20, min: 0, auto: true }
     },
     multiBuy: [ { qty: 3, code: "MULTI20" }, { qty: 2, code: "MULTI15" } ],
     /* The checkout server (checkout-server/worker.js). When this is set, the
@@ -79,5 +96,16 @@ window.PRICING.tierFor = function (style, metal) {
   return (sterling ? "sterling" : "plated") + (stone ? "Stone" : "");
 };
 window.PRICING.priceFor = function (style, metal) {
-  return window.PRICING.tiers[window.PRICING.tierFor(style, metal)].price;
+  var p = window.PRICING.stylePrices[style];
+  if (!p) return window.PRICING.tiers[window.PRICING.tierFor(style, metal)].price;
+  return metal === "sterling-silver" && p[1] ? p[1] : p[0];
+};
+/* Lowest price for a style, for "From $.." labels. */
+window.PRICING.fromPrice = function (style) {
+  var p = window.PRICING.stylePrices[style];
+  return p ? p[0] : window.PRICING.tiers.plated.price;
+};
+window.PRICING.hasSterling = function (style) {
+  var p = window.PRICING.stylePrices[style];
+  return !p || p[1] != null;
 };

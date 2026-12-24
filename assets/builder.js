@@ -1,7 +1,7 @@
 /* The home page necklace builder: one question leads to the next, and the
    3D necklace changes with every answer. Nothing is chosen for the shopper;
    until a question is answered the necklace simply shows an example. */
-import { createStage, ensureFont, showFallback, FONT_NUMBERS, LENGTH_FALL } from "./necklace-3d.js?v=3";
+import { createStage, ensureFont, showFallback, FONT_NUMBERS, LENGTH_FALL } from "./necklace-3d.js?v=4";
 
 var maker = document.querySelector("[data-maker]");
 if (maker) start();
@@ -112,7 +112,7 @@ function start() {
     { style: "disc", metal: "gold-plated", chainStyle: "cable", font: "font-3", say: "Disc, gold plated" }
   ];
   var at = 0;
-  function showLook(i) { var s = SHOW[i]; return { style: s.style, metal: s.metal, chainStyle: s.chainStyle, font: s.font, name: DEMO, chainLength: "18", birthMonth: "7" }; }
+  function showLook(i) { var s = SHOW[i]; return { style: s.style, metal: s.metal, chainStyle: s.chainStyle, font: s.font, name: s.style === "hebrew-name" ? HEBREW_DEMO : DEMO, chainLength: "18", birthMonth: "7" }; }
   function parade() {
     look.textContent = SHOW[at].say;
     if (!stage) return;
@@ -160,7 +160,11 @@ function start() {
       box.appendChild(b);
     });
     if (key === "birthMonth") MONTHS.forEach(function (m, i) { box.appendChild(option(String(i + 1), m, "", dot(MONTH_HEX[i]))); });
-    if (key === "metal") METALS.forEach(function (m) { box.appendChild(option(m[0], m[1], "", dot("", "metal-" + m[2]))); });
+    if (key === "metal") METALS.forEach(function (m) {
+      /* keychains are made plated only */
+      if (m[0] === "sterling-silver" && pricing.hasSterling && !pricing.hasSterling(answers.style)) return;
+      box.appendChild(option(m[0], m[1], "", dot("", "metal-" + m[2])));
+    });
     if (key === "chainStyle") CHAINS.forEach(function (c) { box.appendChild(option(c[0], c[1], c[2], picture("assets/covers/chain-" + c[0] + ".webp"))); });
     if (key === "chainLength") Object.keys(LENGTH_FALL).forEach(function (l) { box.appendChild(option(l, l + " inches", LENGTH_FALL[l], neckline(+l))); });
     if (key === "font") {
@@ -191,6 +195,12 @@ function start() {
       });
       f.addEventListener("submit", function (e) { e.preventDefault(); if (answers.name) forward(); });
       f.appendChild(lab); f.appendChild(input); f.appendChild(go);
+      /* The Hebrew piece is cut in Hebrew letters only: Hebrew input plus a letter pad */
+      if (answers.style === "hebrew-name" && window.LirunelleHebrew) {
+        lab.textContent = "Up to 10 Hebrew letters";
+        window.LirunelleHebrew.attach(input);
+        answers.name = input.value.trim(); go.disabled = !answers.name;
+      }
       /* Current offers, shown early. Matches the cart: the multi-buy saving is
          applied there by itself, and only one discount applies at a time. */
       f.appendChild(el("p", "maker-offer", "25% off with code GIFT25. Or buy " + (pricing.checkout && pricing.checkout.serverUrl ? "any 2 pieces" : "2 of the same piece") + " and save 15%, or 3 or more and save 20%, applied in the cart. One discount at a time."));
