@@ -314,15 +314,15 @@
     var stepper = document.querySelector("[data-stepper]");
     if (stepper) {
       var piece = document.body.getAttribute("data-style") || "horizontal-bar";
-      var steps = ["metal", "chainStyle", "chainLength", "font", "name", "giftMessage"];
-      if (piece === "birthstone-bar") steps = ["metal", "birthMonth", "chainStyle", "chainLength", "font", "name", "giftMessage"];
+      var steps = ["name", "metal", "chainStyle", "chainLength", "font", "giftMessage"];
+      if (piece === "birthstone-bar") steps = ["name", "metal", "birthMonth", "chainStyle", "chainLength", "font", "giftMessage"];
       /* Jeweliful makes this one on a cable chain only */
       if (piece === "name-birthstone") {
-        steps = ["metal", "birthMonth", "chainLength", "font", "name", "giftMessage"];
+        steps = ["name", "metal", "birthMonth", "chainLength", "font", "giftMessage"];
         var cs = document.querySelector('[data-option="chainStyle"]');
         if (cs) cs.value = "cable";
       }
-      if (piece.indexOf("keychain") >= 0) steps = ["metal", "font", "name", "giftMessage"];
+      if (piece.indexOf("keychain") >= 0) steps = ["name", "metal", "font", "giftMessage"];
       if (piece === "name-necklace") {
         var nn = stepper.querySelector("[data-engrave-input]");
         if (nn) nn.setAttribute("maxlength", "11");
@@ -340,18 +340,13 @@
       }
       /* Hebrew names use Jeweliful's Hebrew lettering, so there is no font step */
       if (piece === "hebrew-name") {
-        steps = ["metal", "chainStyle", "chainLength", "name", "giftMessage"];
+        steps = ["name", "metal", "chainStyle", "chainLength", "giftMessage"];
         var hf = document.querySelector('[data-option="font"]');
         if (hf) hf.value = "font-1";
-        var hn = stepper.querySelector("[data-engrave-input]");
-        if (hn && window.LirunelleHebrew) {
-          var hc = stepper.querySelector("[data-char-count]");
-          window.LirunelleHebrew.attach(hn, { after: hc || hn });
-          if (hc) hc.hidden = true;
-          var hl = hn.id ? document.querySelector('label[for="' + hn.id + '"]') : null;
-          if (hl) hl.textContent = "Your name in Hebrew letters, up to 10";
-        }
+        var hl = document.querySelector('label[for="engrave"]');
+        if (hl) hl.textContent = "Type the name in English or Hebrew, up to 10 letters";
       }
+      var hebrewPiece = piece === "hebrew-name";
       var labels = {
         metal: { "gold-plated": "Gold plated", "rose-gold-plated": "Rose gold plated", "silver-plated": "Silver plated", "sterling-silver": "925 sterling silver" },
         chainStyle: { cable: "Cable", box: "Box", figaro: "Figaro", paperclip: "Paperclip" },
@@ -376,7 +371,7 @@
           fontBox.appendChild(fontBtn);
         });
       }
-      var current = "metal";
+      var current = "name";
       var finished = false;
       var valueOf = function (key) {
         var el = stepper.querySelector('[data-option="' + key + '"]');
@@ -497,14 +492,27 @@
         }
       });
       var input = stepper.querySelector("[data-engrave-input]");
+      function storeEngraveName(hebrew, typed) {
+        var chosen = hebrewPiece ? (hebrew || "") : String(typed || "").trim();
+        setValue("name", chosen);
+      }
       if (input) {
         var count = stepper.querySelector("[data-char-count]");
         var max = parseInt(input.getAttribute("maxlength") || "0", 10);
         input.addEventListener("input", function () {
           if (max && input.value.length > max) input.value = input.value.slice(0, max);
           if (count && max) count.textContent = input.value.length + " / " + max + " characters";
+          if (!hebrewPiece) setValue("name", input.value.trim());
           syncPreview();
         });
+        if (window.LirunelleHebrew && window.LirunelleHebrew.attachTranslator) {
+          window.LirunelleHebrew.attachTranslator(input, {
+            after: count || input,
+            onChange: function (hebrew, typed) { storeEngraveName(hebrew, typed); syncPreview(); }
+          });
+        } else if (!hebrewPiece) {
+          setValue("name", input.value.trim());
+        }
       }
       render();
     }

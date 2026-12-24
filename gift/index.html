@@ -27,6 +27,7 @@
 <script src="assets/themes.js"></script>
 <link rel="stylesheet" href="assets/promo.css">
 <link rel="stylesheet" href="assets/maison.css?v=soft9">
+<script src="assets/hebrew-input.js?v=3"></script>
 <script src="assets/site.js?v=4"></script>
 <script src="assets/pricing-config.js?v=6"></script>
 <script src="assets/promo-config.js?v=3"></script>
@@ -62,6 +63,7 @@
   <form class="upload-card gift-form" data-gift-form>
     <div class="gift-grid">
       <label>Gift code (the receipt number on your card)<input name="code" required autocomplete="off" placeholder="1234-5678"></label>
+      <label class="gift-wide">Name to engrave, up to 10 characters<input id="gift-engrave" name="engrave" required maxlength="10" autocomplete="off"></label>
       <label>Style
         <select name="style" required>
           <option value="Horizontal bar">Horizontal bar</option>
@@ -83,7 +85,6 @@
         <select name="length" required><option>14 inches</option><option>16 inches</option><option selected>18 inches</option><option>20 inches</option><option>22 inches</option><option>24 inches</option></select>
       </label>
       <label>Font number (1 to 47 or 55 to 60, shown on our <a href="product-engraved.html">customizer</a>)<input name="font" required inputmode="numeric" placeholder="1"></label>
-      <label class="gift-wide">Name to engrave, up to 10 characters<input name="engrave" required maxlength="10" autocomplete="off"></label>
       <label class="gift-wide">Your full name<input name="fullname" required autocomplete="name"></label>
       <label class="gift-wide">Shipping address in the US<textarea name="address" rows="3" required autocomplete="street-address"></textarea></label>
       <label class="gift-wide">Your email, for shipping updates<input name="email" type="email" required autocomplete="email"></label>
@@ -107,6 +108,16 @@
     <div class="footer-bottom"><span>© 2026 Lirunelle</span></div>
   </div>
 </footer>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  var input = document.getElementById("gift-engrave");
+  var label = input && input.closest("label");
+  if (!input || !label || !window.LirunelleHebrew || !window.LirunelleHebrew.attachTranslator) return;
+  window.LirunelleHebrew.attachTranslator(input, { after: label });
+  var box = label.parentNode.querySelector(".hebrew-translate");
+  if (box) box.classList.add("gift-wide");
+});
+</script>
 <script src="/assets/holiday.js?v=2" defer></script>
 </body>
 </html>

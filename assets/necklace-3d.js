@@ -457,7 +457,7 @@ function ensureHebrew() {
   } catch (err) { hebrewReady = Promise.resolve(); }
   return hebrewReady;
 }
-export function hebrewOnly(text) { return String(text || "").replace(/[^\u05D0-\u05EA ]/g, "").replace(/ +/g, " ").trim(); }
+export function hebrewOnly(text) { return String(text || "").replace(/['\u05F3\u2019]/g, "\u05F3").replace(/[^\u05D0-\u05EA\u05F3 ]/g, "").replace(/ +/g, " ").trim(); }
 
 function cutoutFamily(spec, state) {
   if (spec.script === "hebrew") return '"' + HEBREW_FAMILY + '", "Frank Ruhl Libre", "David Libre", "Noto Serif Hebrew", "David", "Times New Roman", serif';
