@@ -27,15 +27,15 @@
 <link rel="stylesheet" href="assets/promo.css">
 <link rel="stylesheet" href="assets/fonts/jeweliful-fonts.css">
 <link rel="stylesheet" href="assets/maison.css?v=soft9">
-<script src="assets/hebrew-input.js?v=1"></script>
+<script src="assets/hebrew-input.js?v=2"></script>
 <script src="assets/pixels.js?v=1"></script>
-<script src="assets/site.js?v=17"></script>
+<script src="assets/site.js?v=18"></script>
 <script src="assets/pricing-config.js?v=11"></script>
 <script src="assets/promo-config.js?v=3"></script>
 <script src="assets/promo.js?v=2"></script>
 <script src="assets/offers.js?v=13"></script>
 <script type="importmap">{"imports":{"three":"./assets/vendor/three.module.js"}}</script>
-<script type="module" src="assets/necklace-3d.js?v=6"></script>
+<script type="module" src="assets/necklace-3d.js?v=7"></script>
 </head>
 <body class="section-women" data-demo-name="Claire" data-style="horizontal-bar" data-section="women">
 <header class="site-header">
@@ -100,7 +100,7 @@
           <h2 class="choice-title">Name</h2>
           <div class="name-field">
             <label for="engrave">Your name, up to 10 characters</label>
-            <input id="engrave" type="text" maxlength="10" placeholder="Your name" data-engrave-input data-option="name" autocomplete="off">
+            <input id="engrave" type="text" maxlength="10" placeholder="Your name" data-engrave-input autocomplete="off">
             <p class="char-count" data-char-count>0 / 10 characters</p>
           </div>
           <button type="button" class="btn btn-primary" data-step-continue="name">Continue</button>
@@ -169,6 +169,7 @@
           </div>
           <button type="button" class="btn btn-primary" data-step-continue="giftMessage">Continue</button>
         </div>
+        <input type="hidden" data-option="name" value="">
         <input type="hidden" data-option="metal" value="">
         <input type="hidden" data-option="birthMonth" value="">
         <input type="hidden" data-option="chainStyle" value="">

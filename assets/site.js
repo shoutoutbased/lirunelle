@@ -343,15 +343,10 @@
         steps = ["name", "metal", "chainStyle", "chainLength", "giftMessage"];
         var hf = document.querySelector('[data-option="font"]');
         if (hf) hf.value = "font-1";
-        var hn = stepper.querySelector("[data-engrave-input]");
-        if (hn && window.LirunelleHebrew) {
-          var hc = stepper.querySelector("[data-char-count]");
-          window.LirunelleHebrew.attach(hn, { after: hc || hn });
-          if (hc) hc.hidden = true;
-          var hl = hn.id ? document.querySelector('label[for="' + hn.id + '"]') : null;
-          if (hl) hl.textContent = "Your name in Hebrew letters, up to 10";
-        }
+        var hl = document.querySelector('label[for="engrave"]');
+        if (hl) hl.textContent = "Type the name in English or Hebrew, up to 10 letters";
       }
+      var hebrewPiece = piece === "hebrew-name";
       var labels = {
         metal: { "gold-plated": "Gold plated", "rose-gold-plated": "Rose gold plated", "silver-plated": "Silver plated", "sterling-silver": "925 sterling silver" },
         chainStyle: { cable: "Cable", box: "Box", figaro: "Figaro", paperclip: "Paperclip" },
@@ -497,14 +492,27 @@
         }
       });
       var input = stepper.querySelector("[data-engrave-input]");
+      function storeEngraveName(hebrew, typed) {
+        var chosen = hebrewPiece ? (hebrew || "") : String(typed || "").trim();
+        setValue("name", chosen);
+      }
       if (input) {
         var count = stepper.querySelector("[data-char-count]");
         var max = parseInt(input.getAttribute("maxlength") || "0", 10);
         input.addEventListener("input", function () {
           if (max && input.value.length > max) input.value = input.value.slice(0, max);
           if (count && max) count.textContent = input.value.length + " / " + max + " characters";
+          if (!hebrewPiece) setValue("name", input.value.trim());
           syncPreview();
         });
+        if (window.LirunelleHebrew && window.LirunelleHebrew.attachTranslator) {
+          window.LirunelleHebrew.attachTranslator(input, {
+            after: count || input,
+            onChange: function (hebrew, typed) { storeEngraveName(hebrew, typed); syncPreview(); }
+          });
+        } else if (!hebrewPiece) {
+          setValue("name", input.value.trim());
+        }
       }
       render();
     }

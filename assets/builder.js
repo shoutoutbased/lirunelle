@@ -1,7 +1,7 @@
 /* The home page necklace builder: one question leads to the next, and the
    3D necklace changes with every answer. Nothing is chosen for the shopper;
    until a question is answered the necklace simply shows an example. */
-import { createStage, ensureFont, showFallback, FONT_NUMBERS, LENGTH_FALL } from "./necklace-3d.js?v=6";
+import { createStage, ensureFont, showFallback, FONT_NUMBERS, LENGTH_FALL } from "./necklace-3d.js?v=7";
 
 var maker = document.querySelector("[data-maker]");
 if (maker) start();
@@ -100,7 +100,7 @@ function start() {
     var from = answers.shape ? {} : SHOW[at];
     return {
       style: style, birthMonth: answers.birthMonth || "7", metal: answers.metal || from.metal || "gold-plated",
-      name: answers.name || (style === "hebrew-name" ? HEBREW_DEMO : DEMO), font: style === "hebrew-name" ? "font-1" : (answers.font || from.font || "font-1"),
+      name: (style === "hebrew-name" ? (answers.hebrewName || answers.name) : answers.name) || (style === "hebrew-name" ? HEBREW_DEMO : DEMO), font: style === "hebrew-name" ? "font-1" : (answers.font || from.font || "font-1"),
       chainStyle: answers.chainStyle || from.chainStyle || "cable", chainLength: answers.chainLength || "18"
     };
   }
@@ -198,24 +198,61 @@ function start() {
     if (key === "name") {
       var f = el("form", "maker-form"), id = "maker-name";
       var lab = el("label", "", "Up to 10 characters"); lab.htmlFor = id;
-      var input = el("input"); input.id = id; input.type = "text"; input.dir = "auto"; input.maxLength = nameLimit(); input.autocomplete = "off"; input.placeholder = "Type a name"; input.value = answers.name || "";
+      var typed = answers.englishName || (answers.style === "hebrew-name" ? "" : (answers.name || ""));
+      var input = el("input"); input.id = id; input.type = "text"; input.dir = "auto"; input.maxLength = nameLimit(); input.autocomplete = "off"; input.placeholder = "Type a name"; input.value = typed;
       if (!answers.style) lab.textContent = "Up to 11 characters";
-      var go = el("button", "btn btn-primary", "Continue"); go.type = "submit"; go.disabled = !input.value.trim();
+      var go = el("button", "btn btn-primary", "Continue"); go.type = "submit";
+      function nameReady() {
+        if (answers.style === "hebrew-name") return hebrewNameReady();
+        return !!(answers.englishName || answers.name);
+      }
+      go.disabled = !nameReady();
       var wait = 0;
+      function rememberTyped() {
+        answers.englishName = input.value.trim();
+        if (answers.style !== "hebrew-name") answers.name = answers.englishName;
+        go.disabled = !nameReady();
+      }
       input.addEventListener("input", function () {
-        answers.name = input.value.trim();
-        go.disabled = !answers.name;
+        rememberTyped();
         clearTimeout(wait);
         wait = setTimeout(function () { drawLook(false); }, 110);
       });
-      f.addEventListener("submit", function (e) { e.preventDefault(); if (answers.name) forward(); });
-      f.appendChild(lab); f.appendChild(input); f.appendChild(go);
-      /* The Hebrew piece is cut in Hebrew letters only: Hebrew input plus a letter pad */
-      if (answers.style === "hebrew-name" && window.LirunelleHebrew) {
-        lab.textContent = "Up to 10 Hebrew letters";
-        window.LirunelleHebrew.attach(input);
-        answers.name = input.value.trim(); go.disabled = !answers.name;
+      f.addEventListener("submit", function (e) {
+        e.preventDefault();
+        rememberTyped();
+        if (answers.style === "hebrew-name") {
+          if (!hebrewNameReady()) return;
+          answers.name = answers.hebrewName;
+        }
+        if (answers.name) forward();
+      });
+      f.appendChild(lab); f.appendChild(input);
+      /* Show a Hebrew spelling of the typed name, and keep the letter pad for edits */
+      if (window.LirunelleHebrew && window.LirunelleHebrew.attachTranslator) {
+        var translator = window.LirunelleHebrew.attachTranslator(input, {
+          after: input,
+          hebrewValue: answers.hebrewName || "",
+          onChange: function (hebrew) {
+            answers.hebrewName = hebrew;
+            if (answers.style === "hebrew-name") {
+              answers.name = hebrew;
+              go.disabled = !hebrew;
+              clearTimeout(wait);
+              wait = setTimeout(function () { drawLook(false); }, 110);
+            } else {
+              go.disabled = !nameReady();
+            }
+          }
+        });
+        answers.hebrewName = translator.value();
+        if (answers.style === "hebrew-name") {
+          lab.textContent = "Type the name in English or Hebrew. The Hebrew spelling is what gets cut.";
+          answers.name = answers.hebrewName;
+        }
       }
+      f.appendChild(go);
+      go.disabled = !nameReady();
       /* Current offers, shown early. Matches the cart: the multi-buy saving is
          applied there by itself, and only one discount applies at a time. */
       f.appendChild(el("p", "maker-offer", "25% off with code GIFT25. Or buy " + (pricing.checkout && pricing.checkout.serverUrl ? "any 2 pieces" : "2 of the same piece") + " and save 15%, or 3 or more and save 20%, applied in the cart. One discount at a time."));
@@ -356,8 +393,17 @@ function start() {
       busy = true;
       setTimeout(function () {
         busy = false;
-        /* Hebrew pieces are cut in Hebrew letters, so ask for the name again if needed */
-        if (answers.style === "hebrew-name" && !hebrewNameReady()) { answers.name = ""; resume = "style"; open("name"); return; }
+        /* Hebrew pieces are cut in Hebrew letters. Use the on-screen spelling when we have one. */
+        if (answers.style === "hebrew-name") {
+          if (!answers.hebrewName && window.LirunelleHebrew) answers.hebrewName = window.LirunelleHebrew.transliterate(answers.englishName || answers.name);
+          if (hebrewNameReady() || (window.LirunelleHebrew && window.LirunelleHebrew.letters(answers.hebrewName))) {
+            answers.name = answers.hebrewName;
+          } else {
+            resume = "style"; open("name"); return;
+          }
+        } else if (answers.englishName) {
+          answers.name = answers.englishName;
+        }
         forward();
       }, 520);
       return;
@@ -365,7 +411,15 @@ function start() {
     var go = e.target.closest("[data-go]");
     if (go) { resume = step; open(go.getAttribute("data-go")); return; }
     var swap = e.target.closest("[data-swap]");
-    if (swap) { answers.style = swap.getAttribute("data-swap"); delete answers.birthMonth; if (answers.style === "hebrew-name") answers.font = "font-1"; drawLook(true); open("review", "replace"); return; }
+    if (swap) {
+      answers.style = swap.getAttribute("data-swap"); delete answers.birthMonth;
+      if (answers.style === "hebrew-name") {
+        answers.font = "font-1";
+        if (!answers.hebrewName && window.LirunelleHebrew) answers.hebrewName = window.LirunelleHebrew.transliterate(answers.englishName || answers.name);
+        if (answers.hebrewName) answers.name = answers.hebrewName;
+      } else if (answers.englishName) answers.name = answers.englishName;
+      drawLook(true); open("review", "replace"); return;
+    }
     if (e.target.closest("[data-more]")) { allFonts = true; var seen = panel.querySelectorAll("[data-pick]").length; draw(false); panel.querySelectorAll("[data-pick]")[seen].focus({ preventScroll: true }); return; }
     if (e.target.closest("[data-back]")) {
       if (resume) { var backTo = resume; resume = ""; open(backTo); return; }
