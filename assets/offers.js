@@ -24,11 +24,12 @@
   var prop = '<span class="proposed-tag">proposed</span>';
 
   function defaultOptions() {
-    return { name: "", font: "font-1", metal: "gold-plated", chainStyle: "cable", chainLength: "18", giftMessage: "", style: "horizontal-bar", birthMonth: "" };
+    return { name: "", font: "font-1", metal: "gold-plated", chainStyle: "cable", chainLength: "18", giftMessage: "", style: "horizontal-bar", birthMonth: "", design: "" };
   }
   function cleanOptions(raw) {
     var d = defaultOptions(), o = raw || {};
     var name = String(o.name || "").trim().slice(0, 10);
+    var design = o.design === "picture" ? "picture" : "";
     var font = /^font-(?:[1-9]|[1-3][0-9]|4[0-7]|5[5-9]|60)$/.test(o.font) ? o.font : d.font;
     var metals = { "gold-plated": 1, "rose-gold-plated": 1, "silver-plated": 1, "sterling-silver": 1 };
     var styles = { cable: 1, box: 1, figaro: 1, paperclip: 1 };
@@ -41,12 +42,13 @@
       chainLength: lengths[String(o.chainLength)] ? String(o.chainLength) : d.chainLength,
       giftMessage: String(o.giftMessage || "").trim(),
       style: o.style || d.style,
-      birthMonth: o.birthMonth || ""
+      birthMonth: o.birthMonth || "",
+      design: design
     };
   }
   function optionKey(o) {
     o = cleanOptions(o);
-    return [o.name, o.font, o.metal, o.chainStyle, o.chainLength, o.giftMessage, o.style, o.birthMonth].join("\u0001");
+    return [o.name, o.font, o.metal, o.chainStyle, o.chainLength, o.giftMessage, o.style, o.birthMonth, o.design].join("\u0001");
   }
   function readProductOptions() {
     var box = document.querySelector("[data-product-options]");
@@ -63,7 +65,8 @@
       chainLength: val("chainLength"),
       giftMessage: String(val("giftMessage") || "").trim(),
       style: val("style") || "horizontal-bar",
-      birthMonth: val("birthMonth")
+      birthMonth: val("birthMonth"),
+      design: val("design")
     };
   }
   function optionLabels(o) {
@@ -71,11 +74,12 @@
     var metal = { "gold-plated": "Gold plated", "rose-gold-plated": "Rose gold plated", "silver-plated": "Silver plated", "sterling-silver": "925 sterling silver" };
     var style = { cable: "Cable", box: "Box", figaro: "Figaro", paperclip: "Paperclip" };
     var rows = [
-      "Name: " + (o.name || "—"),
-      "Font: Font " + String(o.font || "font-1").replace("font-", ""),
-      "Metal: " + (metal[o.metal] || o.metal),
-      "Chain: " + (style[o.chainStyle] || o.chainStyle) + ", " + o.chainLength + " inches"
+      o.design === "picture" ? "Engraving: your picture (we'll check it before it's made)" : "Name: " + (o.name || "—"),
+      "Metal: " + (metal[o.metal] || o.metal)
     ];
+    if (o.style !== "hebrew-name" && o.design !== "picture") rows.splice(1, 0, "Font: Font " + String(o.font || "font-1").replace("font-", ""));
+    if (String(o.style).indexOf("keychain") < 0) rows.push("Chain: " + (style[o.chainStyle] || o.chainStyle) + ", " + o.chainLength + " inches");
+    if (o.birthMonth) rows.push("Birth month: " + o.birthMonth);
     if (o.giftMessage) rows.push("Gift message: " + o.giftMessage);
     return rows;
   }
@@ -92,6 +96,7 @@
       clean(o.chainLength), "F" + clean(String(o.font).replace("font-", "")), clean(o.name)
     ];
     if (o.birthMonth) parts.push("M" + clean(o.birthMonth));
+    if (o.design === "picture") parts.push("PICTURE");
     return parts.join("_").slice(0, 200);
   }
   function payUrl(o) {
@@ -204,7 +209,7 @@
       var lineStyle = line.options.style || "horizontal-bar";
       var lineName = (P.styleNames && P.styleNames[lineStyle]) || P.products.engraved.name;
       var opts = optionLabels(line.options).map(function (row) { return "<li>" + esc(row) + "</li>"; }).join("");
-      rows.push('<div class="cart-item"><div class="ph ph-photo"><img src="' + (lineStyle === "horizontal-bar" ? "assets/engraved-gold.jpg" : "assets/covers/" + esc(lineStyle) + ".png") + '" alt=""></div><div>' +
+      rows.push('<div class="cart-item"><div class="ph ph-photo"><img src="' + (lineStyle === "horizontal-bar" ? "assets/engraved-gold.jpg" : "assets/covers/" + esc(lineStyle) + ".png") + '" alt="" onerror="this.style.visibility=\'hidden\'"></div><div>' +
         '<h3 style="margin:0"><a href="product-engraved.html?style=' + esc(lineStyle) + '" style="color:var(--ink)">' + esc(lineName) + '</a></h3>' +
         '<ul class="cart-options">' + opts + '</ul>' +
         '<p class="price" style="margin:.35rem 0 0">' + money(P.products.engraved.price).replace(".00", "") + ' <span class="price-status">' + esc(P.statusLabel) + '</span></p>' +
@@ -354,7 +359,8 @@
       if (k !== "engraved") return;
       if (c.engraved >= 9) { location.href = "cart.html"; return; }
       var opts = readProductOptions();
-      if (!opts.metal || !opts.chainStyle || !opts.chainLength || !opts.font || !opts.name) return;
+      if (!opts.metal || !opts.chainStyle || !opts.chainLength || !opts.font) return;
+      if (!opts.name && opts.design !== "picture") return;
       if ((P.pricedStyles || ["horizontal-bar"]).indexOf(opts.style || "horizontal-bar") < 0) return;
       opts = cleanOptions(opts);
       var key = optionKey(opts);

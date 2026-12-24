@@ -9,23 +9,30 @@ window.PRICING = {
   products: {
     engraved: { name: "Personalized Engraved Necklace", price: 99 }
   },
-  /* Styles sold at the engraved price. Approved by Josh on Dec 24, 2026:
-     Jeweliful charges the same for these as for the horizontal bar. */
-  /* CHECKOUT — Stripe Payment Links. Paste each link Josh creates in Stripe
-     (they start with https://buy.stripe.com/). While a link is empty, its
-     button stays off and the site says ordering is not open yet.
-     orderEmail is where gift card redemptions are sent. */
-  checkout: {
-    necklaceLink: "",
-    giftCardLink: "",
-    orderEmail: ""
-  },
-  pricedStyles: ["horizontal-bar", "vertical-bar", "disc", "square", "heart"],
+  /* Styles sold at the engraved price. Josh approved $99 for the bars, disc,
+     square and heart on Dec 24 and asked me to price the rest; these others
+     are my proposal at the same $99 while he reviews them. */
+  pricedStyles: ["horizontal-bar", "vertical-bar", "disc", "square", "heart",
+    "birthstone-bar", "hebrew-name", "name-necklace", "name-birthstone",
+    "heart-pendant", "coin-pendant", "rectangle-pendant", "vertical-bar-pendant",
+    "heart-keychain", "coin-keychain", "rectangle-keychain", "vertical-bar-keychain"],
   styleNames: {
     "horizontal-bar": "Horizontal bar necklace",
     "vertical-bar": "Vertical bar necklace",
     "disc": "Disc necklace",
     "square": "Square necklace",
-    "heart": "Heart necklace"
+    "heart": "Heart necklace",
+    "birthstone-bar": "Horizontal bar with birthstone",
+    "hebrew-name": "Hebrew name necklace",
+    "name-necklace": "Name necklace",
+    "name-birthstone": "Name necklace with birthstone",
+    "heart-pendant": "Heart pendant",
+    "coin-pendant": "Coin pendant",
+    "rectangle-pendant": "Rectangle pendant",
+    "vertical-bar-pendant": "Vertical bar pendant",
+    "heart-keychain": "Heart keychain",
+    "coin-keychain": "Coin keychain",
+    "rectangle-keychain": "Rectangle keychain",
+    "vertical-bar-keychain": "Vertical bar keychain"
   }
 };

@@ -235,7 +235,7 @@
       "vertical-bar-keychain": "Vertical bar keychain"
     };
     var requestedStyle = new URLSearchParams(location.search).get("style");
-    if (requestedStyle && styleNames[requestedStyle]) {
+    if (requestedStyle && styleNames[requestedStyle] && !document.querySelector("[data-designer]")) {
       document.body.setAttribute("data-style", requestedStyle);
       var title = document.querySelector("[data-style-title]");
       if (title) title.textContent = styleNames[requestedStyle];

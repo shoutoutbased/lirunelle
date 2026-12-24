@@ -158,8 +158,28 @@ function engravingMask(name, fontKey, areaW, areaH, vertical) {
   return tex;
 }
 
+/* A customer's picture, already turned into a black and white engraving mask. */
+var DESIGN = null;
+
+function designMask(areaW, areaH) {
+  var pxPerMm = 48;
+  var canvas = document.createElement("canvas");
+  canvas.width = Math.round(areaW * pxPerMm);
+  canvas.height = Math.round(areaH * pxPerMm);
+  var ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  var scale = Math.min(canvas.width / DESIGN.width, canvas.height / DESIGN.height) * 0.92;
+  var w = DESIGN.width * scale, h = DESIGN.height * scale;
+  ctx.drawImage(DESIGN, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
+  var tex = new THREE.CanvasTexture(canvas);
+  tex.anisotropy = 8;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 function addEngraving(group, state, metal, areaW, areaH, faceZ, cx, cy, vertical) {
-  var mask = engravingMask(state.name, state.font, areaW, areaH, vertical);
+  var mask = (DESIGN && state.picture) ? designMask(areaW, areaH) : engravingMask(state.name, state.font, areaW, areaH, vertical);
   var mat = new THREE.MeshPhysicalMaterial({
     color: metal.cut,
     metalness: 1,
@@ -296,6 +316,101 @@ function sideHang(group, state, material, holes) {
   });
 }
 
+/* ---------- nameplates ---------- */
+
+var HEBREW = /[\u0590-\u05FF]/;
+
+/* Draws the name as a cutout mask and finds where the metal actually is,
+   so the rings and the framing sit on the real letters. */
+function plateMask(name, fontKey, hebrew, heightMm) {
+  var pxPerMm = 48;
+  var canvas = document.createElement("canvas");
+  canvas.width = Math.round(46 * pxPerMm);
+  canvas.height = Math.round(heightMm * pxPerMm);
+  var ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  var label = String(name || "").slice(0, 10);
+  var family = hebrew ? "\"Noto Sans Hebrew\", \"Arial Hebrew\", \"David\", \"Arial\", sans-serif" : "\"Jeweliful " + fontNumber(fontKey) + "\", serif";
+  var weight = hebrew ? "700" : "400";
+  var size = canvas.height * (hebrew ? 0.66 : 0.78);
+  ctx.font = weight + " " + size + "px " + family;
+  while (size > 10 && ctx.measureText(label).width > 38 * pxPerMm) {
+    size -= 2;
+    ctx.font = weight + " " + size + "px " + family;
+  }
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.direction = hebrew ? "rtl" : "ltr";
+  ctx.fillStyle = "#fff";
+  ctx.strokeStyle = "#fff";
+  ctx.lineJoin = "round";
+  ctx.lineWidth = pxPerMm * (hebrew ? 0.25 : 0.32);
+  var cx = canvas.width / 2, cy = canvas.height * (hebrew ? 0.44 : 0.5);
+  ctx.fillText(label, cx, cy);
+  ctx.strokeText(label, cx, cy);
+  if (hebrew) {
+    /* Hebrew letters do not join, so a thin bar under them holds the piece together. */
+    var w = ctx.measureText(label).width;
+    var barH = pxPerMm * 0.9;
+    ctx.fillRect(cx - w / 2 - pxPerMm * 0.3, cy + size * 0.36, w + pxPerMm * 0.6, barH);
+  }
+  /* find the metal's extent */
+  var data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+  var minX = canvas.width, maxX = -1, minY = canvas.height, maxY = -1;
+  for (var y = 0; y < canvas.height; y += 2) {
+    for (var x = 0; x < canvas.width; x += 2) {
+      if (data[(y * canvas.width + x) * 4 + 1] > 127) {
+        if (x < minX) minX = x; if (x > maxX) maxX = x;
+        if (y < minY) minY = y; if (y > maxY) maxY = y;
+      }
+    }
+  }
+  if (maxX < 0) { minX = cx - 10; maxX = cx + 10; minY = cy - 10; maxY = cy + 10; }
+  var tex = new THREE.CanvasTexture(canvas);
+  tex.anisotropy = 8;
+  tex.needsUpdate = true;
+  var toMmX = function (px) { return (px - canvas.width / 2) / pxPerMm; };
+  var toMmY = function (py) { return (canvas.height / 2 - py) / pxPerMm; };
+  return {
+    texture: tex,
+    widthMm: canvas.width / pxPerMm,
+    heightMm: canvas.height / pxPerMm,
+    left: toMmX(minX), right: toMmX(maxX), top: toMmY(minY), bottom: toMmY(maxY),
+    data: data, canvasW: canvas.width, canvasH: canvas.height, pxPerMm: pxPerMm
+  };
+}
+
+/* First metal pixel along a row, from one side, so an end ring lands on a letter. */
+function edgeAt(mask, yMm, fromLeft) {
+  var py = Math.round(mask.canvasH / 2 - yMm * mask.pxPerMm);
+  py = Math.max(0, Math.min(mask.canvasH - 1, py));
+  for (var i = 0; i < mask.canvasW; i++) {
+    var x = fromLeft ? i : mask.canvasW - 1 - i;
+    if (mask.data[(py * mask.canvasW + x) * 4 + 1] > 127) return (x - mask.canvasW / 2) / mask.pxPerMm;
+  }
+  return null;
+}
+
+/* The cutout is drawn as thin stacked layers, which reads as solid metal
+   with a cut edge as the piece turns. */
+function addPlate(group, mask, material, metal, t) {
+  var layers = 9;
+  var edge = new THREE.MeshPhysicalMaterial({ color: metal.color, metalness: 1, roughness: metal.roughness + 0.12, alphaMap: mask.texture, alphaTest: 0.5, side: THREE.DoubleSide });
+  var face = material.clone();
+  face.alphaMap = mask.texture;
+  face.alphaTest = 0.5;
+  face.side = THREE.DoubleSide;
+  var geo = new THREE.PlaneGeometry(mask.widthMm, mask.heightMm);
+  for (var i = 0; i < layers; i++) {
+    var z = -t / 2 + (t * i) / (layers - 1);
+    var m = new THREE.Mesh(geo, (i === 0 || i === layers - 1) ? face : edge);
+    m.position.z = z;
+    group.add(m);
+  }
+  group.userData.textures.push(mask.texture);
+}
+
 /* ---------- pieces ---------- */
 
 var STYLES = {
@@ -312,7 +427,10 @@ var STYLES = {
   "rectangle-keychain": { kind: "square", w: 26, h: 16, t: 1.4, keychain: true },
   "heart": { kind: "heart", w: 17, h: 15, t: 1.3, sideRings: true },
   "heart-pendant": { kind: "heart", w: 20, h: 17.5, t: 1.4 },
-  "heart-keychain": { kind: "heart", w: 20, h: 17.5, t: 1.4, keychain: true }
+  "heart-keychain": { kind: "heart", w: 20, h: 17.5, t: 1.4, keychain: true },
+  "hebrew-name": { kind: "plate", h: 14, t: 1.1, hebrew: true, centreLoop: true },
+  "name-necklace": { kind: "plate", h: 13, t: 1.1 },
+  "name-birthstone": { kind: "plate", h: 13, t: 1.1, stone: true }
 };
 
 function buildPiece(state) {
@@ -324,7 +442,33 @@ function buildPiece(state) {
   group.userData.material = material;
   var t = spec.t, face = t / 2, shape, frame;
 
-  if (spec.kind === "bar") {
+  if (spec.kind === "plate") {
+    var mask = plateMask(state.name, state.font, !!spec.hebrew, spec.h);
+    addPlate(group, mask, material, metal, t);
+    if (spec.centreLoop) {
+      centreHang(group, state, material, mask.top + 0.4, false);
+    } else {
+      var ry = (mask.top + mask.bottom) / 2 + (mask.top - mask.bottom) * 0.12;
+      var lx = edgeAt(mask, ry, true), rx = edgeAt(mask, ry, false);
+      if (lx === null) lx = mask.left;
+      if (rx === null) rx = mask.right;
+      sideHang(group, state, material, [{ x: lx - 0.3, y: ry - 1.2, side: -1 }, { x: rx + 0.3, y: ry - 1.2, side: 1 }]);
+      if (spec.stone) {
+        var gemP = new THREE.Mesh(
+          new THREE.OctahedronGeometry(1.35, 1),
+          new THREE.MeshPhysicalMaterial({ color: MONTH_STONE[state.birthMonth] || MONTH_STONE["7"], roughness: 0.02, metalness: 0, transmission: 0.55, ior: 1.7, thickness: 1.2, flatShading: true })
+        );
+        gemP.scale.set(1, 1, 0.5);
+        gemP.position.set(rx + 1.6, mask.bottom + 1.2, 0.3);
+        group.add(gemP);
+        var bez = jumpRing(material, 1.45, 0.34);
+        bez.position.set(rx + 1.6, mask.bottom + 1.2, 0.1);
+        group.add(bez);
+      }
+    }
+    var pw = Math.max(20, mask.right - mask.left);
+    frame = { w: pw + 22, h: (mask.top - mask.bottom) + 16, cy: (mask.top + mask.bottom) / 2 + 3 };
+  } else if (spec.kind === "bar") {
     shape = roundedRect(spec.w, spec.h, 0.9);
     var hx = spec.w / 2 - 1.5, hy = 0.9;
     addHole(shape, -hx, hy, 0.55);
@@ -417,7 +561,8 @@ function readState(viewer) {
     chainLength: viewer.getAttribute("data-length") || "18",
     font: viewer.getAttribute("data-font") || "font-1",
     birthMonth: viewer.getAttribute("data-month") || "7",
-    name: typed || demo
+    picture: viewer.getAttribute("data-picture") === "1",
+    name: typed || ((STYLES[viewer.getAttribute("data-style")] || {}).hebrew ? "\u05e9\u05dd" : demo)
   };
 }
 
@@ -433,7 +578,7 @@ function caption(viewer, state) {
   var spec = STYLES[state.style] || STYLES["horizontal-bar"];
   var parts = [METAL_LABEL[state.metal] || METAL_LABEL["gold-plated"]];
   if (!spec.keychain) parts.push((CHAIN_LABEL[state.chainStyle] || "Cable") + " chain, " + state.chainLength + " in");
-  parts.push("Font " + fontNumber(state.font));
+  if (!spec.hebrew) parts.push("Font " + fontNumber(state.font));
   box.textContent = "";
   var main = document.createElement("span");
   main.textContent = parts.join(" · ");
@@ -453,17 +598,22 @@ function coverFor(style) {
   if (style === "horizontal-bar") return "assets/horizontal-bar-gold.jpg";
   if (style === "birthstone-bar") return "assets/horizontal-bar-birthstone-gold.jpg";
   if (style === "rectangle-keychain") return "assets/covers/rectangle-pendant.png";
+  if (style === "name-necklace" || style === "name-birthstone" || style === "hebrew-name") return "";
   return STYLES[style] ? "assets/covers/" + style + ".png" : "assets/horizontal-bar-gold.jpg";
 }
 
 function showFallback(viewer) {
   viewer.classList.add("viewer-failed");
   if (viewer.querySelector(".viewer-fallback")) return;
-  var img = document.createElement("img");
-  img.className = "viewer-fallback";
-  img.alt = "Picture of the chosen style";
-  img.src = coverFor(viewer.getAttribute("data-style") || "horizontal-bar");
-  viewer.appendChild(img);
+  var src = coverFor(viewer.getAttribute("data-style") || "horizontal-bar");
+  if (src) {
+    var img = document.createElement("img");
+    img.className = "viewer-fallback";
+    img.alt = "Picture of the chosen style";
+    img.src = src;
+    img.onerror = function () { img.remove(); };
+    viewer.appendChild(img);
+  }
   var hint = viewer.querySelector(".viewer-hint");
   if (hint) hint.textContent = "This browser cannot show the 3D preview, so this is a picture of the style.";
 }
@@ -608,6 +758,39 @@ window.LirunelleNecklace = {
   fonts: FONT_NUMBERS,
   styles: Object.keys(STYLES),
   build: buildPiece,
+  /* Takes a picture, turns it into an engraving mask and returns that mask
+     as a canvas so the page can show it too. Pass null to clear it. */
+  setDesign: function (img) {
+    if (!img) { DESIGN = null; }
+    else {
+      var max = 900;
+      var s = Math.min(1, max / Math.max(img.width, img.height));
+      var c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(img.width * s));
+      c.height = Math.max(1, Math.round(img.height * s));
+      var ctx = c.getContext("2d");
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, c.width, c.height);
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      var d = ctx.getImageData(0, 0, c.width, c.height);
+      var px = d.data, sum = 0, n = px.length / 4, i;
+      for (i = 0; i < px.length; i += 4) sum += 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+      var cut = Math.min(200, Math.max(60, (sum / n) * 0.82));
+      for (i = 0; i < px.length; i += 4) {
+        var lum = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+        var v = lum < cut ? 255 : 0;
+        px[i] = px[i + 1] = px[i + 2] = v;
+        px[i + 3] = 255;
+      }
+      ctx.putImageData(d, 0, 0);
+      DESIGN = c;
+    }
+    document.querySelectorAll("[data-necklace-viewer]").forEach(function (v) {
+      v.setAttribute("data-picture", DESIGN ? "1" : "0");
+      v.dispatchEvent(new Event("necklace:update"));
+    });
+    return DESIGN;
+  },
   update: function (detail) {
     if (!detail) return;
     ensureFont(detail.font).then(function () {

@@ -614,3 +614,31 @@ body.section-men .viewer-stage{background:#fff}
 .gift-grid input,.gift-grid select,.gift-grid textarea{font:inherit;padding:.8rem 1rem;border:0;border-radius:18px;background:#fff;box-shadow:0 6px 18px rgba(48,38,28,.06);color:var(--ink)}
 .cart-pay{margin-top:.7rem;display:inline-block}
 @media (max-width:640px){.gift-card-box{grid-template-columns:1fr}.gift-grid{grid-template-columns:1fr}}
+
+/* ---------- one-page designer ---------- */
+.page-designer .designer-stage{position:sticky;top:5.5rem;align-self:start}
+.viewer-badge{position:absolute;left:1rem;bottom:.8rem;margin:0;font-size:.75rem;padding:.25rem .6rem;border-radius:999px;background:rgba(28,25,23,.06);color:var(--ink-2);pointer-events:none}
+.engrave-mode{display:inline-flex;gap:.3rem;padding:.3rem;border-radius:999px;background:#efe8de;margin:.6rem 0 1rem}
+.mode-btn{border:0;background:transparent;border-radius:999px;padding:.6rem 1.05rem;font:inherit;font-size:.92rem;cursor:pointer;color:var(--ink)}
+.mode-btn[aria-pressed="true"]{background:#1c1917;color:#fffdfb}
+.name-first input{font-size:1.25rem;padding:1rem 1.2rem}
+.name-first .char-count{display:flex;justify-content:space-between;gap:1rem;font-size:.85rem;color:var(--muted);margin:0}
+.design-box{display:grid;gap:.7rem;margin-bottom:1rem;justify-items:start}
+.design-pick{cursor:pointer}
+.design-preview{background:#1c1917;border-radius:18px;padding:.6rem;max-width:12rem}
+.design-mask{display:block;width:100%;height:auto;border-radius:12px;filter:invert(1)}
+.visually-hidden{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.choice-table-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.55rem}
+.style-group{margin:1rem 0 .45rem;font-size:.8rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.style-choice{position:relative;display:grid;gap:.15rem;align-content:center}
+.style-choice .style-name{font-weight:500}
+.style-choice .style-price{font-size:.82rem;opacity:.75}
+.style-badge{position:absolute;top:.5rem;right:.7rem;font-size:.7rem;padding:.1rem .45rem;border-radius:999px;background:#b08d57;color:#fff}
+.home-feature{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin:2.5rem auto}
+.feature-card{background:#fff;border-radius:28px;padding:1.6rem;box-shadow:0 12px 30px rgba(48,38,28,.06)}
+.feature-card h2{margin:.2rem 0 .5rem}
+@media (max-width:759px){
+  .page-designer .designer-stage{position:static}
+  .choice-table-3{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .home-feature{grid-template-columns:1fr}
+}
