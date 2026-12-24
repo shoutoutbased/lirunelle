@@ -113,14 +113,14 @@ function start() {
     else showFallback(stageBox, l.style);
   }
   var SHOW = [
-    { style: "hebrew-name", metal: "gold-plated", chainStyle: "cable", font: "font-1", say: "Hebrew name, gold plated" },
     { style: "heart", metal: "gold-plated", chainStyle: "cable", font: "font-1", say: "Heart, gold plated" },
     { style: "horizontal-bar", metal: "rose-gold-plated", chainStyle: "cable", font: "font-2", say: "Bar, rose gold plated" },
     { style: "disc", metal: "silver-plated", chainStyle: "figaro", font: "font-1", say: "Disc, silver plated" },
     { style: "square", metal: "gold-plated", chainStyle: "paperclip", font: "font-3", say: "Square, gold plated" },
     { style: "vertical-bar", metal: "sterling-silver", chainStyle: "box", font: "font-1", say: "Vertical bar, sterling silver" },
     { style: "heart", metal: "rose-gold-plated", chainStyle: "figaro", font: "font-2", say: "Heart, rose gold plated" },
-    { style: "disc", metal: "gold-plated", chainStyle: "cable", font: "font-3", say: "Disc, gold plated" }
+    { style: "disc", metal: "gold-plated", chainStyle: "cable", font: "font-3", say: "Disc, gold plated" },
+    { style: "hebrew-name", metal: "gold-plated", chainStyle: "cable", font: "font-1", say: "Hebrew name, gold plated" }
   ];
   var at = 0;
   function showLook(i) { var s = SHOW[i]; return { style: s.style, metal: s.metal, chainStyle: s.chainStyle, font: s.font, name: s.style === "hebrew-name" ? HEBREW_DEMO : DEMO, chainLength: "18", birthMonth: "7" }; }
