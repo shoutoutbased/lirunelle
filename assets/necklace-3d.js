@@ -57,7 +57,11 @@ var STYLES = {
   "rectangle-keychain": { kind: "square", w: 26, h: 16, r: 1.8, t: 1.7, text: [0, -0.9, 20, 7], keychain: true },
   "heart": { kind: "heart", w: 17, h: 15.4, t: 1.4, sideRings: true, text: [0, 0.9, 11, 4.8] },
   "heart-pendant": { kind: "heart", w: 20, h: 18.1, t: 1.6, text: [0, -0.9, 11.6, 4.4] },
-  "heart-keychain": { kind: "heart", w: 20, h: 18.1, t: 1.8, text: [0, -0.9, 11.6, 4.4], keychain: true }
+  "heart-keychain": { kind: "heart", w: 20, h: 18.1, t: 1.8, text: [0, -0.9, 11.6, 4.4], keychain: true },
+  /* Jeweliful's Center-Loop Hebrew Name Necklace: the name itself is cut from
+     the metal and hangs from one loop at the centre. About 10 mm tall, width
+     follows the name (up to about 38 mm). */
+  "hebrew-name": { kind: "cutout", w: 30, h: 10, t: 1.2, maxW: 38, script: "hebrew" }
 };
 
 var reduceMotion = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -426,14 +430,140 @@ function sharpness(spec, asked) {
   return asked || (spec.kind === "bar" || spec.kind === "vbar" ? 2048 : coarse ? 1000 : 1400);
 }
 
-function structureKey(s) { return [s.style, s.chainStyle, s.chainLength, s.birthMonth].join("|"); }
+function structureKey(s) { var k = [s.style, s.chainStyle, s.chainLength, s.birthMonth]; if (specOf(s.style).kind === "cutout") k.push(s.name, s.font); return k.join("|"); }
 function surfaceKey(s) { return [s.name, s.font, s.metal].join("|"); }
+
+
+/* ---------- cut-out names ---------- */
+
+/* The family the browser draws a cut-out name in. Hebrew uses the best
+   Hebrew serif the device has; it is a close preview, not Jeweliful's font. */
+function cutoutFamily(spec, state) {
+  if (spec.script === "hebrew") return '"Frank Ruhl Libre", "David Libre", "Noto Serif Hebrew", "Taamey Frank CLM", "David", "Times New Roman", serif';
+  return '"Jeweliful ' + fontNumber(state.font) + '", serif';
+}
+
+/* Draw the name, add a thin bar along the top of the letters so they hold
+   together as one piece (as the real cut-out does), and return the mask. */
+function nameMask(spec, state) {
+  var label = String(state.name || "").trim().slice(0, 10) || (spec.script === "hebrew" ? "שירה" : "Claire");
+  var H = 220, pad = 30, c = canvasOf(8, 8), cx = c.getContext("2d", { willReadFrequently: true });
+  var family = cutoutFamily(spec, state);
+  cx.font = "700 " + H + "px " + family;
+  var m = cx.measureText(label);
+  var asc = m.actualBoundingBoxAscent || H * 0.72, desc = m.actualBoundingBoxDescent || H * 0.05;
+  var textW = Math.ceil(Math.max(m.width, (m.actualBoundingBoxLeft || 0) + (m.actualBoundingBoxRight || m.width)));
+  c.width = textW + pad * 2; c.height = Math.ceil(asc + desc) + pad * 2;
+  cx = c.getContext("2d", { willReadFrequently: true });
+  cx.fillStyle = "#000"; cx.fillRect(0, 0, c.width, c.height);
+  cx.fillStyle = "#fff";
+  cx.font = "700 " + H + "px " + family;
+  cx.textBaseline = "alphabetic";
+  cx.direction = spec.script === "hebrew" ? "rtl" : "ltr";
+  cx.textAlign = "center";
+  var base = pad + asc;
+  cx.fillText(label, c.width / 2, base);
+  /* the joining bar: just inside the tops of the letters, where they meet */
+  var px = cx.getImageData(0, 0, c.width, c.height).data, top = 0, y, x, found = false;
+  for (y = 0; y < c.height && !found; y++) for (x = 0; x < c.width; x += 2) if (px[(y * c.width + x) * 4] > 127) { top = y; found = true; break; }
+  var barH = Math.max(6, Math.round(H * 0.06));
+  cx.fillRect(pad + textW * 0.03, top + Math.round(barH * 0.35), textW * 0.94, barH);
+  return { canvas: c, ctx: cx, w: c.width, h: c.height, top: top, textH: base - top };
+}
+
+/* Marching squares: closed outlines of the white areas, in pixels. */
+function traceMask(mask) {
+  var W = mask.w, H = mask.h, data = mask.ctx.getImageData(0, 0, W, H).data;
+  function on(x, y) { return x >= 0 && y >= 0 && x < W && y < H && data[(y * W + x) * 4] > 127 ? 1 : 0; }
+  var segs = new Map(), x, y;
+  function key(px, py) { return px + "," + py; }
+  function add(a, b) { segs.set(key(a[0], a[1]), b); }
+  for (y = -1; y < H; y++) {
+    for (x = -1; x < W; x++) {
+      var tl = on(x, y), tr = on(x + 1, y), br = on(x + 1, y + 1), bl = on(x, y + 1);
+      var code = tl * 8 + tr * 4 + br * 2 + bl;
+      if (code === 0 || code === 15) continue;
+      /* edge midpoints, doubled so they stay integers */
+      var T = [2 * x + 2, 2 * y + 1], R = [2 * x + 3, 2 * y + 2], B = [2 * x + 2, 2 * y + 3], L = [2 * x + 1, 2 * y + 2];
+      switch (code) {
+        case 1: add(B, L); break; case 2: add(R, B); break; case 3: add(R, L); break;
+        case 4: add(T, R); break; case 5: add(T, L); add(B, R); break; case 6: add(T, B); break;
+        case 7: add(T, L); break; case 8: add(L, T); break; case 9: add(B, T); break;
+        case 10: add(L, B); add(R, T); break; case 11: add(R, T); break; case 12: add(L, R); break;
+        case 13: add(B, R); break; case 14: add(L, B); break;
+      }
+    }
+  }
+  var loops = [];
+  segs.forEach(function (next, start) {
+    if (!segs.has(start)) return;
+    var pts = [], k = start, guard = 0;
+    while (segs.has(k) && guard++ < 400000) {
+      var p = k.split(","); pts.push([+p[0] / 2, +p[1] / 2]);
+      var n = segs.get(k); segs.delete(k); k = key(n[0], n[1]);
+    }
+    if (pts.length > 6) loops.push(pts);
+  });
+  return loops;
+}
+
+function simplify(pts, tol) {
+  if (pts.length < 4) return pts;
+  var keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1;
+  var stack = [[0, pts.length - 1]];
+  while (stack.length) {
+    var r = stack.pop(), a = pts[r[0]], b = pts[r[1]], best = 0, at = -1, i;
+    var dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1;
+    for (i = r[0] + 1; i < r[1]; i++) {
+      var d = Math.abs(dy * pts[i][0] - dx * pts[i][1] + b[0] * a[1] - b[1] * a[0]) / len;
+      if (d > best) { best = d; at = i; }
+    }
+    if (best > tol && at > 0) { keep[at] = 1; stack.push([r[0], at], [at, r[1]]); }
+  }
+  return pts.filter(function (p, i) { return keep[i]; });
+}
+function areaOf(p) { var s = 0, i; for (i = 0; i < p.length; i++) { var a = p[i], b = p[(i + 1) % p.length]; s += a[0] * b[1] - b[0] * a[1]; } return s / 2; }
+function inside(pt, poly) {
+  var c = false, i, j;
+  for (i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    var a = poly[i], b = poly[j];
+    if ((a[1] > pt[1]) !== (b[1] > pt[1]) && pt[0] < (b[0] - a[0]) * (pt[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c;
+  }
+  return c;
+}
+
+/* The name as THREE shapes in millimetres, centred, with the loop's tab. */
+function cutoutShapes(spec, state) {
+  var mask = nameMask(spec, state);
+  var scale = spec.h / mask.textH;
+  var loops = traceMask(mask).map(function (l) { return simplify(l, 1.1); }).filter(function (l) { return l.length > 3 && Math.abs(areaOf(l)) > 12; });
+  var minX = Infinity, maxX = -Infinity;
+  loops.forEach(function (l) { l.forEach(function (p) { if (p[0] < minX) minX = p[0]; if (p[0] > maxX) maxX = p[0]; }); });
+  var wPx = maxX - minX;
+  if (wPx * scale > spec.maxW) scale = spec.maxW / wPx;
+  var cxPx = (minX + maxX) / 2, topPx = mask.top;
+  /* image y runs down; flip so the top of the letters sits at y = 0 */
+  function mm(p) { return new THREE.Vector2((p[0] - cxPx) * scale, -(p[1] - topPx) * scale); }
+  var outers = [], holes = [];
+  loops.forEach(function (l) { (areaOf(l) > 0 ? outers : holes).push(l); });
+  /* marching squares above winds outlines one way and holes the other; if the
+     biggest loop came out as a "hole", the sense is flipped */
+  var big = loops.reduce(function (a, b) { return Math.abs(areaOf(b)) > Math.abs(areaOf(a)) ? b : a; }, loops[0]);
+  if (big && areaOf(big) < 0) { var t = outers; outers = holes; holes = t; }
+  var shapes = outers.map(function (o) {
+    var sh = new THREE.Shape(o.map(mm));
+    holes.forEach(function (h) { if (inside(h[0], o)) sh.holes.push(new THREE.Path(h.map(mm))); });
+    return sh;
+  });
+  return { shapes: shapes, width: wPx * scale };
+}
 
 function buildPiece(state, quality) {
   var spec = specOf(state.style), w = spec.w, h = spec.h, t = spec.t;
   var group = new THREE.Group(), body = new THREE.Group();
   group.add(body);
   var metal = new THREE.MeshPhysicalMaterial({ metalness: 1, roughness: 0.17, clearcoat: 0.35, clearcoatRoughness: 0.2 });
+  if (spec.kind === "cutout") return buildCutout(state, spec, group, body, metal);
   var face = new THREE.MeshPhysicalMaterial({ metalness: 1, roughness: 1, clearcoat: 0.25, clearcoatRoughness: 0.28, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   var shape, holes = [], holeY = 0;
   if (spec.kind === "bar") {
@@ -476,6 +606,32 @@ function buildPiece(state, quality) {
   return group;
 }
 
+
+function buildCutout(state, spec, group, body, metal) {
+  var t = spec.t, made = cutoutShapes(spec, state);
+  made.shapes.forEach(function (sh) {
+    var geo = new THREE.ExtrudeGeometry(sh, { depth: t - 0.24, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.1, bevelOffset: -0.1, bevelSegments: 3, curveSegments: 6 });
+    geo.translate(0, 0, -(t - 0.24) / 2);
+    geo.computeVertexNormals();
+    body.add(new THREE.Mesh(geo, metal));
+  });
+  /* the centre loop: a small tab rising from the top bar with a hole */
+  var tab = roundedRect(2.6, 3.2, 1.2);
+  addHole(tab, 0, 0.4, 0.62);
+  var tg = plateBody(tab, t);
+  var tm = new THREE.Mesh(tg, metal);
+  tm.position.set(0, 1.0, 0);
+  body.add(tm);
+  /* centre the piece on its middle so it turns well */
+  body.position.y = spec.h / 2 - 0.5;
+  centreHang(group, state, metal, 1.4 + body.position.y, 2.6 + body.position.y, false);
+  var face = new THREE.MeshPhysicalMaterial({ metalness: 1 });
+  var w = Math.max(16, made.width);
+  group.userData = { metal: metal, face: face, spec: Object.assign({}, spec, { w: w }), key: structureKey(state), surface: "", quality: 0, frame: { w: w + 13, h: spec.h + 18, cy: 3.5 }, cutout: true };
+  dressPiece(group, state);
+  return group;
+}
+
 /* Clip the face to the flat by scaling the outline in, holes left in place. */
 function flatFace(shape, w, h) {
   var k = [(w - BEVEL * 2) / w, (h - BEVEL * 2) / h];
@@ -493,6 +649,7 @@ function dressPiece(piece, state) {
   if (d.surface === key) return;
   d.surface = key;
   d.metal.color.setHex(metalOf(state.metal).color);
+  if (d.cutout) return;
   var maps = faceTextures(d.spec, state, d.quality);
   [d.face.map, d.face.normalMap, d.face.roughnessMap].forEach(function (m) { if (m) m.dispose(); });
   var first = !d.face.map;

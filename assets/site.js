@@ -102,6 +102,7 @@
     /* Real Jeweliful catalog photos where we have them (Ray allowed catalog
        photo use on Dec 24); the rest keep their 3D covers. */
     var styleCatalog = [
+      { id: "hebrew-name", name: "Hebrew name", cover: "assets/styled/hebrew-name.jpg", photo: "assets/styled/hebrew-name.jpg", price: "From $69" },
       { id: "horizontal-bar", name: "Horizontal bar", cover: "assets/covers/horizontal-bar.webp", photo: "assets/styled/horizontal-bar.jpg", price: "From $69" },
       { id: "birthstone-bar", name: "Bar with birthstone", cover: "assets/covers/birthstone-bar.webp", photo: "assets/catalog/birthstone-bar.jpg", price: "From $74" },
       { id: "vertical-bar", name: "Vertical bar", cover: "assets/covers/vertical-bar.webp", photo: "assets/styled/vertical-bar.jpg", price: "From $69" },
@@ -223,6 +224,7 @@
       return list.indexOf(style) >= 0;
     };
     var styleNames = {
+      "hebrew-name": "Hebrew name necklace",
       "horizontal-bar": "Horizontal bar",
       "birthstone-bar": "Horizontal bar with birthstone",
       "vertical-bar": "Vertical bar",
@@ -244,6 +246,7 @@
       var title = document.querySelector("[data-style-title]");
       if (title) title.textContent = styleNames[requestedStyle];
       var styleDescs = {
+        "hebrew-name": "Your name in Hebrew letters, cut from the metal and hung from one loop at the centre. About 10 mm tall; the width follows the name.",
         "horizontal-bar": "A horizontal bar, engraved with a name, hung from two small rings on a fine chain.",
         "birthstone-bar": "A horizontal bar about 38 by 6 mm, engraved with a name, with a small birthstone crystal near one end.",
         "vertical-bar": "A vertical bar about 35 by 6.5 mm, engraved with a name down its length.",
@@ -281,6 +284,12 @@
       var steps = ["metal", "chainStyle", "chainLength", "font", "name", "giftMessage"];
       if (piece === "birthstone-bar") steps = ["metal", "birthMonth", "chainStyle", "chainLength", "font", "name", "giftMessage"];
       if (piece.indexOf("keychain") >= 0) steps = ["metal", "font", "name", "giftMessage"];
+      /* Hebrew names use Jeweliful's Hebrew lettering, so there is no font step */
+      if (piece === "hebrew-name") {
+        steps = ["metal", "chainStyle", "chainLength", "name", "giftMessage"];
+        var hf = document.querySelector('[data-option="font"]');
+        if (hf) hf.value = "font-1";
+      }
       var labels = {
         metal: { "gold-plated": "Gold plated", "rose-gold-plated": "Rose gold plated", "silver-plated": "Silver plated", "sterling-silver": "925 sterling silver" },
         chainStyle: { cable: "Cable", box: "Box", figaro: "Figaro", paperclip: "Paperclip" },

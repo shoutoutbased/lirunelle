@@ -1,7 +1,7 @@
 /* The home page necklace builder: one question leads to the next, and the
    3D necklace changes with every answer. Nothing is chosen for the shopper;
    until a question is answered the necklace simply shows an example. */
-import { createStage, ensureFont, showFallback, FONT_NUMBERS, LENGTH_FALL } from "./necklace-3d.js?v=2";
+import { createStage, ensureFont, showFallback, FONT_NUMBERS, LENGTH_FALL } from "./necklace-3d.js?v=3";
 
 var maker = document.querySelector("[data-maker]");
 if (maker) start();
@@ -15,6 +15,8 @@ function start() {
   /* ---------- the questions ---------- */
 
   var SHAPES = {
+    name: { label: "Name", noun: "name necklace", cover: "hebrew-name", ask: "Which name necklace?", kinds: [
+      { value: "hebrew-name", label: "Hebrew, centre loop", note: "Your name cut from metal in Hebrew letters" }] },
     bar: { label: "Bar", noun: "bar", cover: "horizontal-bar", ask: "How should your bar hang?", kinds: [
       { value: "horizontal-bar", label: "Across", note: "Held at both ends" },
       { value: "vertical-bar", label: "Straight down", note: "Hung from one ring" },
@@ -29,7 +31,8 @@ function start() {
       { value: "heart", label: "From both sides", note: "Sits still against the skin" },
       { value: "heart-pendant", label: "From one ring", note: "Swings freely" }] }
   };
-  var NOUN = { "rectangle-pendant": "rectangle", "coin-pendant": "coin", "disc": "disc" };
+  var NOUN = { "rectangle-pendant": "rectangle", "coin-pendant": "coin", "disc": "disc", "hebrew-name": "name necklace" };
+  var HEBREW_DEMO = "\u05e9\u05d9\u05e8\u05d4";
   var METALS = [["gold-plated", "Gold plated", "gold"], ["rose-gold-plated", "Rose gold plated", "rose"], ["silver-plated", "Silver plated", "silver"], ["sterling-silver", "925 sterling silver", "sterling"]];
   var CHAINS = [["cable", "Cable", "Classic oval links"], ["box", "Box", "Neat square links"], ["figaro", "Figaro", "Three short, one long"], ["paperclip", "Paperclip", "Long, open links"]];
   var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -42,6 +45,7 @@ function start() {
   function path() {
     var list = ["shape", "style"];
     if (answers.style === "birthstone-bar") list.push("birthMonth");
+    if (answers.style === "hebrew-name") return list.concat(["metal", "name", "chainStyle", "chainLength", "giftMessage", "review"]);
     return list.concat(["metal", "name", "font", "chainStyle", "chainLength", "giftMessage", "review"]);
   }
   function isPriced(style) { return priced.indexOf(style) >= 0; }
@@ -88,7 +92,7 @@ function start() {
     var from = answers.shape ? {} : SHOW[at];
     return {
       style: style, birthMonth: answers.birthMonth || "7", metal: answers.metal || from.metal || "gold-plated",
-      name: answers.name || DEMO, font: answers.font || from.font || "font-1",
+      name: answers.name || (style === "hebrew-name" ? HEBREW_DEMO : DEMO), font: style === "hebrew-name" ? "font-1" : (answers.font || from.font || "font-1"),
       chainStyle: answers.chainStyle || from.chainStyle || "cable", chainLength: answers.chainLength || "18"
     };
   }
@@ -98,6 +102,7 @@ function start() {
     else showFallback(stageBox, l.style);
   }
   var SHOW = [
+    { style: "hebrew-name", metal: "gold-plated", chainStyle: "cable", font: "font-1", say: "Hebrew name, gold plated" },
     { style: "heart", metal: "gold-plated", chainStyle: "cable", font: "font-1", say: "Heart, gold plated" },
     { style: "horizontal-bar", metal: "rose-gold-plated", chainStyle: "cable", font: "font-2", say: "Bar, rose gold plated" },
     { style: "disc", metal: "silver-plated", chainStyle: "figaro", font: "font-1", say: "Disc, silver plated" },
@@ -175,7 +180,7 @@ function start() {
     if (key === "name") {
       var f = el("form", "maker-form"), id = "maker-name";
       var lab = el("label", "", "Up to 10 characters"); lab.htmlFor = id;
-      var input = el("input"); input.id = id; input.type = "text"; input.maxLength = 10; input.autocomplete = "off"; input.placeholder = "Type a name"; input.value = answers.name || "";
+      var input = el("input"); input.id = id; input.type = "text"; input.dir = "auto"; input.maxLength = 10; input.autocomplete = "off"; input.placeholder = "Type a name"; input.value = answers.name || "";
       var go = el("button", "btn btn-primary", "Continue"); go.type = "submit"; go.disabled = !input.value.trim();
       var wait = 0;
       input.addEventListener("input", function () {
@@ -314,6 +319,7 @@ function start() {
       /* a new shape asks its own follow-up again; everything else is kept */
       if (key === "shape" && answers.shape !== value) { delete answers.style; delete answers.birthMonth; }
       if (key === "style" && value !== "birthstone-bar") delete answers.birthMonth;
+      if (key === "style" && value === "hebrew-name") answers.font = "font-1";
       answers[key] = value;
       panel.querySelectorAll("[data-pick]").forEach(function (b) { b.setAttribute("aria-pressed", String(b === pick)); });
       drawLook(true);
@@ -324,7 +330,7 @@ function start() {
     var go = e.target.closest("[data-go]");
     if (go) { open(go.getAttribute("data-go")); return; }
     var swap = e.target.closest("[data-swap]");
-    if (swap) { answers.style = swap.getAttribute("data-swap"); delete answers.birthMonth; drawLook(true); open("review", "replace"); return; }
+    if (swap) { answers.style = swap.getAttribute("data-swap"); delete answers.birthMonth; if (answers.style === "hebrew-name") answers.font = "font-1"; drawLook(true); open("review", "replace"); return; }
     if (e.target.closest("[data-more]")) { allFonts = true; var seen = panel.querySelectorAll("[data-pick]").length; draw(false); panel.querySelectorAll("[data-pick]")[seen].focus({ preventScroll: true }); return; }
     if (e.target.closest("[data-back]")) {
       var steps = path(), i = steps.indexOf(step);
