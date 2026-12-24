@@ -70,6 +70,37 @@
       });
     });
 
+    // Product photographs: one view at a time
+    var gallery = document.querySelector("[data-gallery]");
+    if (gallery) {
+      var stage = gallery.querySelector("[data-gallery-stage]");
+      var image = gallery.querySelector("[data-gallery-image]");
+      var views = Array.prototype.slice.call(gallery.querySelectorAll("[data-gallery-view]"));
+      var index = 0;
+      var show = function (next) {
+        if (!views.length || !image || !stage) return;
+        index = (next + views.length) % views.length;
+        var view = views[index];
+        image.src = view.getAttribute("data-src");
+        image.alt = view.getAttribute("data-alt") || "";
+        image.width = parseInt(view.getAttribute("data-width") || "0", 10) || image.width;
+        image.height = parseInt(view.getAttribute("data-height") || "0", 10) || image.height;
+        var ratio = view.getAttribute("data-ratio");
+        stage.classList.toggle("ph-photo-portrait", ratio === "portrait");
+        stage.classList.toggle("ph-cutout", ratio === "cutout");
+        views.forEach(function (btn, i) {
+          btn.setAttribute("aria-selected", i === index ? "true" : "false");
+        });
+      };
+      views.forEach(function (btn, i) {
+        btn.addEventListener("click", function () { show(i); });
+      });
+      var prevBtn = gallery.querySelector("[data-gallery-prev]");
+      var nextBtn = gallery.querySelector("[data-gallery-next]");
+      if (prevBtn) prevBtn.addEventListener("click", function () { show(index - 1); });
+      if (nextBtn) nextBtn.addEventListener("click", function () { show(index + 1); });
+    }
+
     // Personalization preview (mock)
     var input = document.querySelector("[data-engrave-input]");
     if (input) {
