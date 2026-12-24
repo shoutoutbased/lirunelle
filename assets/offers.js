@@ -24,13 +24,12 @@
   var prop = '<span class="proposed-tag">proposed</span>';
 
   function defaultOptions() {
-    return { name: "", font: "pinyon", metal: "gold-plated", chainStyle: "cable", chainLength: "18", giftMessage: "" };
+    return { name: "", font: "font-1", metal: "gold-plated", chainStyle: "cable", chainLength: "18", giftMessage: "", style: "horizontal-bar", birthMonth: "" };
   }
   function cleanOptions(raw) {
     var d = defaultOptions(), o = raw || {};
     var name = String(o.name || "").trim().slice(0, 10);
-    var fonts = { pinyon: 1, bodoni: 1, jost: 1 };
-    var font = fonts[o.font] ? o.font : d.font;
+    var font = /^font-(?:[1-9]|[1-3][0-9]|4[0-7]|5[5-9]|60)$/.test(o.font) ? o.font : d.font;
     var metals = { "gold-plated": 1, "rose-gold-plated": 1, "silver-plated": 1, "sterling-silver": 1 };
     var styles = { cable: 1, box: 1, figaro: 1, paperclip: 1 };
     var lengths = { "14": 1, "16": 1, "18": 1, "20": 1, "22": 1, "24": 1 };
@@ -40,12 +39,14 @@
       metal: metals[o.metal] ? o.metal : d.metal,
       chainStyle: styles[o.chainStyle] ? o.chainStyle : d.chainStyle,
       chainLength: lengths[String(o.chainLength)] ? String(o.chainLength) : d.chainLength,
-      giftMessage: String(o.giftMessage || "").trim()
+      giftMessage: String(o.giftMessage || "").trim(),
+      style: o.style || d.style,
+      birthMonth: o.birthMonth || ""
     };
   }
   function optionKey(o) {
     o = cleanOptions(o);
-    return [o.name, o.font, o.metal, o.chainStyle, o.chainLength, o.giftMessage].join("\u0001");
+    return [o.name, o.font, o.metal, o.chainStyle, o.chainLength, o.giftMessage, o.style, o.birthMonth].join("\u0001");
   }
   function readProductOptions() {
     var box = document.querySelector("[data-product-options]");
@@ -60,17 +61,18 @@
       metal: val("metal"),
       chainStyle: val("chainStyle"),
       chainLength: val("chainLength"),
-      giftMessage: String(val("giftMessage") || "").trim()
+      giftMessage: String(val("giftMessage") || "").trim(),
+      style: val("style") || "horizontal-bar",
+      birthMonth: val("birthMonth")
     };
   }
   function optionLabels(o) {
     o = cleanOptions(o);
     var metal = { "gold-plated": "Gold plated", "rose-gold-plated": "Rose gold plated", "silver-plated": "Silver plated", "sterling-silver": "925 sterling silver" };
     var style = { cable: "Cable", box: "Box", figaro: "Figaro", paperclip: "Paperclip" };
-    var fontName = { pinyon: "Pinyon Script", bodoni: "Bodoni", jost: "Jost" };
     var rows = [
       "Name: " + (o.name || "—"),
-      "Font: " + (fontName[o.font] || o.font),
+      "Font: Font " + String(o.font || "font-1").replace("font-", ""),
       "Metal: " + (metal[o.metal] || o.metal),
       "Chain: " + (style[o.chainStyle] || o.chainStyle) + ", " + o.chainLength + " inches"
     ];
@@ -312,6 +314,7 @@
       if (c.engraved >= 9) { location.href = "cart.html"; return; }
       var opts = readProductOptions();
       if (!opts.metal || !opts.chainStyle || !opts.chainLength || !opts.font || !opts.name) return;
+      if ((opts.style || "horizontal-bar") !== "horizontal-bar") return;
       opts = cleanOptions(opts);
       var key = optionKey(opts);
       var match = null;

@@ -98,17 +98,117 @@
       show(0);
     }
 
+    // Style picker covers
+    var styleCatalog = [
+      { id: "horizontal-bar", name: "Horizontal bar", cover: "assets/horizontal-bar-gold.jpg", price: "$99" },
+      { id: "birthstone-bar", name: "Horizontal bar with birthstone", cover: "assets/horizontal-bar-birthstone-gold.jpg", price: "" },
+      { id: "vertical-bar", name: "Vertical bar", cover: "assets/covers/vertical-bar.png", price: "" },
+      { id: "disc", name: "Disc", cover: "assets/covers/disc.png", price: "" },
+      { id: "square", name: "Square", cover: "assets/covers/square.png", price: "" },
+      { id: "heart", name: "Heart", cover: "assets/covers/heart.png", price: "" },
+      { id: "heart-pendant", name: "Heart pendant", cover: "assets/covers/heart-pendant.png", price: "" },
+      { id: "coin-pendant", name: "Coin pendant", cover: "assets/covers/coin-pendant.png", price: "" },
+      { id: "rectangle-pendant", name: "Rectangle pendant", cover: "assets/covers/rectangle-pendant.png", price: "" },
+      { id: "vertical-bar-pendant", name: "Vertical bar pendant", cover: "assets/covers/vertical-bar-pendant.png", price: "" },
+      { id: "heart-keychain", name: "Heart keychain", cover: "assets/covers/heart-keychain.png", price: "" },
+      { id: "coin-keychain", name: "Coin keychain", cover: "assets/covers/coin-keychain.png", price: "" },
+      { id: "rectangle-keychain", name: "Rectangle keychain", cover: "assets/covers/rectangle-keychain.png", price: "" },
+      { id: "vertical-bar-keychain", name: "Vertical bar keychain", cover: "assets/covers/vertical-bar-keychain.png", price: "" }
+    ];
+    var sectionWanted = new URLSearchParams(location.search).get("for");
+    document.querySelectorAll("[data-style-grid]").forEach(function (grid) {
+      var section = grid.getAttribute("data-style-grid");
+      var page = section === "men" ? "product-engraved-men.html" : "product-engraved.html";
+      var demo = section === "men" ? "Marcus" : "Claire";
+      grid.innerHTML = styleCatalog.map(function (style) {
+        var price = style.price ? '<p class="price">' + style.price + "</p>" : '<p class="price-note">Price not listed</p>';
+        return '<a class="style-card" href="' + page + "?style=" + style.id + '"><img src="' + style.cover + '" alt="' + style.name + '"><div class="card-body"><h3>' + style.name + "</h3>" + price + '<p class="muted small">Example name ' + demo + "</p></div></a>";
+      }).join("");
+    });
+    if (sectionWanted === "women" || sectionWanted === "men") {
+      document.querySelectorAll("[data-style-section]").forEach(function (section) {
+        section.hidden = section.getAttribute("data-style-section") !== sectionWanted;
+      });
+      document.querySelectorAll("[data-section-link]").forEach(function (link) {
+        if (link.getAttribute("data-section-link") === sectionWanted) link.setAttribute("aria-current", "page");
+      });
+    }
+
+    var uploadInput = document.querySelector("[data-upload-input]");
+    if (uploadInput) {
+      uploadInput.addEventListener("change", function () {
+        var file = uploadInput.files && uploadInput.files[0];
+        var preview = document.querySelector("[data-upload-preview]");
+        if (!file || !preview) return;
+        preview.src = URL.createObjectURL(file);
+        preview.hidden = false;
+        try { localStorage.setItem("lirunelle_upload_name", file.name); } catch (err) {}
+      });
+    }
+
+    // Style chosen on the picker
+    var styleNames = {
+      "horizontal-bar": "Horizontal bar",
+      "birthstone-bar": "Horizontal bar with birthstone",
+      "vertical-bar": "Vertical bar",
+      "disc": "Disc",
+      "square": "Square",
+      "heart": "Heart",
+      "heart-pendant": "Heart pendant",
+      "coin-pendant": "Coin pendant",
+      "rectangle-pendant": "Rectangle pendant",
+      "vertical-bar-pendant": "Vertical bar pendant",
+      "heart-keychain": "Heart keychain",
+      "coin-keychain": "Coin keychain",
+      "rectangle-keychain": "Rectangle keychain",
+      "vertical-bar-keychain": "Vertical bar keychain"
+    };
+    var requestedStyle = new URLSearchParams(location.search).get("style");
+    if (requestedStyle && styleNames[requestedStyle]) {
+      document.body.setAttribute("data-style", requestedStyle);
+      var title = document.querySelector("[data-style-title]");
+      if (title) title.textContent = styleNames[requestedStyle];
+      var viewer = document.querySelector("[data-necklace-viewer]");
+      if (viewer) viewer.setAttribute("data-style", requestedStyle);
+      var styleInput = document.querySelector('[data-option="style"]');
+      if (styleInput) styleInput.value = requestedStyle;
+      var photos = document.querySelector("[data-bar-photos]");
+      if (photos) photos.hidden = requestedStyle !== "horizontal-bar";
+      var priced = requestedStyle === "horizontal-bar";
+      var price = document.querySelector("[data-bar-price]");
+      var note = document.querySelector("[data-price-note]");
+      if (price) price.hidden = !priced;
+      if (note) note.hidden = priced;
+    }
+
     // Step-by-step personalization
     var stepper = document.querySelector("[data-stepper]");
     if (stepper) {
+      var piece = document.body.getAttribute("data-style") || "horizontal-bar";
       var steps = ["metal", "chainStyle", "chainLength", "font", "name", "giftMessage"];
+      if (piece === "birthstone-bar") steps = ["metal", "birthMonth", "chainStyle", "chainLength", "font", "name", "giftMessage"];
       var labels = {
         metal: { "gold-plated": "Gold plated", "rose-gold-plated": "Rose gold plated", "silver-plated": "Silver plated", "sterling-silver": "925 sterling silver" },
         chainStyle: { cable: "Cable", box: "Box", figaro: "Figaro", paperclip: "Paperclip" },
-        chainLength: { "14": "14 inches", "16": "16 inches", "18": "18 inches", "20": "20 inches", "22": "22 inches", "24": "24 inches" }
+        chainLength: { "14": "14 inches", "16": "16 inches", "18": "18 inches", "20": "20 inches", "22": "22 inches", "24": "24 inches" },
+        birthMonth: { "1": "January", "2": "February", "3": "March", "4": "April", "5": "May", "6": "June", "7": "July", "8": "August", "9": "September", "10": "October", "11": "November", "12": "December" }
       };
-      var titles = { metal: "Metal", chainStyle: "Chain style", chainLength: "Chain length", font: "Font", name: "Name", giftMessage: "Gift message" };
-      var fontNames = { pinyon: "Pinyon Script", bodoni: "Bodoni", jost: "Jost" };
+      var titles = { metal: "Metal", birthMonth: "Birth month", chainStyle: "Chain style", chainLength: "Chain length", font: "Font", name: "Name", giftMessage: "Gift message" };
+      var fontNumbers = [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,55,56,57,58,59,60];
+      var fontBox = stepper.querySelector("[data-font-choices]");
+      var demoName = document.body.getAttribute("data-demo-name") || "Claire";
+      if (fontBox && !fontBox.children.length) {
+        fontNumbers.forEach(function (n) {
+          var fontBtn = document.createElement("button");
+          fontBtn.type = "button";
+          fontBtn.className = "choice-option font-option";
+          fontBtn.setAttribute("data-choice", "font");
+          fontBtn.setAttribute("data-value", "font-" + n);
+          fontBtn.setAttribute("aria-pressed", "false");
+          fontBtn.innerHTML = '<small>Font ' + n + '</small><span class="font-preview" style="font-family:\'Jeweliful ' + n + '\', sans-serif">' + demoName + "</span>";
+          fontBox.appendChild(fontBtn);
+        });
+      }
       var current = "metal";
       var finished = false;
       var valueOf = function (key) {
@@ -122,7 +222,8 @@
       var displayOf = function (key) {
         var value = valueOf(key);
         if (!value) return "";
-        if (key === "font") return fontNames[value] || value;
+        if (key === "font") return "Font " + String(value).replace("font-", "");
+        if (key === "birthMonth") return labels.birthMonth[value] || value;
         if (key === "chainLength") return value + " inches";
         if (labels[key]) return labels[key][value] || value;
         return value;
@@ -146,7 +247,10 @@
         summary.innerHTML = rows.join("");
         summary.hidden = !rows.length;
         var buy = document.querySelector("[data-buy-row]");
-        if (buy) buy.hidden = !finished;
+        var pricedPiece = (document.body.getAttribute("data-style") || "horizontal-bar") === "horizontal-bar";
+        if (buy) buy.hidden = !finished || !pricedPiece;
+        var unpriced = document.querySelector("[data-unpriced-note]");
+        if (unpriced) unpriced.hidden = !finished || pricedPiece;
         stepper.querySelectorAll("[data-choice]").forEach(function (btn) {
           var key = btn.getAttribute("data-choice");
           btn.setAttribute("aria-pressed", valueOf(key) === btn.getAttribute("data-value") ? "true" : "false");
@@ -160,20 +264,30 @@
           metal: valueOf("metal") || "gold-plated",
           chainStyle: valueOf("chainStyle") || "cable",
           chainLength: valueOf("chainLength") || "18",
-          font: valueOf("font") || "pinyon",
-          name: valueOf("name")
+          font: valueOf("font") || "font-1",
+          birthMonth: valueOf("birthMonth") || "",
+          name: valueOf("name"),
+          style: piece
         };
         viewer.setAttribute("data-metal", detail.metal);
         viewer.setAttribute("data-chain", detail.chainStyle);
         viewer.setAttribute("data-length", detail.chainLength);
         viewer.setAttribute("data-font", detail.font);
+        if (detail.birthMonth) viewer.setAttribute("data-month", detail.birthMonth);
         viewer.setAttribute("data-typed-name", detail.name);
+        var previewName = detail.name || demoName;
+        stepper.querySelectorAll(".font-preview").forEach(function (el) { el.textContent = previewName; });
         if (window.LirunelleNecklace) window.LirunelleNecklace.update(detail);
         else viewer.dispatchEvent(new Event("necklace:update"));
       };
       var goNext = function (key) {
         var idx = steps.indexOf(key);
-        current = steps[Math.min(steps.length - 1, idx + 1)];
+        if (idx >= steps.length - 1) {
+          finished = true;
+          render();
+          return;
+        }
+        current = steps[idx + 1];
         render();
       };
       stepper.addEventListener("click", function (e) {
