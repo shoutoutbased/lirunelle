@@ -30,19 +30,19 @@ window.PROMO_CONFIG = {
   // Email signup offer (Josh: signing up for email updates unlocks 10% off)
   emailSignup: { enabled: true, percent: 10, label: "10% off", code: "" },
 
-  // Multi-buy tiers: total quantity of pendants + engraved necklaces in the cart.
+  // Multi-buy tiers: total quantity of engraved necklaces in the cart.
   multiBuy: {
     enabled: true,
     tiers: [ { qty: 2, percent: 5 }, { qty: 3, percent: 10 } ]   // 3 or more = 10%
   },
 
-  // Bundle offer: buy a pendant, get the engraved necklace at a discount.
+  // Bundle offer retired with the pendant. Kept disabled so cart logic cannot sell a pair.
   bogo: {
-    enabled: true,
+    enabled: false,
     buyProduct: "pendant",
     getProduct: "engraved",
-    percent: 50,                 // off one engraved necklace per pendant in the cart (50% beats the 5% two-item tier for a pendant + engraved pair)
-    minutes: 15                  // its own real window, same length as the welcome offer
+    percent: 50,
+    minutes: 15
   },
 
   // Optional add-on (upsell). Price not known: placeholder, not added to totals.

@@ -382,7 +382,7 @@
     var P = window.PRICING;
     var info = appliedOffer();
     var rows = "";
-    var sub = P ? P.products.pendant.price + P.products.engraved.price : null;
+    var sub = P ? P.products.engraved.price : null;
     if (sub !== null) {
       slot.querySelector("[data-cart-subtotal]").textContent = money(sub);
     }

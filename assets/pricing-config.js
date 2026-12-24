@@ -7,7 +7,6 @@ window.PRICING = {
   statusLabel: "",
   currency: "USD",
   products: {
-    pendant:  { name: "Lab-Grown Diamond Pendant", price: 495 },
     engraved: { name: "Personalized Engraved Necklace", price: 99 }
   }
 };
