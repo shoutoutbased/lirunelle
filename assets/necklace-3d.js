@@ -271,7 +271,7 @@ function keyRing(group, material, top) {
 function centreHang(group, state, material, holeY, keychain) {
   var r = 1.35;
   var ring = jumpRing(material, r, 0.3);
-  ring.rotation.y = Math.PI / 2;
+  ring.rotation.y = Math.PI / 2 - 0.55;
   ring.position.set(0, holeY + r - 0.15, 0);
   group.add(ring);
   var top = new THREE.Vector3(0, holeY + r * 2 - 0.35, 0);
@@ -287,7 +287,7 @@ function sideHang(group, state, material, holes) {
   holes.forEach(function (h) {
     var r = 1.25;
     var ring = jumpRing(material, r, 0.28);
-    ring.rotation.y = Math.PI / 2;
+    ring.rotation.y = Math.PI / 2 - h.side * 0.5;
     ring.rotation.x = h.side * -0.35;
     ring.position.set(h.x + h.side * 0.35, h.y + r - 0.2, 0);
     group.add(ring);
@@ -347,7 +347,7 @@ function buildPiece(state) {
     }
     addEngraving(group, state, metal, right - left, spec.h * 0.74, face, (left + right) / 2, -0.35, false);
     sideHang(group, state, material, [{ x: -hx, y: hy, side: -1 }, { x: hx, y: hy, side: 1 }]);
-    frame = { w: spec.w + 8, h: spec.h + 10, cy: 3.5 };
+    frame = { w: spec.w + 20, h: spec.h + 12, cy: 4 };
   } else if (spec.kind === "vbar") {
     shape = roundedRect(spec.w, spec.h, 0.9);
     var vy = spec.h / 2 - 1.7;
@@ -355,7 +355,7 @@ function buildPiece(state) {
     group.add(new THREE.Mesh(extrude(shape, t), material));
     addEngraving(group, state, metal, spec.w * 0.72, spec.h - 7.5, face, 0, -1.6, true);
     centreHang(group, state, material, vy, spec.keychain);
-    frame = spec.keychain ? { w: 30, h: spec.h + 34, cy: 13 } : { w: 22, h: spec.h + 10, cy: 4 };
+    frame = spec.keychain ? { w: 34, h: spec.h + 40, cy: 13 } : { w: 24, h: spec.h + 18, cy: 5 };
   } else if (spec.kind === "disc") {
     var r = spec.d / 2;
     shape = circleShape(r);
@@ -363,7 +363,7 @@ function buildPiece(state) {
     group.add(new THREE.Mesh(extrude(shape, t), material));
     addEngraving(group, state, metal, spec.d * 0.74, spec.d * 0.38, face, 0, -0.6, false);
     centreHang(group, state, material, r - 1.6, spec.keychain);
-    frame = spec.keychain ? { w: 30, h: spec.d + 34, cy: 13 } : { w: spec.d + 10, h: spec.d + 12, cy: 4 };
+    frame = spec.keychain ? { w: 34, h: spec.d + 40, cy: 13 } : { w: spec.d + 14, h: spec.d + 16, cy: 4 };
   } else if (spec.kind === "square") {
     shape = roundedRect(spec.w, spec.h, 1.4);
     var qy = spec.h / 2 - 1.6;
@@ -371,7 +371,7 @@ function buildPiece(state) {
     group.add(new THREE.Mesh(extrude(shape, t), material));
     addEngraving(group, state, metal, spec.w * 0.8, Math.min(spec.h * 0.44, 7.5), face, 0, -0.8, false);
     centreHang(group, state, material, qy, spec.keychain);
-    frame = spec.keychain ? { w: Math.max(30, spec.w + 4), h: spec.h + 34, cy: 13 } : { w: spec.w + 10, h: spec.h + 12, cy: 4 };
+    frame = spec.keychain ? { w: Math.max(34, spec.w + 8), h: spec.h + 40, cy: 13 } : { w: spec.w + 14, h: spec.h + 16, cy: 4 };
   } else {
     shape = heartShape(spec.w, spec.h);
     var top = spec.h / 2;
@@ -382,14 +382,14 @@ function buildPiece(state) {
       group.add(new THREE.Mesh(extrude(shape, t), material));
       addEngraving(group, state, metal, spec.w * 0.62, spec.h * 0.32, face, 0, -0.6, false);
       sideHang(group, state, material, [{ x: -ex, y: ey, side: -1 }, { x: ex, y: ey, side: 1 }]);
-      frame = { w: spec.w + 12, h: spec.h + 10, cy: 3.5 };
+      frame = { w: spec.w + 18, h: spec.h + 14, cy: 4 };
     } else {
       var holeY = top - spec.h * 0.22;
       addHole(shape, 0, holeY, 0.6);
       group.add(new THREE.Mesh(extrude(shape, t), material));
       addEngraving(group, state, metal, spec.w * 0.62, spec.h * 0.32, face, 0, -1.2, false);
       centreHang(group, state, material, holeY, spec.keychain);
-      frame = spec.keychain ? { w: 30, h: spec.h + 34, cy: 13 } : { w: spec.w + 10, h: spec.h + 12, cy: 4 };
+      frame = spec.keychain ? { w: 34, h: spec.h + 40, cy: 13 } : { w: spec.w + 14, h: spec.h + 16, cy: 4 };
     }
   }
   group.userData.frame = frame;
@@ -448,6 +448,26 @@ function caption(viewer, state) {
 
 /* ---------- viewer ---------- */
 
+/* Pictures shown when the browser cannot draw 3D. */
+function coverFor(style) {
+  if (style === "horizontal-bar") return "assets/horizontal-bar-gold.jpg";
+  if (style === "birthstone-bar") return "assets/horizontal-bar-birthstone-gold.jpg";
+  if (style === "rectangle-keychain") return "assets/covers/rectangle-pendant.png";
+  return STYLES[style] ? "assets/covers/" + style + ".png" : "assets/horizontal-bar-gold.jpg";
+}
+
+function showFallback(viewer) {
+  viewer.classList.add("viewer-failed");
+  if (viewer.querySelector(".viewer-fallback")) return;
+  var img = document.createElement("img");
+  img.className = "viewer-fallback";
+  img.alt = "Picture of the chosen style";
+  img.src = coverFor(viewer.getAttribute("data-style") || "horizontal-bar");
+  viewer.appendChild(img);
+  var hint = viewer.querySelector(".viewer-hint");
+  if (hint) hint.textContent = "This browser cannot show the 3D preview, so this is a picture of the style.";
+}
+
 function startViewer(viewer) {
   var canvas = viewer.querySelector("canvas");
   if (!canvas) return;
@@ -455,7 +475,7 @@ function startViewer(viewer) {
   try {
     renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
   } catch (err) {
-    viewer.classList.add("viewer-failed");
+    showFallback(viewer);
     return;
   }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -587,6 +607,7 @@ else boot();
 window.LirunelleNecklace = {
   fonts: FONT_NUMBERS,
   styles: Object.keys(STYLES),
+  build: buildPiece,
   update: function (detail) {
     if (!detail) return;
     ensureFont(detail.font).then(function () {

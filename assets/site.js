@@ -112,7 +112,7 @@
       { id: "vertical-bar-pendant", name: "Vertical bar pendant", cover: "assets/covers/vertical-bar-pendant.png", price: "" },
       { id: "heart-keychain", name: "Heart keychain", cover: "assets/covers/heart-keychain.png", price: "" },
       { id: "coin-keychain", name: "Coin keychain", cover: "assets/covers/coin-keychain.png", price: "" },
-      { id: "rectangle-keychain", name: "Rectangle keychain", cover: "assets/covers/rectangle-keychain.png", price: "" },
+      { id: "rectangle-keychain", name: "Rectangle keychain", cover: "assets/covers/rectangle-pendant.png", price: "" },
       { id: "vertical-bar-keychain", name: "Vertical bar keychain", cover: "assets/covers/vertical-bar-keychain.png", price: "" }
     ];
     var sectionWanted = new URLSearchParams(location.search).get("for");

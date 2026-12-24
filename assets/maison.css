@@ -599,3 +599,5 @@ body.section-men .viewer-stage{background:#fff}
   .dropzone-file .upload-preview{width:100%;height:12rem}
   .dropzone-actions{justify-content:center}
 }
+.viewer-fallback{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:8%}
+.viewer-failed .viewer-hint{left:1rem;right:1rem}
