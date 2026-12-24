@@ -563,3 +563,39 @@ h1,h2,h3{letter-spacing:-.02em}
 }
 body.section-men,body.section-men .site-header,body.section-men .viewer-stage{background:#f7f4ef}
 body.section-men .viewer-stage{background:#fff}
+
+/* ---------- 3D viewer caption ---------- */
+.viewer-stage{background:radial-gradient(120% 90% at 50% 38%,#ffffff 0%,#fbf8f3 62%,#f4eee5 100%)}
+.viewer-caption{position:absolute;left:1rem;right:1rem;top:.95rem;margin:0;text-align:center;pointer-events:none;display:grid;gap:.1rem}
+.viewer-caption span{font-size:.88rem;color:var(--ink-2)}
+.viewer-caption small{font-size:.8rem;color:var(--muted)}
+.viewer-failed canvas{display:none}
+
+/* ---------- picture upload ---------- */
+.dropzone{position:relative;margin-top:1rem;border:1.5px dashed var(--line-dark);border-radius:28px;background:#fffdfb;transition:border-color .2s,background .2s}
+.dropzone.is-over{border-color:#1c1917;background:#f7f2ea}
+.dropzone.has-file{border-style:solid;border-color:var(--line)}
+.upload-card .dropzone-input{margin:0;position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0 0 0 0)}
+.dropzone-input:focus-visible + .dropzone-empty .dropzone-btn,.dropzone-input:focus-visible ~ .dropzone-file .btn{outline:2px solid #1c1917;outline-offset:3px}
+.dropzone-empty{display:grid;justify-items:center;text-align:center;gap:.35rem;padding:2.2rem 1.2rem}
+.dropzone-empty[hidden],.dropzone-file[hidden]{display:none}
+.dropzone-icon{color:#b08d57;line-height:0;margin-bottom:.3rem}
+.dropzone-title{margin:0;font-size:1.1rem;font-weight:500;color:var(--ink)}
+.dropzone-sub{margin:0;font-size:.85rem;color:var(--muted)}
+.dropzone-btn{cursor:pointer;margin:.35rem 0}
+.dropzone-hint{margin:.2rem 0 0;font-size:.82rem;color:var(--muted)}
+.dropzone-file{display:flex;gap:1.1rem;align-items:center;padding:1rem}
+.dropzone-file .upload-preview{width:7.5rem;height:7.5rem;object-fit:cover;border-radius:20px;margin:0;background:#f3eee7;flex:none}
+.dropzone-meta{min-width:0;display:grid;gap:.15rem}
+.dropzone-name{margin:0;font-weight:500;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dropzone-size{margin:0;font-size:.85rem;color:var(--muted)}
+.dropzone-actions{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.55rem}
+.dropzone-actions .btn{padding:.6rem 1.05rem;font-size:.88rem;cursor:pointer}
+.btn-quiet{background:transparent;box-shadow:inset 0 0 0 1.5px var(--line-dark)}
+.upload-error{margin:.7rem 0 0;color:#9b2c2c;font-size:.9rem}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+@media (max-width:520px){
+  .dropzone-file{flex-direction:column;align-items:stretch;text-align:center}
+  .dropzone-file .upload-preview{width:100%;height:12rem}
+  .dropzone-actions{justify-content:center}
+}
