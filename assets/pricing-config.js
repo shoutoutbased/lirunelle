@@ -46,7 +46,7 @@ window.PRICING = {
     /* The checkout server (checkout-server/worker.js). When this is set, the
        whole cart pays in one Stripe checkout and multi-buy counts any mix of
        pieces. Empty = each piece uses its own payment link, as before. */
-    serverUrl: ""
+    serverUrl: "https://lirunelle-checkout.raspy-truth-bda8.workers.dev"
   },
   /* Styles on sale. */
   pricedStyles: ["horizontal-bar", "vertical-bar", "disc", "square", "heart",

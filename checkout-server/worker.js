@@ -36,8 +36,17 @@ function json(body, status, origin) {
 function tierFor(style, metal) {
   return (metal === "sterling-silver" ? "sterling" : "plated") + (STONE_STYLES.includes(style) ? "Stone" : "");
 }
+/* Lirunelle's Stripe price IDs (not secret). Settings with the same names
+   override these. */
+const DEFAULT_PRICES = {
+  PRICE_PLATED: "price_1UqHIJEiIbxknyS1nxfHNBpx",
+  PRICE_PLATED_STONE: "price_1UqHIJEiIbxknyS1uHAJMoSe",
+  PRICE_STERLING: "price_1UqHIKEiIbxknyS1IvhWz1ff",
+  PRICE_STERLING_STONE: "price_1UqHILEiIbxknyS15qa8b3dz"
+};
+function priceOf(env, k) { return (env && env[k]) || DEFAULT_PRICES[k]; }
 function priceIdFor(tier, env) {
-  return { plated: env.PRICE_PLATED, platedStone: env.PRICE_PLATED_STONE, sterling: env.PRICE_STERLING, sterlingStone: env.PRICE_STERLING_STONE }[tier];
+  return { plated: priceOf(env, "PRICE_PLATED"), platedStone: priceOf(env, "PRICE_PLATED_STONE"), sterling: priceOf(env, "PRICE_STERLING"), sterlingStone: priceOf(env, "PRICE_STERLING_STONE") }[tier];
 }
 function clean(s, max) { return String(s == null ? "" : s).replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, max); }
 
@@ -139,7 +148,7 @@ export default {
     const origin = request.headers.get("Origin") || "";
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(origin) });
     const url = new URL(request.url);
-    if (url.pathname === "/health") return json({ ok: true, key: !!env.STRIPE_KEY, prices: !!(env.PRICE_PLATED && env.PRICE_PLATED_STONE && env.PRICE_STERLING && env.PRICE_STERLING_STONE) }, 200, origin);
+    if (url.pathname === "/health") return json({ ok: true, key: !!env.STRIPE_KEY, prices: ["PRICE_PLATED", "PRICE_PLATED_STONE", "PRICE_STERLING", "PRICE_STERLING_STONE"].every((k) => /^price_[A-Za-z0-9]+$/.test(priceOf(env, k) || "")) }, 200, origin);
     if (url.pathname !== "/checkout" || request.method !== "POST") return json({ error: "not_found" }, 404, origin);
     if (!ALLOWED_ORIGINS.includes(origin)) return json({ error: "origin" }, 403, origin);
     if (!env.STRIPE_KEY) return json({ error: "not_set_up" }, 503, origin);

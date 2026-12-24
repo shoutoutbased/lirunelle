@@ -709,3 +709,4 @@ body.section-men .viewer-stage{background:#fff}
 .promo-box [data-promo-msg]:empty{display:none}
 .promo-box [data-promo-msg]{margin:.45rem 0 0}
 .promo-hint{margin:.6rem 0 0;text-align:center}
+.collection-note{margin:.4rem 0 1rem;color:var(--muted);font-size:.95rem}
