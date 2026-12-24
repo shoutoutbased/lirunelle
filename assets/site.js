@@ -235,6 +235,24 @@
       document.body.setAttribute("data-style", requestedStyle);
       var title = document.querySelector("[data-style-title]");
       if (title) title.textContent = styleNames[requestedStyle];
+      var styleDescs = {
+        "horizontal-bar": "A horizontal bar, engraved with a name, hung from two small rings on a fine chain.",
+        "birthstone-bar": "A horizontal bar about 38 by 6 mm, engraved with a name, with a small birthstone crystal near one end.",
+        "vertical-bar": "A vertical bar about 35 by 6.5 mm, engraved with a name down its length.",
+        "disc": "A round disc, 16 mm across, engraved with a name.",
+        "square": "A square, 15 by 15 mm, engraved with a name.",
+        "heart": "A heart about 17 by 15 mm, engraved with a name and held by a small ring at each side.",
+        "heart-pendant": "A heart pendant engraved with a name, hung from a single ring.",
+        "coin-pendant": "A round coin pendant engraved with a name, hung from a single ring.",
+        "rectangle-pendant": "A rectangle pendant engraved with a name, hung from a single ring.",
+        "vertical-bar-pendant": "A vertical bar pendant engraved with a name, hung from a single ring.",
+        "heart-keychain": "A heart keychain engraved with a name, on a key ring.",
+        "coin-keychain": "A round coin keychain engraved with a name, on a key ring.",
+        "rectangle-keychain": "A rectangle keychain engraved with a name, on a key ring.",
+        "vertical-bar-keychain": "A vertical bar keychain engraved with a name, on a key ring."
+      };
+      var desc = document.querySelector("[data-style-desc]");
+      if (desc && styleDescs[requestedStyle]) desc.textContent = styleDescs[requestedStyle];
       var viewer = document.querySelector("[data-necklace-viewer]");
       if (viewer) viewer.setAttribute("data-style", requestedStyle);
       var styleInput = document.querySelector('[data-option="style"]');
@@ -254,6 +272,7 @@
       var piece = document.body.getAttribute("data-style") || "horizontal-bar";
       var steps = ["metal", "chainStyle", "chainLength", "font", "name", "giftMessage"];
       if (piece === "birthstone-bar") steps = ["metal", "birthMonth", "chainStyle", "chainLength", "font", "name", "giftMessage"];
+      if (piece.indexOf("keychain") >= 0) steps = ["metal", "font", "name", "giftMessage"];
       var labels = {
         metal: { "gold-plated": "Gold plated", "rose-gold-plated": "Rose gold plated", "silver-plated": "Silver plated", "sterling-silver": "925 sterling silver" },
         chainStyle: { cable: "Cable", box: "Box", figaro: "Figaro", paperclip: "Paperclip" },
@@ -296,9 +315,12 @@
         return value;
       };
       var render = function () {
-        steps.forEach(function (key) {
+        steps.forEach(function (key, idx) {
           var panel = stepper.querySelector('[data-step="' + key + '"]');
-          if (panel) panel.hidden = finished || key !== current;
+          if (!panel) return;
+          panel.hidden = finished || key !== current;
+          var kicker = panel.querySelector(".choice-kicker");
+          if (kicker) kicker.textContent = (idx + 1) + " of " + steps.length;
         });
         var summary = stepper.querySelector("[data-choice-summary]");
         var rows = [];
