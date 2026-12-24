@@ -61,7 +61,10 @@ var STYLES = {
   /* Jeweliful's Center-Loop Hebrew Name Necklace: the name itself is cut from
      the metal and hangs from one loop at the centre. About 10 mm tall, width
      follows the name (up to about 38 mm). */
-  "hebrew-name": { kind: "cutout", w: 30, h: 10, t: 1.2, maxW: 38, script: "hebrew" }
+  "hebrew-name": { kind: "cutout", w: 30, h: 10, t: 1.2, maxW: 38, script: "hebrew" },
+  /* Jeweliful NN2 / NN11: the name cut from metal in font 2 or 11, 9-14 mm
+     tall and 18-40 mm wide, with a ring at each end */
+  "name-necklace": { kind: "cutout", w: 30, h: 11, t: 1.2, maxW: 40, script: "latin", maxLetters: 11 }
 };
 
 var reduceMotion = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -464,7 +467,7 @@ function nameMask(spec, state) {
   var label = String(state.name || "").trim();
   /* the Hebrew piece is cut only in Hebrew letters, so it shows only those */
   if (spec.script === "hebrew") label = hebrewOnly(label);
-  label = label.slice(0, 10) || (spec.script === "hebrew" ? "שירה" : "Claire");
+  label = label.slice(0, spec.maxLetters || 10) || (spec.script === "hebrew" ? "שירה" : "Claire");
   var H = 220, pad = 30, c = canvasOf(8, 8), cx = c.getContext("2d", { willReadFrequently: true });
   var family = cutoutFamily(spec, state);
   cx.font = "700 " + H + "px " + family;
@@ -485,7 +488,9 @@ function nameMask(spec, state) {
   var px = cx.getImageData(0, 0, c.width, c.height).data, top = 0, y, x, found = false;
   for (y = 0; y < c.height && !found; y++) for (x = 0; x < c.width; x += 2) if (px[(y * c.width + x) * 4] > 127) { top = y; found = true; break; }
   var barH = Math.max(6, Math.round(H * 0.06));
-  cx.fillRect(pad + textW * 0.03, top + Math.round(barH * 0.35), textW * 0.94, barH);
+  /* Hebrew letters join along their tops; English names along the baseline */
+  if (spec.script === "hebrew") cx.fillRect(pad + textW * 0.03, top + Math.round(barH * 0.35), textW * 0.94, barH);
+  else cx.fillRect(pad + textW * 0.02, base - Math.round(barH * 1.35), textW * 0.96, Math.round(barH * 0.75));
   return { canvas: c, ctx: cx, w: c.width, h: c.height, top: top, textH: base - top };
 }
 
@@ -633,6 +638,7 @@ function buildCutout(state, spec, group, body, metal) {
     geo.computeVertexNormals();
     body.add(new THREE.Mesh(geo, metal));
   });
+  if (spec.script !== "hebrew") return finishSideCutout(state, spec, group, body, metal, made);
   /* the centre loop: a small tab rising from the top bar with a hole */
   var tab = roundedRect(2.6, 3.2, 1.2);
   addHole(tab, 0, 0.4, 0.62);
@@ -646,6 +652,27 @@ function buildCutout(state, spec, group, body, metal) {
   var face = new THREE.MeshPhysicalMaterial({ metalness: 1 });
   var w = Math.max(16, made.width);
   group.userData = { metal: metal, face: face, spec: Object.assign({}, spec, { w: w }), key: structureKey(state), surface: "", quality: 0, frame: { w: w + 13, h: spec.h + 18, cy: 3.5 }, cutout: true };
+  dressPiece(group, state);
+  return group;
+}
+
+/* English cut-out names: a small round tab at each end of the baseline,
+   each holding one side of the chain through a ring. */
+function finishSideCutout(state, spec, group, body, metal, made) {
+  var t = spec.t, w = Math.max(16, made.width);
+  var tabY = -spec.h * 0.78, tabX = w / 2 + 0.55;
+  [-1, 1].forEach(function (side) {
+    var tab = roundedRect(2.6, 2.6, 1.3);
+    addHole(tab, 0, 0, 0.62);
+    var m = new THREE.Mesh(plateBody(tab, t), metal);
+    m.position.set(side * tabX, tabY, 0);
+    body.add(m);
+  });
+  body.position.y = spec.h / 2;
+  var y = body.position.y + tabY;
+  sideHang(group, state, metal, [{ x: -tabX, y: y, side: -1 }, { x: tabX, y: y, side: 1 }]);
+  var face = new THREE.MeshPhysicalMaterial({ metalness: 1 });
+  group.userData = { metal: metal, face: face, spec: Object.assign({}, spec, { w: w }), key: structureKey(state), surface: "", quality: 0, frame: { w: w + 14, h: spec.h + 18, cy: 1.5 }, cutout: true };
   dressPiece(group, state);
   return group;
 }

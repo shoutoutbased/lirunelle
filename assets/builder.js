@@ -1,7 +1,7 @@
 /* The home page necklace builder: one question leads to the next, and the
    3D necklace changes with every answer. Nothing is chosen for the shopper;
    until a question is answered the necklace simply shows an example. */
-import { createStage, ensureFont, showFallback, FONT_NUMBERS, LENGTH_FALL } from "./necklace-3d.js?v=4";
+import { createStage, ensureFont, showFallback, FONT_NUMBERS, LENGTH_FALL } from "./necklace-3d.js?v=5";
 
 var maker = document.querySelector("[data-maker]");
 if (maker) start();
@@ -16,6 +16,7 @@ function start() {
 
   var SHAPES = {
     name: { label: "Name", noun: "name necklace", cover: "hebrew-name", ask: "Which name necklace?", kinds: [
+      { value: "name-necklace", label: "English, cut out", note: "Your name cut from metal, a ring at each end" },
       { value: "hebrew-name", label: "Hebrew, centre loop", note: "Your name cut from metal in Hebrew letters" }] },
     bar: { label: "Bar", noun: "bar", cover: "horizontal-bar", ask: "How should your bar hang?", kinds: [
       { value: "horizontal-bar", label: "Across", note: "Held at both ends" },
@@ -31,7 +32,7 @@ function start() {
       { value: "heart", label: "From both sides", note: "Sits still against the skin" },
       { value: "heart-pendant", label: "From one ring", note: "Swings freely" }] }
   };
-  var NOUN = { "rectangle-pendant": "rectangle", "coin-pendant": "coin", "disc": "disc", "hebrew-name": "name necklace" };
+  var NOUN = { "rectangle-pendant": "rectangle", "coin-pendant": "coin", "disc": "disc", "hebrew-name": "name necklace", "name-necklace": "name necklace" };
   var HEBREW_DEMO = "\u05e9\u05d9\u05e8\u05d4";
   var METALS = [["gold-plated", "Gold plated", "gold"], ["rose-gold-plated", "Rose gold plated", "rose"], ["silver-plated", "Silver plated", "silver"], ["sterling-silver", "925 sterling silver", "sterling"]];
   var CHAINS = [["cable", "Cable", "Classic oval links"], ["box", "Box", "Neat square links"], ["figaro", "Figaro", "Three short, one long"], ["paperclip", "Paperclip", "Long, open links"]];
@@ -172,13 +173,16 @@ function start() {
     if (key === "chainLength") Object.keys(LENGTH_FALL).forEach(function (l) { box.appendChild(option(l, l + " inches", LENGTH_FALL[l], neckline(+l))); });
     if (key === "font") {
       var list = allFonts || FONT_NUMBERS.slice(0, 8).indexOf(parseInt((answers.font || "font-1").slice(5), 10)) < 0 ? FONT_NUMBERS : FONT_NUMBERS.slice(0, 8);
+      /* some styles come in only a few of Jeweliful's fonts */
+      var only = (pricing.styleFonts || {})[answers.style];
+      if (only) list = only;
       list.forEach(function (n) {
         var b = option("font-" + n, answers.name, "", null, "pick-font");
         b.setAttribute("aria-label", "Font " + n);
         b.querySelector(".pick-label").style.fontFamily = '"Jeweliful ' + n + '", serif';
         box.appendChild(b);
       });
-      if (list.length < FONT_NUMBERS.length) {
+      if (!only && list.length < FONT_NUMBERS.length) {
         var more = el("button", "maker-more", "See all " + FONT_NUMBERS.length + " letterings");
         more.type = "button"; more.setAttribute("data-more", "");
         box.appendChild(more);
@@ -187,7 +191,7 @@ function start() {
     if (key === "name") {
       var f = el("form", "maker-form"), id = "maker-name";
       var lab = el("label", "", "Up to 10 characters"); lab.htmlFor = id;
-      var input = el("input"); input.id = id; input.type = "text"; input.dir = "auto"; input.maxLength = 10; input.autocomplete = "off"; input.placeholder = "Type a name"; input.value = answers.name || "";
+      var input = el("input"); input.id = id; input.type = "text"; input.dir = "auto"; input.maxLength = answers.style === "name-necklace" ? 11 : 10; input.autocomplete = "off"; input.placeholder = "Type a name"; input.value = answers.name || "";
       var go = el("button", "btn btn-primary", "Continue"); go.type = "submit"; go.disabled = !input.value.trim();
       var wait = 0;
       input.addEventListener("input", function () {
@@ -333,6 +337,7 @@ function start() {
       if (key === "shape" && answers.shape !== value) { delete answers.style; delete answers.birthMonth; }
       if (key === "style" && value !== "birthstone-bar") delete answers.birthMonth;
       if (key === "style" && value === "hebrew-name") answers.font = "font-1";
+      if (key === "style" && value === "name-necklace" && ["font-2", "font-11"].indexOf(answers.font) < 0) answers.font = "font-2";
       answers[key] = value;
       panel.querySelectorAll("[data-pick]").forEach(function (b) { b.setAttribute("aria-pressed", String(b === pick)); });
       drawLook(true);

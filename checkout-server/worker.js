@@ -115,8 +115,14 @@ async function promotion(env, code) {
   return { id: p.id, coupon: typeof c === "string" ? c : (c && c.id) || "" };
 }
 
+/* The Jeweliful product to order, where it isn't obvious from the style. */
+function skuFor(l) {
+  if (l.style === "hebrew-name") return "Jeweliful NN-CL-HEB";
+  if (l.style === "name-necklace") return l.font === "font-11" ? "Jeweliful NN11" : "Jeweliful NN2";
+  return "";
+}
 function describe(l) {
-  return [l.name || "Picture", l.style.replace(/-/g, " "), l.metal.replace(/-/g, " "), l.chain + " " + l.length + "in", l.font && l.style !== "hebrew-name" ? "Jeweliful catalog font " + l.font.replace("font-", "") : "", l.month ? "month " + l.month : "", l.qty > 1 ? "x" + l.qty : ""].filter(Boolean).join(", ");
+  return [l.name || "Picture", l.style.replace(/-/g, " "), l.metal.replace(/-/g, " "), l.chain + " " + l.length + "in", l.font && l.style !== "hebrew-name" ? "Jeweliful catalog font " + l.font.replace("font-", "") : "", l.month ? "month " + l.month : "", l.qty > 1 ? "x" + l.qty : "", skuFor(l)].filter(Boolean).join(", ");
 }
 
 async function createSession(env, body) {

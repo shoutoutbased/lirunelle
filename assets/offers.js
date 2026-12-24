@@ -28,7 +28,7 @@
   }
   function cleanOptions(raw) {
     var d = defaultOptions(), o = raw || {};
-    var name = String(o.name || "").trim().slice(0, 10);
+    var name = String(o.name || "").trim().slice(0, o.style === "name-necklace" ? 11 : 10);
     var design = o.design === "picture" ? "picture" : "";
     var font = /^font-(?:[1-9]|[1-3][0-9]|4[0-7]|5[5-9]|60)$/.test(o.font) ? o.font : d.font;
     var metals = { "gold-plated": 1, "rose-gold-plated": 1, "silver-plated": 1, "sterling-silver": 1 };

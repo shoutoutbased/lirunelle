@@ -23,6 +23,8 @@ window.PRICING = {
   },
   /* Extra for chains that cost more at Jeweliful (+$10 there). Keychains have no chain. */
   chainExtra: { figaro: 10, paperclip: 10 },
+  /* Styles Jeweliful makes in only some fonts (catalog numbers). */
+  styleFonts: { "name-necklace": [2, 11] },
   /* Each style's price: [plated, 925 sterling]. null = not made in sterling. */
   stylePrices: {
     "coin-keychain":         [36, null],
