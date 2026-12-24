@@ -438,15 +438,33 @@ function surfaceKey(s) { return [s.name, s.font, s.metal].join("|"); }
 
 /* The family the browser draws a cut-out name in. Hebrew uses the best
    Hebrew serif the device has; it is a close preview, not Jeweliful's font. */
+/* Our own Hebrew font, bundled, so the name shows the same on every device
+   instead of depending on the fonts the shopper happens to have. */
+var HEBREW_FAMILY = "Lirunelle Hebrew", hebrewReady = null;
+function ensureHebrew() {
+  if (hebrewReady) return hebrewReady;
+  if (typeof FontFace === "undefined" || typeof document === "undefined" || !document.fonts || !document.fonts.add) return (hebrewReady = Promise.resolve());
+  try {
+    var face = new FontFace(HEBREW_FAMILY, 'url("' + new URL("fonts/hebrew/frank-ruhl-libre-700.woff2", import.meta.url).href + '") format("woff2")', { weight: "700", style: "normal" });
+    document.fonts.add(face);
+    hebrewReady = face.load().catch(function () {});
+  } catch (err) { hebrewReady = Promise.resolve(); }
+  return hebrewReady;
+}
+export function hebrewOnly(text) { return String(text || "").replace(/[^\u05D0-\u05EA ]/g, "").replace(/ +/g, " ").trim(); }
+
 function cutoutFamily(spec, state) {
-  if (spec.script === "hebrew") return '"Frank Ruhl Libre", "David Libre", "Noto Serif Hebrew", "Taamey Frank CLM", "David", "Times New Roman", serif';
+  if (spec.script === "hebrew") return '"' + HEBREW_FAMILY + '", "Frank Ruhl Libre", "David Libre", "Noto Serif Hebrew", "David", "Times New Roman", serif';
   return '"Jeweliful ' + fontNumber(state.font) + '", serif';
 }
 
 /* Draw the name, add a thin bar along the top of the letters so they hold
    together as one piece (as the real cut-out does), and return the mask. */
 function nameMask(spec, state) {
-  var label = String(state.name || "").trim().slice(0, 10) || (spec.script === "hebrew" ? "שירה" : "Claire");
+  var label = String(state.name || "").trim();
+  /* the Hebrew piece is cut only in Hebrew letters, so it shows only those */
+  if (spec.script === "hebrew") label = hebrewOnly(label);
+  label = label.slice(0, 10) || (spec.script === "hebrew" ? "שירה" : "Claire");
   var H = 220, pad = 30, c = canvasOf(8, 8), cx = c.getContext("2d", { willReadFrequently: true });
   var family = cutoutFamily(spec, state);
   cx.font = "700 " + H + "px " + family;
@@ -708,7 +726,7 @@ function studio(renderer) {
 /* Only the font in use is loaded before drawing. */
 function ensureFont(fontKey) {
   if (!document.fonts) return Promise.resolve();
-  return document.fonts.load('64px "Jeweliful ' + fontNumber(fontKey) + '"', "Claire").catch(function () {});
+  return Promise.all([document.fonts.load('64px "Jeweliful ' + fontNumber(fontKey) + '"', "Claire").catch(function () {}), ensureHebrew()]);
 }
 
 /* ---------- the stage ---------- */

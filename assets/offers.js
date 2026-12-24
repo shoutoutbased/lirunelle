@@ -97,12 +97,24 @@
   var stripeLink = Object.keys(CO.links || {}).some(function (k) { return LINK_RE.test(CO.links[k] || ""); }) ? "set" : "";
   /* Stripe keeps a reference of up to 200 letters, digits, dashes and
      underscores with the payment, so the order's choices travel with it. */
+  /* A Hebrew name can't go in Stripe's reference as it is, so each letter is
+     written as its place in the Hebrew alphabet block (2 hex digits after "HE"),
+     spaces as "20". The order's own metadata keeps the Hebrew name itself. */
+  function refName(name) {
+    var s = String(name || "");
+    if (!/[\u05D0-\u05EA]/.test(s)) return s.replace(/[^A-Za-z0-9]/g, "");
+    return "HE" + s.split("").map(function (ch) {
+      if (ch === " ") return "20";
+      var c = ch.charCodeAt(0) - 0x0500;
+      return c >= 0xD0 && c <= 0xEA ? c.toString(16).toUpperCase() : "";
+    }).join("");
+  }
   function orderRef(o) {
     o = cleanOptions(o);
     var clean = function (s) { return String(s || "").replace(/[^A-Za-z0-9]/g, ""); };
     var parts = [
       clean(o.style), clean(o.metal.replace("-plated", "")), clean(o.chainStyle),
-      clean(o.chainLength), "F" + clean(String(o.font).replace("font-", "")), clean(o.name)
+      clean(o.chainLength), "F" + clean(String(o.font).replace("font-", "")), refName(o.name)
     ];
     if (o.birthMonth) parts.push("M" + clean(o.birthMonth));
     if (o.design === "picture") parts.push("PICTURE");

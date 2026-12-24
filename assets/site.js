@@ -104,19 +104,19 @@
     var styleCatalog = [
       { id: "hebrew-name", name: "Hebrew name", cover: "assets/styled/hebrew-name.jpg", photo: "assets/styled/hebrew-name.jpg", price: "From $69" },
       { id: "horizontal-bar", name: "Horizontal bar", cover: "assets/covers/horizontal-bar.webp", photo: "assets/styled/horizontal-bar.jpg", price: "From $69" },
-      { id: "birthstone-bar", name: "Bar with birthstone", cover: "assets/covers/birthstone-bar.webp", photo: "assets/catalog/birthstone-bar.jpg", price: "From $74" },
+      { id: "birthstone-bar", name: "Bar with birthstone", cover: "assets/covers/birthstone-bar.webp", photo: "assets/styled/birthstone-bar.jpg", price: "From $74" },
       { id: "vertical-bar", name: "Vertical bar", cover: "assets/covers/vertical-bar.webp", photo: "assets/styled/vertical-bar.jpg", price: "From $69" },
       { id: "disc", name: "Disc", cover: "assets/covers/disc.webp", photo: "assets/styled/disc.jpg", price: "From $69" },
-      { id: "square", name: "Square", cover: "assets/covers/square.webp", price: "From $69" },
+      { id: "square", name: "Square", cover: "assets/covers/square.webp", photo: "assets/styled/square.jpg", price: "From $69" },
       { id: "heart", name: "Heart", cover: "assets/covers/heart.webp", photo: "assets/styled/heart.jpg", price: "From $69" },
       { id: "heart-pendant", name: "Heart pendant", cover: "assets/covers/heart-pendant.webp", price: "From $69" },
-      { id: "coin-pendant", name: "Coin pendant", cover: "assets/covers/coin-pendant.webp", price: "From $69" },
-      { id: "rectangle-pendant", name: "Rectangle pendant", cover: "assets/covers/rectangle-pendant.webp", price: "From $69" },
-      { id: "vertical-bar-pendant", name: "Vertical bar pendant", cover: "assets/covers/vertical-bar-pendant.webp", price: "From $69" },
-      { id: "heart-keychain", name: "Heart keychain", cover: "assets/covers/heart-keychain.webp", price: "From $69" },
-      { id: "coin-keychain", name: "Coin keychain", cover: "assets/covers/coin-keychain.webp", price: "From $69" },
-      { id: "rectangle-keychain", name: "Rectangle keychain", cover: "assets/covers/rectangle-keychain.webp", price: "From $69" },
-      { id: "vertical-bar-keychain", name: "Vertical bar keychain", cover: "assets/covers/vertical-bar-keychain.webp", price: "From $69" }
+      { id: "coin-pendant", name: "Coin pendant", cover: "assets/covers/coin-pendant.webp", photo: "assets/styled/coin-pendant.jpg", price: "From $69" },
+      { id: "rectangle-pendant", name: "Rectangle pendant", cover: "assets/covers/rectangle-pendant.webp", photo: "assets/styled/rectangle-pendant.jpg", price: "From $69" },
+      { id: "vertical-bar-pendant", name: "Vertical bar pendant", cover: "assets/covers/vertical-bar-pendant.webp", photo: "assets/styled/vertical-bar-pendant.jpg", price: "From $69" },
+      { id: "heart-keychain", name: "Heart keychain", cover: "assets/covers/heart-keychain.webp", photo: "assets/styled/heart-keychain.jpg", price: "From $69" },
+      { id: "coin-keychain", name: "Coin keychain", cover: "assets/covers/coin-keychain.webp", photo: "assets/styled/coin-keychain.jpg", price: "From $69" },
+      { id: "rectangle-keychain", name: "Rectangle keychain", cover: "assets/covers/rectangle-keychain.webp", photo: "assets/styled/rectangle-keychain.jpg", price: "From $69" },
+      { id: "vertical-bar-keychain", name: "Vertical bar keychain", cover: "assets/covers/vertical-bar-keychain.webp", photo: "assets/styled/vertical-bar-keychain.jpg", price: "From $69" }
     ];
     var sectionWanted = new URLSearchParams(location.search).get("for");
     document.querySelectorAll("[data-style-grid]").forEach(function (grid) {
@@ -289,6 +289,12 @@
         steps = ["metal", "chainStyle", "chainLength", "name", "giftMessage"];
         var hf = document.querySelector('[data-option="font"]');
         if (hf) hf.value = "font-1";
+        var hn = stepper.querySelector("[data-engrave-input]");
+        if (hn && window.LirunelleHebrew) {
+          var hc = stepper.querySelector("[data-char-count]");
+          window.LirunelleHebrew.attach(hn, { after: hc || hn });
+          if (hc) hc.hidden = true;
+        }
       }
       var labels = {
         metal: { "gold-plated": "Gold plated", "rose-gold-plated": "Rose gold plated", "silver-plated": "Silver plated", "sterling-silver": "925 sterling silver" },
