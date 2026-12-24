@@ -413,6 +413,8 @@
     document.querySelectorAll("[data-price]").forEach(function (el) {
       var p = P.products[el.getAttribute("data-price")]; if (!p) return;
       el.classList.remove("tbd");
+      var st = document.body.getAttribute("data-style");
+      if (P.fromPrice && P.stylePrices && st && P.stylePrices[st]) { el.textContent = "From $" + P.fromPrice(st); return; }
       el.innerHTML = money(p.price).replace(".00", "") + ' <span class="price-status">' + esc(P.statusLabel) + '</span>';
     });
   }

@@ -160,7 +160,11 @@ function start() {
       box.appendChild(b);
     });
     if (key === "birthMonth") MONTHS.forEach(function (m, i) { box.appendChild(option(String(i + 1), m, "", dot(MONTH_HEX[i]))); });
-    if (key === "metal") METALS.forEach(function (m) { box.appendChild(option(m[0], m[1], "", dot("", "metal-" + m[2]))); });
+    if (key === "metal") METALS.forEach(function (m) {
+      /* keychains are made plated only */
+      if (m[0] === "sterling-silver" && pricing.hasSterling && !pricing.hasSterling(answers.style)) return;
+      box.appendChild(option(m[0], m[1], "", dot("", "metal-" + m[2])));
+    });
     if (key === "chainStyle") CHAINS.forEach(function (c) { box.appendChild(option(c[0], c[1], c[2], picture("assets/covers/chain-" + c[0] + ".webp"))); });
     if (key === "chainLength") Object.keys(LENGTH_FALL).forEach(function (l) { box.appendChild(option(l, l + " inches", LENGTH_FALL[l], neckline(+l))); });
     if (key === "font") {

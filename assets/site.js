@@ -102,37 +102,60 @@
     /* Real Jeweliful catalog photos where we have them (Ray allowed catalog
        photo use on Dec 24); the rest keep their 3D covers. */
     var styleCatalog = [
-      { id: "hebrew-name", name: "Hebrew name", cover: "assets/styled/hebrew-name.jpg", photo: "assets/styled/hebrew-name.jpg", price: "From $69" },
-      { id: "horizontal-bar", name: "Horizontal bar", cover: "assets/covers/horizontal-bar.webp", photo: "assets/styled/horizontal-bar.jpg", price: "From $69" },
-      { id: "birthstone-bar", name: "Bar with birthstone", cover: "assets/covers/birthstone-bar.webp", photo: "assets/styled/birthstone-bar.jpg", price: "From $74" },
-      { id: "vertical-bar", name: "Vertical bar", cover: "assets/covers/vertical-bar.webp", photo: "assets/styled/vertical-bar.jpg", price: "From $69" },
-      { id: "disc", name: "Disc", cover: "assets/covers/disc.webp", photo: "assets/styled/disc.jpg", price: "From $69" },
-      { id: "square", name: "Square", cover: "assets/covers/square.webp", photo: "assets/styled/square.jpg", price: "From $69" },
-      { id: "heart", name: "Heart", cover: "assets/covers/heart.webp", photo: "assets/styled/heart.jpg", price: "From $69" },
-      { id: "heart-pendant", name: "Heart pendant", cover: "assets/covers/heart-pendant.webp", price: "From $69" },
-      { id: "coin-pendant", name: "Coin pendant", cover: "assets/covers/coin-pendant.webp", photo: "assets/styled/coin-pendant.jpg", price: "From $69" },
-      { id: "rectangle-pendant", name: "Rectangle pendant", cover: "assets/covers/rectangle-pendant.webp", photo: "assets/styled/rectangle-pendant.jpg", price: "From $69" },
-      { id: "vertical-bar-pendant", name: "Vertical bar pendant", cover: "assets/covers/vertical-bar-pendant.webp", photo: "assets/styled/vertical-bar-pendant.jpg", price: "From $69" },
-      { id: "heart-keychain", name: "Heart keychain", cover: "assets/covers/heart-keychain.webp", photo: "assets/styled/heart-keychain.jpg", price: "From $69" },
-      { id: "coin-keychain", name: "Coin keychain", cover: "assets/covers/coin-keychain.webp", photo: "assets/styled/coin-keychain.jpg", price: "From $69" },
-      { id: "rectangle-keychain", name: "Rectangle keychain", cover: "assets/covers/rectangle-keychain.webp", photo: "assets/styled/rectangle-keychain.jpg", price: "From $69" },
-      { id: "vertical-bar-keychain", name: "Vertical bar keychain", cover: "assets/covers/vertical-bar-keychain.webp", photo: "assets/styled/vertical-bar-keychain.jpg", price: "From $69" }
+      { id: "hebrew-name", name: "Hebrew name", cover: "assets/styled/hebrew-name.jpg", photo: "assets/styled/hebrew-name.jpg", shape: "names", type: "necklaces" },
+      { id: "heart", name: "Heart", cover: "assets/covers/heart.webp", photo: "assets/styled/heart.jpg", shape: "hearts", type: "necklaces" },
+      { id: "heart-pendant", name: "Heart pendant", cover: "assets/covers/heart-pendant.webp", shape: "hearts", type: "necklaces" },
+      { id: "heart-keychain", name: "Heart keychain", cover: "assets/covers/heart-keychain.webp", photo: "assets/styled/heart-keychain.jpg", shape: "hearts", type: "keychains" },
+      { id: "disc", name: "Disc", cover: "assets/covers/disc.webp", photo: "assets/styled/disc.jpg", shape: "circles", type: "necklaces" },
+      { id: "coin-pendant", name: "Coin pendant", cover: "assets/covers/coin-pendant.webp", photo: "assets/styled/coin-pendant.jpg", shape: "circles", type: "necklaces" },
+      { id: "coin-keychain", name: "Coin keychain", cover: "assets/covers/coin-keychain.webp", photo: "assets/styled/coin-keychain.jpg", shape: "circles", type: "keychains" },
+      { id: "square", name: "Square", cover: "assets/covers/square.webp", photo: "assets/styled/square.jpg", shape: "squares", type: "necklaces" },
+      { id: "rectangle-pendant", name: "Rectangle pendant", cover: "assets/covers/rectangle-pendant.webp", photo: "assets/styled/rectangle-pendant.jpg", shape: "squares", type: "necklaces" },
+      { id: "rectangle-keychain", name: "Rectangle keychain", cover: "assets/covers/rectangle-keychain.webp", photo: "assets/styled/rectangle-keychain.jpg", shape: "squares", type: "keychains" },
+      { id: "horizontal-bar", name: "Horizontal bar", cover: "assets/covers/horizontal-bar.webp", photo: "assets/styled/horizontal-bar.jpg", shape: "bars", type: "necklaces" },
+      { id: "birthstone-bar", name: "Bar with birthstone", cover: "assets/covers/birthstone-bar.webp", photo: "assets/styled/birthstone-bar.jpg", shape: "bars", type: "necklaces" },
+      { id: "vertical-bar", name: "Vertical bar", cover: "assets/covers/vertical-bar.webp", photo: "assets/styled/vertical-bar.jpg", shape: "bars", type: "necklaces" },
+      { id: "vertical-bar-pendant", name: "Vertical bar pendant", cover: "assets/covers/vertical-bar-pendant.webp", photo: "assets/styled/vertical-bar-pendant.jpg", shape: "bars", type: "necklaces" },
+      { id: "vertical-bar-keychain", name: "Vertical bar keychain", cover: "assets/covers/vertical-bar-keychain.webp", photo: "assets/styled/vertical-bar-keychain.jpg", shape: "bars", type: "keychains" }
     ];
-    var sectionWanted = new URLSearchParams(location.search).get("for");
+    var query = new URLSearchParams(location.search);
+    var sectionWanted = query.get("for");
+    /* One grid, grouped by shape, with a simple filter: necklaces, keychains
+       and each shape. */
+    var FILTERS = [["", "All"], ["necklaces", "Necklaces"], ["keychains", "Keychains"], ["hearts", "Hearts"], ["circles", "Circles"], ["squares", "Squares"], ["bars", "Bars"]];
+    var showWanted = query.get("show") || "";
+    if (!FILTERS.some(function (f) { return f[0] === showWanted; })) showWanted = "";
+    var priceText = function (style) {
+      var P = window.PRICING;
+      return P && P.fromPrice ? "From $" + P.fromPrice(style.id) : "";
+    };
+    document.querySelectorAll("[data-style-filter]").forEach(function (bar) {
+      bar.innerHTML = FILTERS.map(function (f) {
+        var q = new URLSearchParams();
+        if (sectionWanted === "men") q.set("for", "men");
+        if (f[0]) q.set("show", f[0]);
+        var href = "collection.html" + (q.toString() ? "?" + q.toString() : "");
+        return '<a href="' + href + '"' + (f[0] === showWanted ? ' aria-current="page"' : "") + ">" + f[1] + "</a>";
+      }).join("");
+    });
     document.querySelectorAll("[data-style-grid]").forEach(function (grid) {
       var section = grid.getAttribute("data-style-grid");
       var page = section === "men" ? "product-engraved-men.html" : "product-engraved.html";
       var demo = section === "men" ? "Marcus" : "Claire";
-      grid.innerHTML = styleCatalog.map(function (style) {
+      grid.innerHTML = styleCatalog.filter(function (style) {
+        return !showWanted || style.type === showWanted || style.shape === showWanted;
+      }).map(function (style) {
         var useMen = section === "men";
         var src = style.photo && !useMen ? style.photo : (useMen ? style.cover.replace("covers/", "covers/men/") : style.cover);
         var cls = style.photo && !useMen ? "style-card is-photo" : "style-card";
-        return '<a class="' + cls + '" href="' + page + "?style=" + style.id + '"><img src="' + src + '" width="800" height="800" loading="lazy" alt="' + style.name + (style.photo && !useMen ? ", shown with an example name" : "") + '"><div class="card-body"><h3>' + style.name + '</h3><p class="price">' + style.price + "</p></div></a>";
+        return '<a class="' + cls + '" href="' + page + "?style=" + style.id + '"><img src="' + src + '" width="800" height="800" loading="lazy" alt="' + style.name + (style.photo && !useMen ? ", shown with an example name" : "") + '"><div class="card-body"><h3>' + style.name + '</h3><p class="price">' + priceText(style) + "</p></div></a>";
       }).join("");
     });
-    if (sectionWanted === "women" || sectionWanted === "men") {
+    {
+      /* one grid at a time: women's unless men's is asked for */
+      var sectionShown = sectionWanted === "men" ? "men" : "women";
       document.querySelectorAll("[data-style-section]").forEach(function (section) {
-        section.hidden = section.getAttribute("data-style-section") !== sectionWanted;
+        section.hidden = section.getAttribute("data-style-section") !== sectionShown;
       });
       document.querySelectorAll("[data-section-link]").forEach(function (link) {
         if (link.getAttribute("data-section-link") === sectionWanted) link.setAttribute("aria-current", "page");
@@ -284,6 +307,10 @@
       var steps = ["metal", "chainStyle", "chainLength", "font", "name", "giftMessage"];
       if (piece === "birthstone-bar") steps = ["metal", "birthMonth", "chainStyle", "chainLength", "font", "name", "giftMessage"];
       if (piece.indexOf("keychain") >= 0) steps = ["metal", "font", "name", "giftMessage"];
+      /* keychains are made plated only, so no sterling choice */
+      if (window.PRICING && window.PRICING.hasSterling && !window.PRICING.hasSterling(piece)) {
+        stepper.querySelectorAll('[data-choice="metal"][data-value="sterling-silver"]').forEach(function (b) { b.remove(); });
+      }
       /* Hebrew names use Jeweliful's Hebrew lettering, so there is no font step */
       if (piece === "hebrew-name") {
         steps = ["metal", "chainStyle", "chainLength", "name", "giftMessage"];
@@ -372,6 +399,12 @@
         syncPreview();
       };
       var syncPreview = function () {
+        /* this piece's own price, for the metal chosen so far */
+        var pe = document.querySelector("[data-bar-price]"), PP = window.PRICING;
+        if (pe && PP && PP.stylePrices && PP.stylePrices[piece]) {
+          var chosen = valueOf("metal");
+          pe.textContent = chosen ? "$" + PP.priceFor(piece, chosen) : "From $" + PP.fromPrice(piece);
+        }
         var viewer = document.querySelector("[data-necklace-viewer]");
         if (!viewer) return;
         var detail = {

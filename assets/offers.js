@@ -169,6 +169,7 @@
     var auto = null;
     (CO.multiBuy || []).forEach(function (t) { if (!auto && c.engraved >= t.qty && saving(t.code, sub) > 0) auto = t.code; });
     var typed = typedCode(), autoSave = auto ? saving(auto, sub) : 0;
+    if (typed && CODES[typed] && CODES[typed].auto) typed = "";
     if (typed && CODES[typed]) {
       var ts = saving(typed, sub);
       if (ts >= autoSave && ts > 0) return { code: typed, save: ts, kind: "typed", beat: auto };
@@ -188,9 +189,16 @@
       .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.url || d.url.indexOf("https://checkout.stripe.com/") !== 0) throw new Error(d.error || "checkout"); return d; }); })
       .then(function (d) { location.href = d.url; })
       .catch(function () {
+        btn.removeAttribute("aria-busy"); btn.textContent = "Checkout";
+        /* Payment links only exist for the old tier prices. With none set,
+           stay on the checkout server and ask the shopper to try again. */
+        if (!cart().lines.every(function (l) { return !!linkFor(l.options); })) {
+          var n0 = document.querySelector("[data-checkout-note]");
+          if (n0) n0.textContent = "Checkout didn't open. Please try again in a moment.";
+          return;
+        }
         /* Fall back to the payment links, one piece at a time. */
         serverDown = true;
-        btn.removeAttribute("aria-busy"); btn.textContent = "Checkout";
         renderAll();
         var single = cart().lines.length === 1 ? linePayUrl(cart().lines[0]) : "";
         if (single) { location.href = single; return; }
