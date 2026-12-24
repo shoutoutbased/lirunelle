@@ -699,3 +699,13 @@ body.section-men .viewer-stage{background:#fff}
 .style-card .card-body h3{font-size:1.05rem;font-weight:400;letter-spacing:.01em}
 .style-card .card-body .price{margin:0;font-size:.9rem;color:var(--muted)}
 .collection-section > .eyebrow{margin-bottom:1rem}
+
+/* Cart promo code box (Dec 24) */
+.promo-box{margin:.9rem 0 .4rem}
+.promo-box label{display:block;margin-bottom:.35rem;color:var(--muted)}
+.promo-box-row{display:flex;gap:.5rem}
+.promo-box-row input{flex:1;min-width:0;padding:.6rem .7rem;border:1px solid var(--line);border-radius:6px;background:#fff;font:inherit;text-transform:uppercase;letter-spacing:.04em}
+.promo-box-row .btn{padding:.6rem 1rem}
+.promo-box [data-promo-msg]:empty{display:none}
+.promo-box [data-promo-msg]{margin:.45rem 0 0}
+.promo-hint{margin:.6rem 0 0;text-align:center}

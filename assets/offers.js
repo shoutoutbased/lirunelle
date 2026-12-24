@@ -108,10 +108,40 @@
     if (o.design === "picture") parts.push("PICTURE");
     return parts.join("_").slice(0, 200);
   }
-  function payUrl(o) {
+  function payUrl(o, code) {
     var l = linkFor(o);
-    return l ? l + "?client_reference_id=" + encodeURIComponent(orderRef(o)) : "";
+    if (!l) return "";
+    return l + "?client_reference_id=" + encodeURIComponent(orderRef(o)) + (code ? "&prefilled_promo_code=" + encodeURIComponent(code) : "");
   }
+
+  /* ---------- one discount per payment ----------
+     Each cart line pays through its own Stripe link, so discounts are worked
+     out per line: the multi-buy code for 2 or 3+ of the same piece, or the
+     code the shopper typed, whichever saves more. Never both. */
+  var CODES = CO.promoCodes || {};
+  var PROMO_KEY = "lirunelle_promo_code";
+  function typedCode() { try { return (localStorage.getItem(PROMO_KEY) || "").toUpperCase(); } catch (e) { return ""; } }
+  function setTypedCode(v) { try { if (v) localStorage.setItem(PROMO_KEY, v); else localStorage.removeItem(PROMO_KEY); } catch (e) {} }
+  function saving(code, amount) {
+    var c = CODES[code];
+    return c && amount >= c.min ? Math.round(amount * c.percent) / 100 : 0;
+  }
+  function lineDeal(line) {
+    var amount = line.qty * linePrice(line.options);
+    var auto = null;
+    (CO.multiBuy || []).forEach(function (t) { if (!auto && line.qty >= t.qty && saving(t.code, amount) > 0) auto = t.code; });
+    var typed = typedCode();
+    var autoSave = auto ? saving(auto, amount) : 0;
+    if (typed && CODES[typed]) {
+      var typedSave = saving(typed, amount);
+      if (typedSave >= autoSave && typedSave > 0) return { code: typed, save: typedSave, kind: "typed", beat: auto };
+      if (auto) return { code: auto, save: autoSave, kind: "multi", beat: typed };
+      return { code: typed, save: 0, kind: "short" };
+    }
+    if (typed) return auto ? { code: auto, save: autoSave, kind: "multi", unknown: typed } : { code: typed, save: 0, kind: "unknown" };
+    return auto ? { code: auto, save: autoSave, kind: "multi" } : { code: "", save: 0, kind: "" };
+  }
+  function linePayUrl(line) { return payUrl(line.options, lineDeal(line).code); }
 
   function cart() {
     var c = load(CART, null);
@@ -224,8 +254,8 @@
         '<p class="price" style="margin:.35rem 0 0">' + money(linePrice(line.options)).replace(".00", "") + ' <span class="price-status">' + esc(P.statusLabel) + '</span></p>' +
         '<div class="cart-line-actions"><div class="qty"><button type="button" data-line="' + index + '" data-d="-1" aria-label="Decrease quantity">−</button><span>' + line.qty + '</span><button type="button" data-line="' + index + '" data-d="1" aria-label="Increase quantity">+</button></div>' +
         '<button type="button" class="promo-skip" data-remove-line="' + index + '">Remove</button></div>' +
-        (payUrl(line.options) && c.lines.length > 1 ? '<a class="btn btn-primary cart-pay" href="' + esc(payUrl(line.options)) + '">Checkout this piece</a>' : '') +
-        (payUrl(line.options) && line.qty > 1 ? '<p class="small muted" style="margin:.4rem 0 0">Set the quantity to ' + line.qty + ' on the payment page.</p>' : '') +
+        (linePayUrl(line) && c.lines.length > 1 ? '<a class="btn btn-primary cart-pay" href="' + esc(linePayUrl(line)) + '">Checkout this piece</a>' : '') +
+        (linePayUrl(line) && line.qty > 1 ? '<p class="small muted" style="margin:.4rem 0 0">On the payment page, set Qty to ' + line.qty + (lineDeal(line).code ? ', then tap Apply next to ' + esc(lineDeal(line).code) : '') + '.</p>' : '') +
         '</div></div>');
     });
     if (c.gift && C.giftPackaging.enabled) {
@@ -254,7 +284,13 @@
     if (r.bundleType === "bogo" && r.bundleSave > 0) names.push("Bundle");
     if (r.bundleType === "multi" && r.bundleSave > 0) names.push("Multi-buy");
     if (r.orderSave > 0 && r.order.best) names.push(r.order.best.name.replace(" offer", ""));
-    var saved = r.bundleSave + r.orderSave;
+    var deals = r.c.lines.map(lineDeal);
+    var dealSave = deals.reduce(function (n, d) { return n + d.save; }, 0);
+    names = [];
+    deals.forEach(function (d) { if (d.save > 0 && names.indexOf(d.code) < 0) names.push(d.code); });
+    var saved = dealSave;
+    r.total = r.sub - dealSave;
+    renderPromoNote(deals);
     slot.querySelector("[data-cart-offers]").innerHTML = "";
     var dRow = slot.querySelector("[data-discount-row]");
     var dEl = slot.querySelector("[data-cart-discount]");
@@ -266,6 +302,41 @@
     renderUpsells(r);
   }
 
+  function renderPromoNote(deals) {
+    var msg = document.querySelector("[data-promo-msg]");
+    if (!msg) return;
+    var typed = typedCode(), text = "";
+    var beat = deals.filter(function (d) { return d.beat === typed && d.kind === "multi"; })[0];
+    var used = deals.filter(function (d) { return d.kind === "typed"; })[0];
+    if (!typed) text = "";
+    else if (beat) text = beat.code + " saves more than " + typed + ", so we used it. Only one discount applies.";
+    else if (used) text = typed + " applied. Only one discount applies, so multi-buy savings don't add to it.";
+    else if (deals.some(function (d) { return d.kind === "short"; })) text = typed + " needs a bigger order, so it doesn't apply yet.";
+    else if (deals.some(function (d) { return d.kind === "unknown" || d.unknown; })) text = "Stripe will check " + typed + " when you pay.";
+    msg.textContent = text;
+  }
+  function mountPromoBox() {
+    var row = document.querySelector("[data-discount-row]");
+    if (!row || document.querySelector("[data-promo-form]")) return;
+    var f = document.createElement("form");
+    f.className = "promo-box"; f.setAttribute("data-promo-form", ""); f.noValidate = true;
+    f.innerHTML = '<label class="small" for="promo-code">Promo code</label><div class="promo-box-row"><input id="promo-code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40"><button class="btn" type="submit">Apply</button></div><p class="small muted" data-promo-msg aria-live="polite"></p>';
+    row.parentNode.insertBefore(f, row);
+    var input = f.querySelector("input");
+    input.value = typedCode();
+    f.addEventListener("submit", function (e) {
+      e.preventDefault();
+      setTypedCode(input.value.replace(/[^A-Za-z0-9_-]/g, "").toUpperCase());
+      input.value = typedCode();
+      renderAll();
+    });
+    var hint = document.createElement("p");
+    hint.className = "small muted promo-hint";
+    hint.textContent = "Buy 2 of the same piece and save 15%, or 3 or more and save 20%.";
+    var total = document.querySelector("[data-cart-total]");
+    if (total && total.parentNode) total.parentNode.parentNode.insertBefore(hint, total.parentNode.nextSibling);
+  }
+
   function renderCheckout(r) {
     var main = document.querySelector("[data-checkout-main]");
     var off = document.querySelector("[data-checkout-off]");
@@ -275,7 +346,7 @@
     var live = lines.length > 0 && lines.every(function (l) { return !!payUrl(l.options); });
     main.hidden = !live || lines.length !== 1;
     off.hidden = live;
-    if (live && lines.length === 1) main.href = payUrl(lines[0].options);
+    if (live && lines.length === 1) main.href = linePayUrl(lines[0]);
     if (!stripeLink || (lines.length && !live)) note.textContent = "Online ordering is not open yet.";
     else if (!lines.length) note.textContent = "Your cart is empty.";
     else if (lines.length === 1) note.textContent = "You'll pay securely on Stripe and type the engraving name once more there, so it's engraved exactly as you want.";
@@ -323,6 +394,7 @@
         slot.parentNode.insertBefore(up, slot.nextSibling);
       }
       maybeStartBogo(cart());
+      mountPromoBox();
       renderAll();
       document.addEventListener("click", function (e) {
         var c = cart(), changed = false;

@@ -33,7 +33,16 @@ window.PRICING = {
     },
     giftCardLink: "https://buy.stripe.com/4gMdR97GU6290hM2end7q04",
     giftCardPrice: 89,
-    orderEmail: ""
+    orderEmail: "",
+    /* Promotion codes that exist in Stripe. Only one code applies per payment
+       (Stripe takes one), and the cart shows the bigger saving. min is the
+       order minimum Stripe checks for that code. */
+    promoCodes: {
+      GIFT25: { percent: 25, min: 0 },
+      MULTI15: { percent: 15, min: 138 },
+      MULTI20: { percent: 20, min: 207 }
+    },
+    multiBuy: [ { qty: 3, code: "MULTI20" }, { qty: 2, code: "MULTI15" } ]
   },
   /* Styles on sale. */
   pricedStyles: ["horizontal-bar", "vertical-bar", "disc", "square", "heart",
