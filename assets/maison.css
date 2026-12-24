@@ -78,6 +78,7 @@ em,i{font-style:italic}
 .ph img{display:block;width:100%;height:100%;object-fit:cover}
 .ph-photo{aspect-ratio:4/3;background:#f3efe8}
 .ph-photo img{object-fit:contain;object-position:center;background:#f3efe8}
+.ph-photo-portrait{aspect-ratio:3/4}
 .ph-tag{display:none}
 .art-note{font-size:.66rem;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin:.8rem 0 0}
 
@@ -136,12 +137,12 @@ section{padding:4.2rem 0}
 .spread .link-line{margin-top:1.2rem}
 
 .grid-2{display:grid;gap:3.2rem}
-.grid-2:has(> :only-child){max-width:28rem;margin-inline:auto}
+.grid-2:has(> :only-child){max-width:28rem;margin-inline:auto;grid-template-columns:minmax(0,1fr)}
 .grid-3{display:grid;gap:0}
 .card{background:transparent;border:0;border-radius:0;overflow:visible;display:flex;flex-direction:column;transition:none}
 .card:hover{transform:none}
 .card .ph{border:0;border-radius:0;box-shadow:none;aspect-ratio:4/5}
-.card .ph-photo{aspect-ratio:4/5}
+.card .ph-photo{aspect-ratio:4/3}
 .card-body{padding:1rem 0 0;display:grid;grid-template-columns:1fr auto;gap:.2rem 1rem;border-top:1px solid var(--line);margin-top:1rem}
 .card-body h3{margin:0;font-size:1.5rem}
 .card-body h3 a{color:var(--ink)}
@@ -177,6 +178,7 @@ section{padding:4.2rem 0}
 .gallery{display:grid;gap:.6rem;margin:0 calc(50% - 50vw)}
 .gallery .ph{aspect-ratio:4/5}
 .gallery .ph-photo{aspect-ratio:4/3}
+.gallery .ph-photo-portrait{aspect-ratio:3/4}
 .gallery .thumbs{display:none}
 .gallery-pair{grid-template-columns:minmax(0,1fr)}
 .product-info{padding-top:.4rem}
@@ -315,6 +317,7 @@ section{padding:4.2rem 0}
   .hero-foot .hero-ctas{flex-direction:row;gap:2.4rem;justify-self:center}
   .hero-foot .stage-credit{justify-self:end;text-align:right}
   .grid-2{grid-template-columns:repeat(2,1fr);gap:3rem}
+  .grid-2:has(> :only-child){grid-template-columns:minmax(0,1fr);max-width:36rem}
   .spread{grid-template-columns:7fr 5fr;gap:3.5rem;align-items:end}
   .spread.flip{grid-template-columns:5fr 7fr}
   .spread.flip .spread-figure{order:2}
@@ -325,9 +328,10 @@ section{padding:4.2rem 0}
   .gallery{margin:0;grid-template-columns:1fr;gap:.8rem}
   .gallery .ph{aspect-ratio:4/5}
   .gallery .ph-photo{aspect-ratio:4/3}
+  .gallery .ph-photo-portrait{aspect-ratio:3/4}
   .gallery .ph:first-child{grid-column:auto}
   .gallery .thumbs{display:none}
-  .gallery-pair{grid-template-columns:1fr}
+  .gallery-pair{grid-template-columns:1fr 1fr}
   .product-info{position:sticky;top:7rem}
   .cart{grid-template-columns:1.5fr 1fr;align-items:start;gap:4rem}
   .contact-grid{grid-template-columns:1fr 1fr}
