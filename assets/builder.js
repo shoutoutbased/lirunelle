@@ -96,8 +96,11 @@ function start() {
   /* ---------- the necklace ---------- */
 
   function lookNow() {
-    var style = answers.style || (answers.shape ? SHAPES[answers.shape].kinds[0].value : SHOW[at].style);
-    var from = answers.shape ? {} : SHOW[at];
+    /* The homepage parade may be on the Hebrew piece. Once the shopper is
+       building, keep the example in English until they choose the Hebrew style. */
+    var building = !!step;
+    var style = answers.style || (answers.shape ? SHAPES[answers.shape].kinds[0].value : (building ? "name-necklace" : SHOW[at].style));
+    var from = answers.shape || building ? {} : SHOW[at];
     return {
       style: style, birthMonth: answers.birthMonth || "7", metal: answers.metal || from.metal || "gold-plated",
       name: (style === "hebrew-name" ? (answers.hebrewName || answers.name) : answers.name) || (style === "hebrew-name" ? HEBREW_DEMO : DEMO), font: style === "hebrew-name" ? "font-1" : (answers.font || from.font || "font-1"),
@@ -110,14 +113,14 @@ function start() {
     else showFallback(stageBox, l.style);
   }
   var SHOW = [
-    { style: "hebrew-name", metal: "gold-plated", chainStyle: "cable", font: "font-1", say: "Hebrew name, gold plated" },
     { style: "heart", metal: "gold-plated", chainStyle: "cable", font: "font-1", say: "Heart, gold plated" },
     { style: "horizontal-bar", metal: "rose-gold-plated", chainStyle: "cable", font: "font-2", say: "Bar, rose gold plated" },
     { style: "disc", metal: "silver-plated", chainStyle: "figaro", font: "font-1", say: "Disc, silver plated" },
     { style: "square", metal: "gold-plated", chainStyle: "paperclip", font: "font-3", say: "Square, gold plated" },
     { style: "vertical-bar", metal: "sterling-silver", chainStyle: "box", font: "font-1", say: "Vertical bar, sterling silver" },
     { style: "heart", metal: "rose-gold-plated", chainStyle: "figaro", font: "font-2", say: "Heart, rose gold plated" },
-    { style: "disc", metal: "gold-plated", chainStyle: "cable", font: "font-3", say: "Disc, gold plated" }
+    { style: "disc", metal: "gold-plated", chainStyle: "cable", font: "font-3", say: "Disc, gold plated" },
+    { style: "hebrew-name", metal: "gold-plated", chainStyle: "cable", font: "font-1", say: "Hebrew name, gold plated" }
   ];
   var at = 0;
   function showLook(i) { var s = SHOW[i]; return { style: s.style, metal: s.metal, chainStyle: s.chainStyle, font: s.font, name: s.style === "hebrew-name" ? HEBREW_DEMO : DEMO, chainLength: "18", birthMonth: "7" }; }
@@ -228,28 +231,22 @@ function start() {
         if (answers.name) forward();
       });
       f.appendChild(lab); f.appendChild(input);
-      /* Show a Hebrew spelling of the typed name, and keep the letter pad for edits */
-      if (window.LirunelleHebrew && window.LirunelleHebrew.attachTranslator) {
+      /* Hebrew spelling and the letter pad appear only after the Hebrew style is chosen */
+      if (answers.style === "hebrew-name" && window.LirunelleHebrew && window.LirunelleHebrew.attachTranslator) {
         var translator = window.LirunelleHebrew.attachTranslator(input, {
           after: input,
           hebrewValue: answers.hebrewName || "",
           onChange: function (hebrew) {
             answers.hebrewName = hebrew;
-            if (answers.style === "hebrew-name") {
-              answers.name = hebrew;
-              go.disabled = !hebrew;
-              clearTimeout(wait);
-              wait = setTimeout(function () { drawLook(false); }, 110);
-            } else {
-              go.disabled = !nameReady();
-            }
+            answers.name = hebrew;
+            go.disabled = !hebrew;
+            clearTimeout(wait);
+            wait = setTimeout(function () { drawLook(false); }, 110);
           }
         });
         answers.hebrewName = translator.value();
-        if (answers.style === "hebrew-name") {
-          lab.textContent = "Type the name in English or Hebrew. The Hebrew spelling is what gets cut.";
-          answers.name = answers.hebrewName;
-        }
+        lab.textContent = "Type the name in English or Hebrew. The Hebrew spelling is what gets cut.";
+        answers.name = answers.hebrewName;
       }
       f.appendChild(go);
       go.disabled = !nameReady();
@@ -363,6 +360,7 @@ function start() {
     invite.hidden = !!step;
     if (!step) { answers = {}; at = 0; drawLook(true); parade(); return; }
     if (stage) stage.mode("pose");
+    drawLook(false);
     draw(true);
   }
   /* The next question that still needs an answer, or the summary. */
@@ -388,19 +386,23 @@ function start() {
       if (key === "style" && value === "name-necklace" && ["font-2", "font-11"].indexOf(answers.font) < 0) answers.font = "font-2";
       answers[key] = value;
       if (key === "style" && value !== "name-necklace" && answers.name && answers.name.length > 10) answers.name = answers.name.slice(0, 10);
+      if (key === "style" && value === "hebrew-name") {
+        if (!answers.hebrewName && window.LirunelleHebrew) answers.hebrewName = window.LirunelleHebrew.transliterate(answers.englishName || answers.name);
+        if (answers.hebrewName) answers.name = answers.hebrewName;
+      } else if (key === "style" && answers.englishName) {
+        answers.name = answers.englishName;
+      }
       panel.querySelectorAll("[data-pick]").forEach(function (b) { b.setAttribute("aria-pressed", String(b === pick)); });
       drawLook(true);
       busy = true;
       setTimeout(function () {
         busy = false;
-        /* Hebrew pieces are cut in Hebrew letters. Use the on-screen spelling when we have one. */
+        /* Hebrew pieces are cut in Hebrew letters. After that style is chosen,
+           return to the name step so the shopper can confirm the Hebrew spelling. */
         if (answers.style === "hebrew-name") {
           if (!answers.hebrewName && window.LirunelleHebrew) answers.hebrewName = window.LirunelleHebrew.transliterate(answers.englishName || answers.name);
-          if (hebrewNameReady() || (window.LirunelleHebrew && window.LirunelleHebrew.letters(answers.hebrewName))) {
-            answers.name = answers.hebrewName;
-          } else {
-            resume = "style"; open("name"); return;
-          }
+          if (answers.hebrewName) answers.name = answers.hebrewName;
+          resume = "style"; open("name"); return;
         } else if (answers.englishName) {
           answers.name = answers.englishName;
         }
@@ -417,6 +419,7 @@ function start() {
         answers.font = "font-1";
         if (!answers.hebrewName && window.LirunelleHebrew) answers.hebrewName = window.LirunelleHebrew.transliterate(answers.englishName || answers.name);
         if (answers.hebrewName) answers.name = answers.hebrewName;
+        drawLook(true); resume = "review"; open("name"); return;
       } else if (answers.englishName) answers.name = answers.englishName;
       drawLook(true); open("review", "replace"); return;
     }
@@ -443,11 +446,13 @@ function start() {
 
   var saved = history.state && history.state.maker ? history.state : null;
   if (saved) answers = Object.assign({}, saved.answers);
+  var startInBuilder = !saved && location.hash === "#create";
+  if (startInBuilder) step = "name";
   ensureFont(lookNow().font).then(function () {
-    stage = createStage(stageBox, { state: lookNow(), mode: saved ? "pose" : "show" });
+    stage = createStage(stageBox, { state: lookNow(), mode: saved || startInBuilder ? "pose" : "show" });
     if (!stage) showFallback(stageBox, lookNow().style);
     if (saved) open(saved.maker, "history");
-    else if (location.hash === "#create") open("name", "replace");
+    else if (startInBuilder) open("name", "replace");
     else parade();
     maker.classList.add("is-ready");
   });
