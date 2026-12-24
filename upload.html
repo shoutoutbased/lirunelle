@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Send a picture · Lirunelle</title>
+<meta name="description" content="Send a picture or design for a custom engraved pendant.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/styles.css">
+<script src="assets/themes.js"></script>
+<link rel="stylesheet" href="assets/promo.css">
+<link rel="stylesheet" href="assets/maison.css?v=soft2">
+<script src="assets/site.js"></script>
+<script src="assets/pricing-config.js"></script>
+<script src="assets/promo-config.js"></script>
+<script src="assets/promo.js"></script>
+<script src="assets/offers.js"></script>
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap nav">
+    <div class="nav-left">
+      <button class="menu-btn" aria-expanded="false" aria-controls="mobile-menu" aria-label="Open menu"></button>
+      <nav aria-label="Primary"><ul class="nav-links">
+        <li><a href="collection.html">Styles</a></li>
+        <li><a href="collection.html?for=women">Women's</a></li>
+        <li><a href="collection.html?for=men">Men's</a></li>
+      </ul></nav>
+    </div>
+    <a class="brand" href="index.html">Lirunelle</a>
+    <div class="nav-actions">
+      <a class="cart-link" href="cart.html" aria-label="Cart">Cart <span aria-hidden="true">(0)</span></a>
+    </div>
+  </div>
+  <nav class="mobile-menu wrap" id="mobile-menu" aria-label="Mobile">
+<a href="index.html">Home</a><a href="collection.html">Styles</a><a href="upload.html" aria-current="page">Send a picture</a><a href="shipping.html">Client care</a><a href="contact.html">Contact</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <div class="page-head">
+    <p class="eyebrow">Custom pendant</p>
+    <h1>Send a picture or design</h1>
+  </div>
+  <section class="upload-card">
+    <p>Upload a picture or design for a custom engraved pendant. We can review the file and engrave a design onto a pendant. Uploading a picture does not automatically make a newly shaped pendant.</p>
+    <form data-draft-form data-upload-form>
+      <div class="dropzone" data-dropzone>
+        <input id="design-file" class="dropzone-input" type="file" aria-label="Choose a picture" accept="image/png,image/jpeg,image/webp,image/heic,image/svg+xml" data-upload-input>
+        <div class="dropzone-empty" data-dropzone-empty>
+          <span class="dropzone-icon" aria-hidden="true"><svg viewBox="0 0 48 48" width="44" height="44"><rect x="6" y="10" width="36" height="28" rx="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="21" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 34l9.5-8.5 6 5 5.5-4.5 7 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span>
+          <p class="dropzone-title">Drop your picture here</p>
+          <p class="dropzone-sub">or</p>
+          <label for="design-file" class="btn btn-primary dropzone-btn">Choose a picture</label>
+          <p class="dropzone-hint">PNG, JPG, WEBP, HEIC or SVG, up to 10 MB</p>
+        </div>
+        <div class="dropzone-file" data-dropzone-file hidden>
+          <img class="upload-preview" data-upload-preview alt="Your selected picture">
+          <div class="dropzone-meta">
+            <p class="dropzone-name" data-upload-name></p>
+            <p class="dropzone-size" data-upload-size></p>
+            <div class="dropzone-actions">
+              <label for="design-file" class="btn">Replace</label>
+              <button type="button" class="btn btn-quiet" data-upload-remove>Remove</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="upload-error" data-upload-error role="alert" hidden></p>
+      <div class="name-field" style="margin-top:1.2rem">
+        <label for="upload-note">Note, optional</label>
+        <input id="upload-note" type="text" maxlength="80" placeholder="What should be engraved">
+      </div>
+      <button class="btn btn-primary" type="submit" style="margin-top:1rem" data-upload-submit disabled>Save this picture</button>
+      <p class="small" data-form-note hidden>Saved on this device for review. Nothing was sent or ordered.</p>
+    </form>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-mark" aria-hidden="true">Lirunelle</div>
+    <div class="footer-bottom"><span>© 2026 Lirunelle</span></div>
+  </div>
+</footer>
+</body>
+</html>

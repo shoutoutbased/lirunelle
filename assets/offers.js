@@ -23,12 +23,86 @@
   function fmt(ms) { var t = Math.max(0, Math.ceil(ms / 1000)); return String(Math.floor(t / 60)).padStart(2, "0") + ":" + String(t % 60).padStart(2, "0"); }
   var prop = '<span class="proposed-tag">proposed</span>';
 
+  function defaultOptions() {
+    return { name: "", font: "font-1", metal: "gold-plated", chainStyle: "cable", chainLength: "18", giftMessage: "", style: "horizontal-bar", birthMonth: "" };
+  }
+  function cleanOptions(raw) {
+    var d = defaultOptions(), o = raw || {};
+    var name = String(o.name || "").trim().slice(0, 10);
+    var font = /^font-(?:[1-9]|[1-3][0-9]|4[0-7]|5[5-9]|60)$/.test(o.font) ? o.font : d.font;
+    var metals = { "gold-plated": 1, "rose-gold-plated": 1, "silver-plated": 1, "sterling-silver": 1 };
+    var styles = { cable: 1, box: 1, figaro: 1, paperclip: 1 };
+    var lengths = { "14": 1, "16": 1, "18": 1, "20": 1, "22": 1, "24": 1 };
+    return {
+      name: name,
+      font: font,
+      metal: metals[o.metal] ? o.metal : d.metal,
+      chainStyle: styles[o.chainStyle] ? o.chainStyle : d.chainStyle,
+      chainLength: lengths[String(o.chainLength)] ? String(o.chainLength) : d.chainLength,
+      giftMessage: String(o.giftMessage || "").trim(),
+      style: o.style || d.style,
+      birthMonth: o.birthMonth || ""
+    };
+  }
+  function optionKey(o) {
+    o = cleanOptions(o);
+    return [o.name, o.font, o.metal, o.chainStyle, o.chainLength, o.giftMessage, o.style, o.birthMonth].join("\u0001");
+  }
+  function readProductOptions() {
+    var box = document.querySelector("[data-product-options]");
+    if (!box) return defaultOptions();
+    var val = function (key) {
+      var el = box.querySelector('[data-option="' + key + '"]');
+      return el ? el.value : "";
+    };
+    return {
+      name: String(val("name") || "").trim().slice(0, 10),
+      font: val("font"),
+      metal: val("metal"),
+      chainStyle: val("chainStyle"),
+      chainLength: val("chainLength"),
+      giftMessage: String(val("giftMessage") || "").trim(),
+      style: val("style") || "horizontal-bar",
+      birthMonth: val("birthMonth")
+    };
+  }
+  function optionLabels(o) {
+    o = cleanOptions(o);
+    var metal = { "gold-plated": "Gold plated", "rose-gold-plated": "Rose gold plated", "silver-plated": "Silver plated", "sterling-silver": "925 sterling silver" };
+    var style = { cable: "Cable", box: "Box", figaro: "Figaro", paperclip: "Paperclip" };
+    var rows = [
+      "Name: " + (o.name || "—"),
+      "Font: Font " + String(o.font || "font-1").replace("font-", ""),
+      "Metal: " + (metal[o.metal] || o.metal),
+      "Chain: " + (style[o.chainStyle] || o.chainStyle) + ", " + o.chainLength + " inches"
+    ];
+    if (o.giftMessage) rows.push("Gift message: " + o.giftMessage);
+    return rows;
+  }
   function cart() {
     var c = load(CART, null);
-    if (!c) c = { engraved: 0, gift: false };
+    if (!c) c = { engraved: 0, gift: false, lines: [] };
     var hadPendant = (c.pendant | 0) > 0;
     c.pendant = 0;
-    c.engraved = Math.max(0, c.engraved | 0);
+    c.gift = !!c.gift;
+    if (!Array.isArray(c.lines)) {
+      var legacy = Math.max(0, c.engraved | 0);
+      c.lines = legacy ? [{ qty: legacy, options: defaultOptions() }] : [];
+    }
+    c.lines = c.lines.map(function (line) {
+      return { qty: Math.max(0, Math.min(9, line.qty | 0)), options: cleanOptions(line.options) };
+    }).filter(function (line) { return line.qty > 0; });
+    var total = c.lines.reduce(function (n, line) { return n + line.qty; }, 0);
+    if (total > 9) {
+      var keep = 9;
+      c.lines.forEach(function (line) {
+        line.qty = Math.min(line.qty, keep);
+        keep -= line.qty;
+      });
+      c.lines = c.lines.filter(function (line) { return line.qty > 0; });
+      total = 9;
+    }
+    c.engraved = total;
     if (hadPendant) save(CART, c);
     return c;
   }
@@ -107,15 +181,16 @@
     if (!itemsBox) return;
     var c = cart();
     var rows = [];
-    [["engraved", "Personalized Engraved Necklace", "product-engraved.html", "assets/engraved-gold.jpg", "Engraved bar"]].forEach(function (p) {
-      var q = c[p[0]];
-      if (!q) return;
-      rows.push('<div class="cart-item"><div class="ph' + (p[0] === "engraved" ? " ph-photo" : "") + '"><img src="' + p[3] + '" alt=""></div><div>' +
-        '<h3 style="margin:0"><a href="' + p[2] + '" style="color:var(--ink)">' + p[1] + '</a></h3>' +
-        '<p class="small muted" style="margin:.2rem 0">' + p[4] + '</p>' +
-        '<p class="price" style="margin:0">' + money(P.products[p[0]].price).replace(".00", "") + ' <span class="price-status">' + esc(P.statusLabel) + '</span></p>' +
-        '<div class="cart-line-actions"><div class="qty"><button type="button" data-qty="' + p[0] + '" data-d="-1" aria-label="Decrease quantity">−</button><span>' + q + '</span><button type="button" data-qty="' + p[0] + '" data-d="1" aria-label="Increase quantity">+</button></div>' +
-        '<button type="button" class="promo-skip" data-remove="' + p[0] + '">Remove</button></div></div></div>');
+    c.lines.forEach(function (line, index) {
+      var lineStyle = line.options.style || "horizontal-bar";
+      var lineName = (P.styleNames && P.styleNames[lineStyle]) || P.products.engraved.name;
+      var opts = optionLabels(line.options).map(function (row) { return "<li>" + esc(row) + "</li>"; }).join("");
+      rows.push('<div class="cart-item"><div class="ph ph-photo"><img src="' + (lineStyle === "horizontal-bar" ? "assets/engraved-gold.jpg" : "assets/covers/" + esc(lineStyle) + ".png") + '" alt=""></div><div>' +
+        '<h3 style="margin:0"><a href="product-engraved.html?style=' + esc(lineStyle) + '" style="color:var(--ink)">' + esc(lineName) + '</a></h3>' +
+        '<ul class="cart-options">' + opts + '</ul>' +
+        '<p class="price" style="margin:.35rem 0 0">' + money(P.products.engraved.price).replace(".00", "") + ' <span class="price-status">' + esc(P.statusLabel) + '</span></p>' +
+        '<div class="cart-line-actions"><div class="qty"><button type="button" data-line="' + index + '" data-d="-1" aria-label="Decrease quantity">−</button><span>' + line.qty + '</span><button type="button" data-line="' + index + '" data-d="1" aria-label="Increase quantity">+</button></div>' +
+        '<button type="button" class="promo-skip" data-remove-line="' + index + '">Remove</button></div></div></div>');
     });
     if (c.gift && C.giftPackaging.enabled) {
       rows.push('<div class="cart-item"><div class="ph"><img src="assets/placeholder-giftbox.svg" alt="Placeholder gift box illustration"></div><div>' +
@@ -198,15 +273,37 @@
       renderAll();
       document.addEventListener("click", function (e) {
         var c = cart(), changed = false;
-        var q = e.target.closest("[data-qty]");
-        if (q) { var k = q.getAttribute("data-qty"); c[k] = Math.max(0, Math.min(9, c[k] + parseInt(q.getAttribute("data-d"), 10))); changed = true; }
-        var rm = e.target.closest("[data-remove]");
-        if (rm) { c[rm.getAttribute("data-remove")] = 0; changed = true; }
+        var q = e.target.closest("[data-line]");
+        if (q) {
+          var idx = parseInt(q.getAttribute("data-line"), 10);
+          var line = c.lines[idx];
+          if (line) {
+            var next = line.qty + parseInt(q.getAttribute("data-d"), 10);
+            var others = c.engraved - line.qty;
+            line.qty = Math.max(0, Math.min(9 - others, next));
+            changed = true;
+          }
+        }
+        var rm = e.target.closest("[data-remove-line]");
+        if (rm) {
+          var ri = parseInt(rm.getAttribute("data-remove-line"), 10);
+          if (c.lines[ri]) { c.lines.splice(ri, 1); changed = true; }
+        }
         var ad = e.target.closest("[data-add]");
-        if (ad) { var a = ad.getAttribute("data-add"); if (a === "engraved") { c[a] = (c[a] || 0) + 1; changed = true; } }
+        if (ad) {
+          var a = ad.getAttribute("data-add");
+          if (a === "engraved" && c.engraved < 9) {
+            c.lines.push({ qty: 1, options: defaultOptions() });
+            changed = true;
+          }
+        }
         if (e.target.closest("[data-gift-add]")) { c.gift = true; changed = true; }
         if (e.target.closest("[data-gift-remove]")) { c.gift = false; changed = true; }
-        if (changed) { save(CART, c); maybeStartBogo(c); renderAll(); updateCartCount(); }
+        if (changed) {
+          c.lines = c.lines.filter(function (line) { return line.qty > 0; });
+          c.engraved = c.lines.reduce(function (n, line) { return n + line.qty; }, 0);
+          save(CART, c); maybeStartBogo(c); renderAll(); updateCartCount();
+        }
       });
     }
     updateCartCount();
@@ -216,7 +313,17 @@
       if (!b) return;
       var k = b.getAttribute("data-add-to-cart"), c = cart();
       if (k !== "engraved") return;
-      c[k] = Math.min(9, (c[k] || 0) + 1);
+      if (c.engraved >= 9) { location.href = "cart.html"; return; }
+      var opts = readProductOptions();
+      if (!opts.metal || !opts.chainStyle || !opts.chainLength || !opts.font || !opts.name) return;
+      if ((P.pricedStyles || ["horizontal-bar"]).indexOf(opts.style || "horizontal-bar") < 0) return;
+      opts = cleanOptions(opts);
+      var key = optionKey(opts);
+      var match = null;
+      c.lines.forEach(function (line) { if (!match && optionKey(line.options) === key) match = line; });
+      if (match) match.qty += 1;
+      else c.lines.push({ qty: 1, options: opts });
+      c.engraved = c.lines.reduce(function (n, line) { return n + line.qty; }, 0);
       save(CART, c); updateCartCount();
       location.href = "cart.html";
     });

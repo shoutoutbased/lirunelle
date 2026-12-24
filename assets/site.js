@@ -70,17 +70,360 @@
       });
     });
 
-    // Personalization preview (mock)
-    var input = document.querySelector("[data-engrave-input]");
-    if (input) {
-      var prev = document.querySelector("[data-engrave-preview]");
-      var count = document.querySelector("[data-char-count]");
-      var max = parseInt(input.getAttribute("maxlength") || "0", 10);
-      var update = function () {
-        if (prev) prev.textContent = input.value.trim() || "Your engraving";
-        if (count && max) count.textContent = input.value.length + " / " + max + " characters ";
+    // Product photographs: one view at a time
+    var gallery = document.querySelector("[data-gallery]");
+    if (gallery) {
+      var stage = gallery.querySelector("[data-gallery-stage]");
+      var image = gallery.querySelector("[data-gallery-image]");
+      var views = Array.prototype.slice.call(gallery.querySelectorAll("[data-gallery-view]"));
+      var galleryCount = gallery.querySelector("[data-gallery-count]");
+      var index = 0;
+      var show = function (next) {
+        if (!views.length || !image || !stage) return;
+        index = (next + views.length) % views.length;
+        var view = views[index];
+        var ratio = view.getAttribute("data-ratio");
+        image.src = view.getAttribute("data-src");
+        image.alt = view.getAttribute("data-alt") || "";
+        image.width = parseInt(view.getAttribute("data-width") || "0", 10) || image.width;
+        image.height = parseInt(view.getAttribute("data-height") || "0", 10) || image.height;
+        stage.classList.toggle("ph-photo-portrait", ratio === "portrait");
+        stage.classList.toggle("ph-cutout", ratio === "cutout");
+        if (galleryCount) galleryCount.textContent = (index + 1) + " / " + views.length;
       };
-      input.addEventListener("input", update); update();
+      var prevBtn = gallery.querySelector("[data-gallery-prev]");
+      var nextBtn = gallery.querySelector("[data-gallery-next]");
+      if (prevBtn) prevBtn.addEventListener("click", function () { show(index - 1); });
+      if (nextBtn) nextBtn.addEventListener("click", function () { show(index + 1); });
+      show(0);
+    }
+
+    // Style picker covers
+    var styleCatalog = [
+      { id: "horizontal-bar", name: "Horizontal bar", cover: "assets/horizontal-bar-gold.jpg", price: "$99" },
+      { id: "birthstone-bar", name: "Horizontal bar with birthstone", cover: "assets/horizontal-bar-birthstone-gold.jpg", price: "" },
+      { id: "vertical-bar", name: "Vertical bar", cover: "assets/covers/vertical-bar.png", price: "$99" },
+      { id: "disc", name: "Disc", cover: "assets/covers/disc.png", price: "$99" },
+      { id: "square", name: "Square", cover: "assets/covers/square.png", price: "$99" },
+      { id: "heart", name: "Heart", cover: "assets/covers/heart.png", price: "$99" },
+      { id: "heart-pendant", name: "Heart pendant", cover: "assets/covers/heart-pendant.png", price: "" },
+      { id: "coin-pendant", name: "Coin pendant", cover: "assets/covers/coin-pendant.png", price: "" },
+      { id: "rectangle-pendant", name: "Rectangle pendant", cover: "assets/covers/rectangle-pendant.png", price: "" },
+      { id: "vertical-bar-pendant", name: "Vertical bar pendant", cover: "assets/covers/vertical-bar-pendant.png", price: "" },
+      { id: "heart-keychain", name: "Heart keychain", cover: "assets/covers/heart-keychain.png", price: "" },
+      { id: "coin-keychain", name: "Coin keychain", cover: "assets/covers/coin-keychain.png", price: "" },
+      { id: "rectangle-keychain", name: "Rectangle keychain", cover: "assets/covers/rectangle-pendant.png", price: "" },
+      { id: "vertical-bar-keychain", name: "Vertical bar keychain", cover: "assets/covers/vertical-bar-keychain.png", price: "" }
+    ];
+    var sectionWanted = new URLSearchParams(location.search).get("for");
+    document.querySelectorAll("[data-style-grid]").forEach(function (grid) {
+      var section = grid.getAttribute("data-style-grid");
+      var page = section === "men" ? "product-engraved-men.html" : "product-engraved.html";
+      var demo = section === "men" ? "Marcus" : "Claire";
+      grid.innerHTML = styleCatalog.map(function (style) {
+        var price = style.price ? '<p class="price">' + style.price + "</p>" : '<p class="price-note">Price not listed</p>';
+        return '<a class="style-card" href="' + page + "?style=" + style.id + '"><img src="' + style.cover + '" alt="' + style.name + '"><div class="card-body"><h3>' + style.name + "</h3>" + price + '<p class="muted small">Example name ' + demo + "</p></div></a>";
+      }).join("");
+    });
+    if (sectionWanted === "women" || sectionWanted === "men") {
+      document.querySelectorAll("[data-style-section]").forEach(function (section) {
+        section.hidden = section.getAttribute("data-style-section") !== sectionWanted;
+      });
+      document.querySelectorAll("[data-section-link]").forEach(function (link) {
+        if (link.getAttribute("data-section-link") === sectionWanted) link.setAttribute("aria-current", "page");
+      });
+    }
+
+    // Picture upload: a drop area with a preview, in place of the plain file button
+    var uploadInput = document.querySelector("[data-upload-input]");
+    var dropzone = document.querySelector("[data-dropzone]");
+    if (uploadInput && dropzone) {
+      var emptyBox = dropzone.querySelector("[data-dropzone-empty]");
+      var fileBox = dropzone.querySelector("[data-dropzone-file]");
+      var preview = dropzone.querySelector("[data-upload-preview]");
+      var nameEl = dropzone.querySelector("[data-upload-name]");
+      var sizeEl = dropzone.querySelector("[data-upload-size]");
+      var errorEl = document.querySelector("[data-upload-error]");
+      var submitBtn = document.querySelector("[data-upload-submit]");
+      var maxBytes = 10 * 1024 * 1024;
+      var lastUrl = "";
+      var showError = function (msg) {
+        if (!errorEl) return;
+        errorEl.textContent = msg || "";
+        errorEl.hidden = !msg;
+      };
+      var prettySize = function (n) {
+        return n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
+      };
+      var clearFile = function () {
+        if (lastUrl) URL.revokeObjectURL(lastUrl);
+        lastUrl = "";
+        uploadInput.value = "";
+        if (preview) preview.removeAttribute("src");
+        fileBox.hidden = true;
+        emptyBox.hidden = false;
+        dropzone.classList.remove("has-file");
+        if (submitBtn) submitBtn.disabled = true;
+      };
+      var useFile = function (file) {
+        showError("");
+        if (!file) { clearFile(); return; }
+        if (!/^image\//.test(file.type) && !/\.(png|jpe?g|webp|heic|svg)$/i.test(file.name)) {
+          clearFile();
+          showError("That file is not a picture. Choose a PNG, JPG, WEBP, HEIC or SVG file.");
+          return;
+        }
+        if (file.size > maxBytes) {
+          clearFile();
+          showError("That picture is " + prettySize(file.size) + ". Choose one up to 10 MB.");
+          return;
+        }
+        if (lastUrl) URL.revokeObjectURL(lastUrl);
+        lastUrl = URL.createObjectURL(file);
+        if (preview) preview.src = lastUrl;
+        if (nameEl) nameEl.textContent = file.name;
+        if (sizeEl) sizeEl.textContent = prettySize(file.size);
+        emptyBox.hidden = true;
+        fileBox.hidden = false;
+        dropzone.classList.add("has-file");
+        if (submitBtn) submitBtn.disabled = false;
+        try { localStorage.setItem("lirunelle_upload_name", file.name); } catch (err) {}
+      };
+      uploadInput.addEventListener("change", function () {
+        useFile(uploadInput.files && uploadInput.files[0]);
+      });
+      ["dragenter", "dragover"].forEach(function (ev) {
+        dropzone.addEventListener(ev, function (e) { e.preventDefault(); dropzone.classList.add("is-over"); });
+      });
+      ["dragleave", "dragend", "drop"].forEach(function (ev) {
+        dropzone.addEventListener(ev, function () { dropzone.classList.remove("is-over"); });
+      });
+      dropzone.addEventListener("drop", function (e) {
+        e.preventDefault();
+        var file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (!file) return;
+        try {
+          var dt = new DataTransfer();
+          dt.items.add(file);
+          uploadInput.files = dt.files;
+        } catch (err) {}
+        useFile(file);
+      });
+      var removeBtn = dropzone.querySelector("[data-upload-remove]");
+      if (removeBtn) removeBtn.addEventListener("click", function () { clearFile(); showError(""); });
+    }
+
+    // Style chosen on the picker
+    var isPriced = function (style) {
+      var list = (window.PRICING && window.PRICING.pricedStyles) || ["horizontal-bar"];
+      return list.indexOf(style) >= 0;
+    };
+    var styleNames = {
+      "horizontal-bar": "Horizontal bar",
+      "birthstone-bar": "Horizontal bar with birthstone",
+      "vertical-bar": "Vertical bar",
+      "disc": "Disc",
+      "square": "Square",
+      "heart": "Heart",
+      "heart-pendant": "Heart pendant",
+      "coin-pendant": "Coin pendant",
+      "rectangle-pendant": "Rectangle pendant",
+      "vertical-bar-pendant": "Vertical bar pendant",
+      "heart-keychain": "Heart keychain",
+      "coin-keychain": "Coin keychain",
+      "rectangle-keychain": "Rectangle keychain",
+      "vertical-bar-keychain": "Vertical bar keychain"
+    };
+    var requestedStyle = new URLSearchParams(location.search).get("style");
+    if (requestedStyle && styleNames[requestedStyle]) {
+      document.body.setAttribute("data-style", requestedStyle);
+      var title = document.querySelector("[data-style-title]");
+      if (title) title.textContent = styleNames[requestedStyle];
+      var styleDescs = {
+        "horizontal-bar": "A horizontal bar, engraved with a name, hung from two small rings on a fine chain.",
+        "birthstone-bar": "A horizontal bar about 38 by 6 mm, engraved with a name, with a small birthstone crystal near one end.",
+        "vertical-bar": "A vertical bar about 35 by 6.5 mm, engraved with a name down its length.",
+        "disc": "A round disc, 16 mm across, engraved with a name.",
+        "square": "A square, 15 by 15 mm, engraved with a name.",
+        "heart": "A heart about 17 by 15 mm, engraved with a name and held by a small ring at each side.",
+        "heart-pendant": "A heart pendant engraved with a name, hung from a single ring.",
+        "coin-pendant": "A round coin pendant engraved with a name, hung from a single ring.",
+        "rectangle-pendant": "A rectangle pendant engraved with a name, hung from a single ring.",
+        "vertical-bar-pendant": "A vertical bar pendant engraved with a name, hung from a single ring.",
+        "heart-keychain": "A heart keychain engraved with a name, on a key ring.",
+        "coin-keychain": "A round coin keychain engraved with a name, on a key ring.",
+        "rectangle-keychain": "A rectangle keychain engraved with a name, on a key ring.",
+        "vertical-bar-keychain": "A vertical bar keychain engraved with a name, on a key ring."
+      };
+      var desc = document.querySelector("[data-style-desc]");
+      if (desc && styleDescs[requestedStyle]) desc.textContent = styleDescs[requestedStyle];
+      var viewer = document.querySelector("[data-necklace-viewer]");
+      if (viewer) viewer.setAttribute("data-style", requestedStyle);
+      var styleInput = document.querySelector('[data-option="style"]');
+      if (styleInput) styleInput.value = requestedStyle;
+      var photos = document.querySelector("[data-bar-photos]");
+      if (photos) photos.hidden = requestedStyle !== "horizontal-bar";
+      var priced = isPriced(requestedStyle);
+      var price = document.querySelector("[data-bar-price]");
+      var note = document.querySelector("[data-price-note]");
+      if (price) price.hidden = !priced;
+      if (note) note.hidden = priced;
+    }
+
+    // Step-by-step personalization
+    var stepper = document.querySelector("[data-stepper]");
+    if (stepper) {
+      var piece = document.body.getAttribute("data-style") || "horizontal-bar";
+      var steps = ["metal", "chainStyle", "chainLength", "font", "name", "giftMessage"];
+      if (piece === "birthstone-bar") steps = ["metal", "birthMonth", "chainStyle", "chainLength", "font", "name", "giftMessage"];
+      if (piece.indexOf("keychain") >= 0) steps = ["metal", "font", "name", "giftMessage"];
+      var labels = {
+        metal: { "gold-plated": "Gold plated", "rose-gold-plated": "Rose gold plated", "silver-plated": "Silver plated", "sterling-silver": "925 sterling silver" },
+        chainStyle: { cable: "Cable", box: "Box", figaro: "Figaro", paperclip: "Paperclip" },
+        chainLength: { "14": "14 inches", "16": "16 inches", "18": "18 inches", "20": "20 inches", "22": "22 inches", "24": "24 inches" },
+        birthMonth: { "1": "January", "2": "February", "3": "March", "4": "April", "5": "May", "6": "June", "7": "July", "8": "August", "9": "September", "10": "October", "11": "November", "12": "December" }
+      };
+      var titles = { metal: "Metal", birthMonth: "Birth month", chainStyle: "Chain style", chainLength: "Chain length", font: "Font", name: "Name", giftMessage: "Gift message" };
+      var fontNumbers = [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,55,56,57,58,59,60];
+      var fontBox = stepper.querySelector("[data-font-choices]");
+      var demoName = document.body.getAttribute("data-demo-name") || "Claire";
+      if (fontBox && !fontBox.children.length) {
+        fontNumbers.forEach(function (n) {
+          var fontBtn = document.createElement("button");
+          fontBtn.type = "button";
+          fontBtn.className = "choice-option font-option";
+          fontBtn.setAttribute("data-choice", "font");
+          fontBtn.setAttribute("data-value", "font-" + n);
+          fontBtn.setAttribute("aria-pressed", "false");
+          fontBtn.innerHTML = '<small>Font ' + n + '</small><span class="font-preview" style="font-family:\'Jeweliful ' + n + '\', sans-serif">' + demoName + "</span>";
+          fontBox.appendChild(fontBtn);
+        });
+      }
+      var current = "metal";
+      var finished = false;
+      var valueOf = function (key) {
+        var el = stepper.querySelector('[data-option="' + key + '"]');
+        return el ? String(el.value || "").trim() : "";
+      };
+      var setValue = function (key, value) {
+        var el = stepper.querySelector('[data-option="' + key + '"]');
+        if (el) el.value = value;
+      };
+      var displayOf = function (key) {
+        var value = valueOf(key);
+        if (!value) return "";
+        if (key === "font") return "Font " + String(value).replace("font-", "");
+        if (key === "birthMonth") return labels.birthMonth[value] || value;
+        if (key === "chainLength") return value + " inches";
+        if (labels[key]) return labels[key][value] || value;
+        return value;
+      };
+      var render = function () {
+        steps.forEach(function (key, idx) {
+          var panel = stepper.querySelector('[data-step="' + key + '"]');
+          if (!panel) return;
+          panel.hidden = finished || key !== current;
+          var kicker = panel.querySelector(".choice-kicker");
+          if (kicker) kicker.textContent = (idx + 1) + " of " + steps.length;
+        });
+        var summary = stepper.querySelector("[data-choice-summary]");
+        var rows = [];
+        steps.forEach(function (key) {
+          if (!finished && key === current) return;
+          var shown = displayOf(key);
+          if (key === "giftMessage") {
+            if (!finished && steps.indexOf(current) < steps.indexOf("giftMessage")) return;
+            if (!finished && current === "giftMessage") return;
+          } else if (!shown) return;
+          rows.push('<li><span>' + titles[key] + '</span><b>' + (shown || "None") + '</b><button type="button" data-change-step="' + key + '">Change</button></li>');
+        });
+        summary.innerHTML = rows.join("");
+        summary.hidden = !rows.length;
+        var buy = document.querySelector("[data-buy-row]");
+        var pricedPiece = isPriced(document.body.getAttribute("data-style") || "horizontal-bar");
+        if (buy) buy.hidden = !finished || !pricedPiece;
+        var unpriced = document.querySelector("[data-unpriced-note]");
+        if (unpriced) unpriced.hidden = !finished || pricedPiece;
+        stepper.querySelectorAll("[data-choice]").forEach(function (btn) {
+          var key = btn.getAttribute("data-choice");
+          btn.setAttribute("aria-pressed", valueOf(key) === btn.getAttribute("data-value") ? "true" : "false");
+        });
+        syncPreview();
+      };
+      var syncPreview = function () {
+        var viewer = document.querySelector("[data-necklace-viewer]");
+        if (!viewer) return;
+        var detail = {
+          metal: valueOf("metal") || "gold-plated",
+          chainStyle: valueOf("chainStyle") || "cable",
+          chainLength: valueOf("chainLength") || "18",
+          font: valueOf("font") || "font-1",
+          birthMonth: valueOf("birthMonth") || "",
+          name: valueOf("name"),
+          style: piece
+        };
+        viewer.setAttribute("data-metal", detail.metal);
+        viewer.setAttribute("data-chain", detail.chainStyle);
+        viewer.setAttribute("data-length", detail.chainLength);
+        viewer.setAttribute("data-font", detail.font);
+        if (detail.birthMonth) viewer.setAttribute("data-month", detail.birthMonth);
+        viewer.setAttribute("data-typed-name", detail.name);
+        var previewName = detail.name || demoName;
+        stepper.querySelectorAll(".font-preview").forEach(function (el) { el.textContent = previewName; });
+        if (window.LirunelleNecklace) window.LirunelleNecklace.update(detail);
+        else viewer.dispatchEvent(new Event("necklace:update"));
+      };
+      var goNext = function (key) {
+        var idx = steps.indexOf(key);
+        if (idx >= steps.length - 1) {
+          finished = true;
+          render();
+          return;
+        }
+        current = steps[idx + 1];
+        render();
+      };
+      stepper.addEventListener("click", function (e) {
+        var choice = e.target.closest("[data-choice]");
+        if (choice) {
+          setValue(choice.getAttribute("data-choice"), choice.getAttribute("data-value"));
+          goNext(choice.getAttribute("data-choice"));
+          return;
+        }
+        var change = e.target.closest("[data-change-step]");
+        if (change) {
+          finished = false;
+          current = change.getAttribute("data-change-step");
+          render();
+          return;
+        }
+        var cont = e.target.closest("[data-step-continue]");
+        if (cont) {
+          var key = cont.getAttribute("data-step-continue");
+          if (key === "name" && !valueOf("name")) {
+            var nameInput = stepper.querySelector("[data-engrave-input]");
+            if (nameInput) nameInput.focus();
+            return;
+          }
+          if (key === "giftMessage") {
+            finished = true;
+            render();
+            return;
+          }
+          goNext(key);
+        }
+      });
+      var input = stepper.querySelector("[data-engrave-input]");
+      if (input) {
+        var count = stepper.querySelector("[data-char-count]");
+        var max = parseInt(input.getAttribute("maxlength") || "0", 10);
+        input.addEventListener("input", function () {
+          if (max && input.value.length > max) input.value = input.value.slice(0, max);
+          if (count && max) count.textContent = input.value.length + " / " + max + " characters";
+          syncPreview();
+        });
+      }
+      render();
     }
 
     // Draft-only theme preview switcher
