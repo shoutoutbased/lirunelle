@@ -25,8 +25,11 @@
 
   function cart() {
     var c = load(CART, null);
-    if (!c) c = { pendant: 0, engraved: 0, gift: false };
-    c.pendant = Math.max(0, c.pendant | 0); c.engraved = Math.max(0, c.engraved | 0);
+    if (!c) c = { engraved: 0, gift: false };
+    var hadPendant = (c.pendant | 0) > 0;
+    c.pendant = 0;
+    c.engraved = Math.max(0, c.engraved | 0);
+    if (hadPendant) save(CART, c);
     return c;
   }
 
@@ -45,17 +48,18 @@
     return { list: list, best: best, percent: best.percent };
   }
 
-  /* ---------- bundle timer (starts once, when pendant + engraved are first together in the cart) ---------- */
+  /* ---------- bundle timer (disabled: the pendant is no longer sold) ---------- */
   function bogoStatus(c) {
+    if (!C.bogo || !C.bogo.enabled) return "none";
     var s = st();
-    var qualifies = C.bogo.enabled && c[C.bogo.buyProduct] > 0 && c[C.bogo.getProduct] > 0;
+    var qualifies = c[C.bogo.buyProduct] > 0 && c[C.bogo.getProduct] > 0;
     if (!s.bogoStartedAt) return qualifies ? "eligible-not-started" : "none";
     if (now() >= s.bogoExpiresAt) return "expired";
     return qualifies ? "active" : "active-not-qualifying";
   }
   function maybeStartBogo(c) {
     var s = st();
-    if (!C.bogo.enabled || s.bogoStartedAt) return;
+    if (!C.bogo || !C.bogo.enabled || s.bogoStartedAt) return;
     if (c[C.bogo.buyProduct] > 0 && c[C.bogo.getProduct] > 0 && page === "cart.html") {
       s.bogoStartedAt = now();
       s.bogoExpiresAt = s.bogoStartedAt + C.bogo.minutes * 60000;
@@ -66,9 +70,9 @@
   /* ---------- pricing math ---------- */
   function compute() {
     var c = cart();
-    var pp = P.products.pendant.price, pe = P.products.engraved.price;
-    var sub = c.pendant * pp + c.engraved * pe;
-    var qty = c.pendant + c.engraved;
+    var pe = P.products.engraved.price;
+    var sub = c.engraved * pe;
+    var qty = c.engraved;
 
     // multi-buy
     var tier = null;
@@ -77,8 +81,8 @@
 
     // bundle
     var bs = bogoStatus(c);
-    var bogoUnits = Math.min(c[C.bogo.buyProduct], c[C.bogo.getProduct]);
-    var bogoSave = (bs === "active") ? bogoUnits * P.products[C.bogo.getProduct].price * C.bogo.percent / 100 : 0;
+    var bogoUnits = (C.bogo && C.bogo.enabled) ? Math.min(c[C.bogo.buyProduct] || 0, c[C.bogo.getProduct] || 0) : 0;
+    var bogoSave = (bs === "active" && P.products[C.bogo.getProduct]) ? bogoUnits * P.products[C.bogo.getProduct].price * C.bogo.percent / 100 : 0;
 
     var bundleType = null, bundleSave = 0;
     if (multiSave > 0 || bogoSave > 0) {
@@ -103,8 +107,7 @@
     if (!itemsBox) return;
     var c = cart();
     var rows = [];
-    [["pendant", "Lab-Grown Diamond Pendant", "product-pendant.html", "assets/solitaire.svg", "Solitaire · four-prong setting"],
-     ["engraved", "Personalized Engraved Necklace", "product-engraved.html", "assets/engraved-gold.jpg", "Engraved bar"]].forEach(function (p) {
+    [["engraved", "Personalized Engraved Necklace", "product-engraved.html", "assets/engraved-gold.jpg", "Engraved bar"]].forEach(function (p) {
       var q = c[p[0]];
       if (!q) return;
       rows.push('<div class="cart-item"><div class="ph' + (p[0] === "engraved" ? " ph-photo" : "") + '"><img src="' + p[3] + '" alt=""></div><div>' +
@@ -120,7 +123,7 @@
         '<p class="price placeholder-text" style="margin:.2rem 0">' + esc(C.giftPackaging.priceLabel) + '</p>' +
         '<button type="button" class="promo-skip" data-gift-remove>Remove</button></div></div>');
     }
-    if (!c.pendant && !c.engraved) rows.push('<p class="muted">Your cart is empty. <a href="collection.html">Browse the collection</a></p>');
+    if (!c.engraved) rows.push('<p class="muted">Your cart is empty. <a href="collection.html">Browse the collection</a></p>');
     rows.push('<a class="link-line" href="collection.html" style="margin-top:1.4rem">Continue shopping</a>');
     itemsBox.innerHTML = rows.join("");
   }
@@ -154,22 +157,14 @@
   function renderUpsells(r) {
     var box = document.querySelector("[data-cart-upsells]");
     if (!box) return;
-    var c = r.c, html = [];
-    // Bundle nudge: only when the cart has a pendant but no engraved necklace, and the bundle can still apply.
-    if (C.bogo.enabled && c.pendant > 0 && !c.engraved && r.bogoStatus !== "expired") {
-      html.push('<div class="moment moment-bundle"><p class="eyebrow">Complete the pair</p>' +
-        '<div class="upsell-card"><div class="ph ph-photo"><img src="assets/engraved-gold.jpg" alt=""></div><div><b>Personalized Engraved Necklace</b>' +
-        '<p class="small muted" style="margin:.2rem 0">' + money(P.products.engraved.price).replace(".00", "") + ' · ' + C.bogo.percent + '% off with your pendant</p></div>' +
-        '<button type="button" class="btn btn-outline" data-add="engraved">Add</button></div></div>');
-    }
+    var html = [];
     // Multi-buy: only when a tier applies, or the cart is exactly one item short of the next tier.
     if (C.multiBuy.enabled && r.qty > 0) {
       if (r.bundleType === "multi" && r.bundleSave > 0) {
         // already shown as the applied discount; nothing more to say
       } else {
         var next = C.multiBuy.tiers.filter(function (t) { return r.qty < t.qty; })[0];
-        var bundleNudgeShown = C.bogo.enabled && c.pendant > 0 && !c.engraved && r.bogoStatus !== "expired";
-        if (next && next.qty - r.qty === 1 && !bundleNudgeShown && r.bundleType !== "bogo") {
+        if (next && next.qty - r.qty === 1 && r.bundleType !== "bogo") {
           html.push('<p class="moment moment-multi">Add one more piece to save ' + next.percent + '%.</p>');
         }
       }
@@ -181,21 +176,9 @@
   function renderProductExtras() {
     var slot = document.querySelector("[data-product-offers]");
     if (!slot) return;
-    var key = slot.getAttribute("data-product-offers");
-    // Bundle nudge lives on the pendant page only.
-    if (C.bogo.enabled && key === "pendant") {
-      slot.innerHTML = '<p class="moment moment-bundle-inline">Pair it with the <a href="product-engraved.html">Personalized Engraved Necklace</a> and the engraved piece is ' + C.bogo.percent + '% off.</p>';
-    } else {
-      slot.innerHTML = "";
-    }
+    slot.innerHTML = "";
     var up = document.querySelector("[data-product-upsell]");
-    if (up) {
-      var other = key === "pendant" ? "engraved" : "pendant";
-      var o = P.products[other];
-      up.innerHTML = '<div class="pair"><p class="eyebrow">Pairs well with</p><a class="pair-row" href="product-' + other + '.html">' +
-        '<span class="ph' + (other === "engraved" ? " ph-photo" : "") + '"><img src="' + (other === "pendant" ? "assets/solitaire.svg" : "assets/engraved-gold.jpg") + '" alt=""></span>' +
-        '<span class="pair-name">' + esc(o.name) + '</span><span class="pair-price">' + money(o.price).replace(".00", "") + '</span></a></div>';
-    }
+    if (up) up.innerHTML = "";
   }
 
   function renderAll() { renderItems(); renderSummary(); }
@@ -220,7 +203,7 @@
         var rm = e.target.closest("[data-remove]");
         if (rm) { c[rm.getAttribute("data-remove")] = 0; changed = true; }
         var ad = e.target.closest("[data-add]");
-        if (ad) { var a = ad.getAttribute("data-add"); c[a] = (c[a] || 0) + 1; changed = true; }
+        if (ad) { var a = ad.getAttribute("data-add"); if (a === "engraved") { c[a] = (c[a] || 0) + 1; changed = true; } }
         if (e.target.closest("[data-gift-add]")) { c.gift = true; changed = true; }
         if (e.target.closest("[data-gift-remove]")) { c.gift = false; changed = true; }
         if (changed) { save(CART, c); maybeStartBogo(c); renderAll(); updateCartCount(); }
@@ -232,6 +215,7 @@
       var b = e.target.closest("[data-add-to-cart]");
       if (!b) return;
       var k = b.getAttribute("data-add-to-cart"), c = cart();
+      if (k !== "engraved") return;
       c[k] = Math.min(9, (c[k] || 0) + 1);
       save(CART, c); updateCartCount();
       location.href = "cart.html";
@@ -251,7 +235,7 @@
     }, 500);
   }
   function updateCartCount() {
-    var c = cart(); var n = c.pendant + c.engraved;
+    var c = cart(); var n = c.engraved;
     document.querySelectorAll(".cart-link span[aria-hidden]").forEach(function (el) { el.textContent = "(" + n + ")"; });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
