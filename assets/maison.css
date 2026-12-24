@@ -484,7 +484,7 @@ html,body{overflow-x:clip}
 .choice-step .field{margin-top:.2rem}
 .field-boxed input,.field-boxed textarea{border:1.5px solid var(--ink);background:#fff;padding:.95rem 1rem}
 .field-boxed input:focus,.field-boxed textarea:focus{border-bottom-width:1.5px;outline:2px solid var(--ink);outline-offset:2px}
-.viewer-stage{position:relative;aspect-ratio:1/1;background:#f3efe8;touch-action:none}
+.viewer-stage{position:relative;aspect-ratio:1/1;background:#f3efe8;touch-action:pan-y}
 @media (max-width:759px){
   .viewer-stage{aspect-ratio:5/4}
   .product-info h1{font-size:2.15rem}
@@ -601,3 +601,9 @@ body.section-men .viewer-stage{background:#fff}
 }
 .viewer-fallback{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:8%}
 .viewer-failed .viewer-hint{left:1rem;right:1rem}
+
+/* the order summary is a card, not a pill */
+.summary{border-radius:28px}
+.style-card img{height:auto}
+/* the chain fades out behind the caption */
+.viewer-stage canvas{-webkit-mask-image:linear-gradient(#0000 15%,#000 34%);mask-image:linear-gradient(#0000 15%,#000 34%)}

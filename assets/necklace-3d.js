@@ -1,26 +1,30 @@
-/* Turnable 3D pieces for the customizer.
-   Built in millimetres from the sizes Jeweliful gave for each style (bar 35 x 6,
-   birthstone bar 38 x 6, vertical bar 35 x 6.5, disc 16, square 15 x 15,
-   heart 17 x 15). Pendant and keychain sizes are estimates from the covers.
-   This is a constructed model, not a Jeweliful 3D file. */
+/* Lirunelle 3D jewelry.
+   Every piece is built in millimetres from the sizes Jeweliful gave for each
+   style (bar 35 x 6, birthstone bar 38 x 6, vertical bar 35 x 6.5, disc 16,
+   square 15 x 15, heart 17 x 15). Pendant and keychain sizes are estimates.
+   These are constructed models, not Jeweliful 3D files.
+
+   Used two ways:
+   - createStage(box, options): the live, turning piece on the home page builder.
+   - any [data-necklace-viewer] element: the viewer on the product pages. */
 import * as THREE from "three";
-import { OrbitControls } from "./vendor/OrbitControls.js";
-import { RoomEnvironment } from "./vendor/RoomEnvironment.js";
+
+/* ---------- choices ---------- */
 
 var METALS = {
-  "gold-plated": { color: 0xe9c57f, roughness: 0.14, cut: 0x8a6a34 },
-  "rose-gold-plated": { color: 0xe2a48f, roughness: 0.16, cut: 0x8c5444 },
-  "silver-plated": { color: 0xf1f3f5, roughness: 0.1, cut: 0x7b8086 },
-  "sterling-silver": { color: 0xd9dcdf, roughness: 0.2, cut: 0x6f7378 }
+  "gold-plated": { color: 0xf7d389, cut: "#38260c" },
+  "rose-gold-plated": { color: 0xf3bfa9, cut: "#3a1b13" },
+  "silver-plated": { color: 0xe3e6eb, cut: "#3b3e43" },
+  "sterling-silver": { color: 0xcbcdd1, cut: "#303236" }
 };
 
-var FONT_NUMBERS = [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,55,56,57,58,59,60];
+var FONT_NUMBERS = [];
+for (var fi = 1; fi <= 60; fi++) if (fi < 48 || fi > 54) FONT_NUMBERS.push(fi);
 
 /* How far from vertical each side of the chain leaves the piece. A longer
    chain hangs lower, so its two sides meet the piece at a narrower angle. */
-var STRAND_ANGLE = { "14": 34, "16": 29, "18": 24, "20": 20, "22": 17, "24": 14 };
+var STRAND_ANGLE = { "14": 36, "16": 30, "18": 25, "20": 20, "22": 16, "24": 12 };
 
-/* Common necklace length guide, shown under the piece. */
 var LENGTH_FALL = {
   "14": "Sits close, like a choker",
   "16": "Rests at the base of the neck",
@@ -29,32 +33,37 @@ var LENGTH_FALL = {
   "22": "Falls above the neckline",
   "24": "Falls at the neckline"
 };
-
 var METAL_LABEL = { "gold-plated": "Gold plated", "rose-gold-plated": "Rose gold plated", "silver-plated": "Silver plated", "sterling-silver": "925 sterling silver" };
 var CHAIN_LABEL = { cable: "Cable", box: "Box", figaro: "Figaro", paperclip: "Paperclip" };
 
-/* Birthstone crystal colours follow the usual month colours, not a
-   Jeweliful stone chart. */
+/* Usual month colours, not a Jeweliful stone chart. */
 var MONTH_STONE = {
-  "1": 0x8b1e3f, "2": 0x7b4bb7, "3": 0x7ec8e3, "4": 0xf2f2f2, "5": 0x1f9e5b, "6": 0xe6d6f0,
-  "7": 0xc0182f, "8": 0x8fbf3a, "9": 0x1f4fbf, "10": 0xe58fb0, "11": 0xf0a920, "12": 0x2fa8d8
+  "1": 0xa3102f, "2": 0x8a4fd0, "3": 0x86d3ec, "4": 0xf4f7fa, "5": 0x0f9a55, "6": 0xe2d0f2,
+  "7": 0xa60a20, "8": 0x93c83c, "9": 0x1c4fcb, "10": 0xee86b2, "11": 0xf5a51c, "12": 0x27a9dc
+};
+
+/* text: the area the name may fill, as [centre x, centre y, width, height] */
+var STYLES = {
+  "horizontal-bar": { kind: "bar", w: 35, h: 6, t: 1.5, text: [0, 0, 24, 4.1] },
+  "birthstone-bar": { kind: "bar", w: 38, h: 6, t: 1.5, stone: [-13.6, 0], text: [2, 0, 24, 4.1] },
+  "vertical-bar": { kind: "vbar", w: 6.5, h: 35, t: 1.5, text: [0, -1.6, 4.4, 25], vertical: true },
+  "vertical-bar-pendant": { kind: "vbar", w: 6.5, h: 35, t: 1.5, text: [0, -1.6, 4.4, 25], vertical: true },
+  "vertical-bar-keychain": { kind: "vbar", w: 6.5, h: 35, t: 1.6, text: [0, -1.6, 4.4, 25], vertical: true, keychain: true },
+  "disc": { kind: "disc", w: 16, h: 16, t: 1.3, text: [0, -0.5, 12, 5.6] },
+  "coin-pendant": { kind: "disc", w: 20, h: 20, t: 1.7, text: [0, -0.6, 13.6, 6.2] },
+  "coin-keychain": { kind: "disc", w: 20, h: 20, t: 1.8, text: [0, -0.6, 13.6, 6.2], keychain: true },
+  "square": { kind: "square", w: 15, h: 15, r: 1.5, t: 1.3, text: [0, -0.8, 11.8, 5.6] },
+  "rectangle-pendant": { kind: "square", w: 26, h: 16, r: 1.8, t: 1.5, text: [0, -0.9, 20, 7] },
+  "rectangle-keychain": { kind: "square", w: 26, h: 16, r: 1.8, t: 1.7, text: [0, -0.9, 20, 7], keychain: true },
+  "heart": { kind: "heart", w: 17, h: 15.4, t: 1.4, sideRings: true, text: [0, 0.9, 11, 4.8] },
+  "heart-pendant": { kind: "heart", w: 20, h: 18.1, t: 1.6, text: [0, -0.9, 11.6, 4.4] },
+  "heart-keychain": { kind: "heart", w: 20, h: 18.1, t: 1.8, text: [0, -0.9, 11.6, 4.4], keychain: true }
 };
 
 var reduceMotion = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
 function metalOf(key) { return METALS[key] || METALS["gold-plated"]; }
-
-function makeMetal(metal) {
-  return new THREE.MeshPhysicalMaterial({
-    color: metal.color,
-    metalness: 1,
-    roughness: metal.roughness,
-    clearcoat: 0.6,
-    clearcoatRoughness: 0.12,
-    envMapIntensity: 1.15
-  });
-}
-
+function specOf(key) { return STYLES[key] || STYLES["horizontal-bar"]; }
 function fontNumber(fontKey) {
   var n = parseInt(String(fontKey || "font-1").replace("font-", ""), 10);
   return FONT_NUMBERS.indexOf(n) >= 0 ? n : 1;
@@ -62,42 +71,48 @@ function fontNumber(fontKey) {
 
 /* ---------- outlines ---------- */
 
-function roundedRect(w, h, r) {
-  var s = new THREE.Shape();
-  var x = -w / 2, y = -h / 2;
-  s.moveTo(x + r, y);
-  s.lineTo(x + w - r, y);
-  s.quadraticCurveTo(x + w, y, x + w, y + r);
-  s.lineTo(x + w, y + h - r);
-  s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-  s.lineTo(x + r, y + h);
-  s.quadraticCurveTo(x, y + h, x, y + h - r);
-  s.lineTo(x, y + r);
-  s.quadraticCurveTo(x, y, x + r, y);
+function roundedRect(w, h, r, P) {
+  var s = new (P || THREE.Shape)();
+  var x = w / 2, y = h / 2;
+  s.moveTo(-x + r, -y);
+  s.lineTo(x - r, -y);
+  s.absarc(x - r, -y + r, r, -Math.PI / 2, 0, false);
+  s.lineTo(x, y - r);
+  s.absarc(x - r, y - r, r, 0, Math.PI / 2, false);
+  s.lineTo(-x + r, y);
+  s.absarc(-x + r, y - r, r, Math.PI / 2, Math.PI, false);
+  s.lineTo(-x, -y + r);
+  s.absarc(-x + r, -y + r, r, Math.PI, Math.PI * 1.5, false);
   return s;
 }
 
-function circleShape(r) {
-  var s = new THREE.Shape();
-  s.absarc(0, 0, r, 0, Math.PI * 2, false);
-  return s;
-}
-
-/* Heart about w wide and h tall, centred on its bounding box. */
+/* A full-lobed heart. The outline is walked in even steps and eased slightly,
+   which rounds the point and the cleft the way a polished piece is. */
 function heartShape(w, h) {
-  var sx = w / 22, sy = h / 19.6;
-  function p(x, y) { return new THREE.Vector2(x * sx, (y - 2.2) * sy); }
-  var s = new THREE.Shape();
-  var a = p(0, -7.6);
-  s.moveTo(a.x, a.y);
-  function bez(c1, c2, e) { s.bezierCurveTo(c1.x, c1.y, c2.x, c2.y, e.x, e.y); }
-  bez(p(-3.5, -4.4), p(-11, 0.4), p(-11, 5.4));
-  bez(p(-11, 9.6), p(-6.4, 12), p(-3.4, 12));
-  bez(p(-1.6, 12), p(-0.4, 10.9), p(0, 9.6));
-  bez(p(0.4, 10.9), p(1.6, 12), p(3.4, 12));
-  bez(p(6.4, 12), p(11, 9.6), p(11, 5.4));
-  bez(p(11, 0.4), p(3.5, -4.4), p(0, -7.6));
-  return s;
+  var path = new THREE.Path();
+  path.moveTo(0, 0);
+  path.bezierCurveTo(0.17, 0.17, 0.5, 0.34, 0.5, 0.63);
+  path.bezierCurveTo(0.5, 0.81, 0.39, 0.92, 0.255, 0.92);
+  path.bezierCurveTo(0.15, 0.92, 0.045, 0.86, 0, 0.75);
+  path.bezierCurveTo(-0.045, 0.86, -0.15, 0.92, -0.255, 0.92);
+  path.bezierCurveTo(-0.39, 0.92, -0.5, 0.81, -0.5, 0.63);
+  path.bezierCurveTo(-0.5, 0.34, -0.17, 0.17, 0, 0);
+  var n = 260, pts = path.getSpacedPoints(n).slice(0, n), pass, i;
+  for (pass = 0; pass < 14; pass++) {
+    pts = pts.map(function (p, k) {
+      var a = pts[(k + n - 1) % n], b = pts[(k + 1) % n];
+      return new THREE.Vector2((a.x + p.x * 2 + b.x) / 4, (a.y + p.y * 2 + b.y) / 4);
+    });
+  }
+  var box = new THREE.Box2().setFromPoints(pts);
+  for (i = 0; i < n; i++) pts[i].set(pts[i].x * w / (box.max.x - box.min.x), (pts[i].y - (box.max.y + box.min.y) / 2) * h / (box.max.y - box.min.y));
+  return new THREE.Shape(pts);
+}
+
+function discShape(r) {
+  var pts = [], n = 144, i;
+  for (i = 0; i < n; i++) pts.push(new THREE.Vector2(Math.cos(i / n * Math.PI * 2) * r, Math.sin(i / n * Math.PI * 2) * r));
+  return new THREE.Shape(pts);
 }
 
 function addHole(shape, x, y, r) {
@@ -106,310 +121,618 @@ function addHole(shape, x, y, r) {
   shape.holes.push(hole);
 }
 
-function extrude(shape, depth) {
-  var bevel = Math.min(0.22, depth * 0.2);
+/* Smooth shading across gentle bends, crisp shading across real edges. */
+function smoothNormals(geo, degrees) {
+  var g = geo.index ? geo.toNonIndexed() : geo;
+  var pos = g.attributes.position, n = pos.count, limit = Math.cos(degrees * Math.PI / 180);
+  var faces = [], table = new Map(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), i;
+  function keyOf(i) { return Math.round(pos.getX(i) * 2000) + "," + Math.round(pos.getY(i) * 2000) + "," + Math.round(pos.getZ(i) * 2000); }
+  var keys = new Array(n);
+  for (i = 0; i < n; i += 3) {
+    a.fromBufferAttribute(pos, i); b.fromBufferAttribute(pos, i + 1); c.fromBufferAttribute(pos, i + 2);
+    var f = new THREE.Vector3().crossVectors(c.clone().sub(b), a.clone().sub(b));
+    var unit = f.clone().normalize();
+    faces.push({ area: f, unit: unit });
+    for (var j = i; j < i + 3; j++) {
+      keys[j] = keyOf(j);
+      if (!table.has(keys[j])) table.set(keys[j], []);
+      table.get(keys[j]).push(faces.length - 1);
+    }
+  }
+  var out = new Float32Array(n * 3), sum = new THREE.Vector3();
+  for (i = 0; i < n; i++) {
+    var own = faces[Math.floor(i / 3)];
+    sum.set(0, 0, 0);
+    table.get(keys[i]).forEach(function (fi) { if (faces[fi].unit.dot(own.unit) > limit) sum.add(faces[fi].area); });
+    if (sum.lengthSq() < 1e-18) sum.copy(own.unit);
+    sum.normalize();
+    out[i * 3] = sum.x; out[i * 3 + 1] = sum.y; out[i * 3 + 2] = sum.z;
+  }
+  g.setAttribute("normal", new THREE.BufferAttribute(out, 3));
+  return g;
+}
+
+var BEVEL = 0.26;
+function plateBody(shape, depth) {
   var geo = new THREE.ExtrudeGeometry(shape, {
-    depth: depth - bevel * 2,
-    bevelEnabled: true,
-    bevelThickness: bevel,
-    bevelSize: bevel,
-    bevelSegments: 4,
-    curveSegments: 48
+    depth: depth - BEVEL * 2, bevelEnabled: true, bevelThickness: BEVEL,
+    bevelSize: BEVEL, bevelOffset: -BEVEL, bevelSegments: 5, curveSegments: 40
   });
-  geo.translate(0, 0, -(depth - bevel * 2) / 2);
+  geo.translate(0, 0, -(depth - BEVEL * 2) / 2);
+  return smoothNormals(geo, 40);
+}
+
+/* The flat of the plate, mapped so one picture covers the whole face. */
+function plateFace(shape, w, h) {
+  var geo = new THREE.ShapeGeometry(shape, 40);
+  var p = geo.attributes.position, uv = geo.attributes.uv, i;
+  for (i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / w + 0.5, p.getY(i) / h + 0.5);
+  return geo;
+}
+
+/* ---------- surface: brushed sheen, soft dome and the cut name ---------- */
+
+function sizeText(ctx, label, family, maxW, maxH) {
+  ctx.font = "200px " + family;
+  var m = ctx.measureText(label);
+  var w = Math.max(m.width, m.actualBoundingBoxLeft + m.actualBoundingBoxRight, 1);
+  var h = Math.max(m.actualBoundingBoxAscent + m.actualBoundingBoxDescent, 1);
+  var size = 200 * Math.min(maxW / w, maxH / h);
+  ctx.font = size + "px " + family;
+  return ctx.measureText(label);
+}
+
+function drawName(ctx, W, H, spec, state, scale) {
+  var label = String(state.name || "").slice(0, 10);
+  if (!label.trim()) return;
+  var t = spec.text, family = '"Jeweliful ' + fontNumber(state.font) + '", serif';
+  ctx.save();
+  ctx.translate(W / 2 + t[0] * scale, H / 2 - t[1] * scale);
+  var w = t[2] * scale, h = t[3] * scale;
+  if (spec.vertical) { ctx.rotate(-Math.PI / 2); var s = w; w = h; h = s; }
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  var m = sizeText(ctx, label, family, w, h);
+  ctx.fillText(label, (m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2, (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
+  ctx.restore();
+}
+
+function canvasOf(w, h) {
+  var c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  return c;
+}
+
+/* The name is drawn once, then turned into slopes: the walls of each letter
+   tilt the light the way a real cut does, and the floor of it goes dark. */
+function faceTextures(spec, state, longest) {
+  var scale = longest / Math.max(spec.w, spec.h);
+  var W = Math.max(64, Math.round(spec.w * scale)), H = Math.max(64, Math.round(spec.h * scale));
+  var cut = canvasOf(W, H), cx = cut.getContext("2d", { willReadFrequently: true });
+  cx.fillStyle = "#000"; cx.fillRect(0, 0, W, H);
+  cx.fillStyle = "#fff";
+  cx.filter = "blur(" + (longest / 1400).toFixed(2) + "px)";
+  drawName(cx, W, H, spec, state, scale);
+  cx.filter = "none";
+  var src = cx.getImageData(0, 0, W, H).data;
+
+  var normal = canvasOf(W, H), nx = normal.getContext("2d"), nd = nx.createImageData(W, H), N = nd.data;
+  var rough = canvasOf(W, H), rx = rough.getContext("2d"), rd = rx.createImageData(W, H), R = rd.data;
+  var color = canvasOf(W, H), kx = color.getContext("2d"), kd = kx.createImageData(W, H), K = kd.data;
+  var cc = new THREE.Color(metalOf(state.metal).cut), mc = new THREE.Color(metalOf(state.metal).color);
+  var base = [mc, cc].map(function (q) { var g = q.clone().convertLinearToSRGB(); return [g.r * 255, g.g * 255, g.b * 255]; });
+  var rows = new Float32Array(H), i, x, y;
+  for (y = 0; y < H; y++) rows[y] = Math.random();
+  for (y = 0; y < H; y++) {
+    for (x = 0; x < W; x++) {
+      i = (y * W + x) * 4;
+      var here = src[i] / 255;
+      var l = src[x ? i - 4 : i] / 255, r = src[x < W - 1 ? i + 4 : i] / 255;
+      var u = src[y ? i - W * 4 : i] / 255, d = src[y < H - 1 ? i + W * 4 : i] / 255;
+      var ux = x / W * 2 - 1, uy = 1 - y / H * 2;
+      var sx = (r - l) * 1.5 + ux * 0.085, sy = (u - d) * 1.5 + uy * 0.085;
+      var streak = (rows[y] - 0.5) * 0.006;
+      sy += streak * (1 - here);
+      var len = Math.sqrt(sx * sx + sy * sy + 1);
+      /* a pinch of noise stops the soft dome from showing bands */
+      N[i] = (sx / len * 0.5 + 0.5) * 255 + (Math.random() - 0.5) * 1.6; N[i + 1] = (sy / len * 0.5 + 0.5) * 255 + (Math.random() - 0.5) * 1.6; N[i + 2] = (1 / len * 0.5 + 0.5) * 255; N[i + 3] = 255;
+      R[i] = 255; R[i + 1] = (0.24 + (rows[y] - 0.5) * 0.025 + here * 0.4) * 255; R[i + 2] = (1 - here * 0.55) * 255; R[i + 3] = 255;
+      var k = here * 0.93;
+      K[i] = base[0][0] * (1 - k) + base[1][0] * k;
+      K[i + 1] = base[0][1] * (1 - k) + base[1][1] * k;
+      K[i + 2] = base[0][2] * (1 - k) + base[1][2] * k;
+      K[i + 3] = 255;
+    }
+  }
+  nx.putImageData(nd, 0, 0); rx.putImageData(rd, 0, 0); kx.putImageData(kd, 0, 0);
+  return [color, normal, rough].map(function (c, at) {
+    var tx = new THREE.CanvasTexture(c);
+    tx.anisotropy = 8;
+    if (!at) tx.colorSpace = THREE.SRGBColorSpace;
+    return tx;
+  });
+}
+
+/* ---------- links ---------- */
+
+/* A closed wire loop with straight sides: outer width w, outer length h. */
+function wireLoop(w, h, wire, flat) {
+  var r = w / 2 - wire, straight = Math.max(0, h / 2 - wire - r), pts = [], i, n = 12;
+  for (i = 0; i <= n; i++) pts.push(new THREE.Vector3(Math.cos(Math.PI * i / n) * r, straight + Math.sin(Math.PI * i / n) * r, 0));
+  for (i = 0; i <= n; i++) pts.push(new THREE.Vector3(-Math.cos(Math.PI * i / n) * r, -straight - Math.sin(Math.PI * i / n) * r, 0));
+  if (straight < 0.01) { pts.splice(n, 1); pts.pop(); }
+  var geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true, "centripetal"), 44, wire, 10, true);
+  if (flat) geo.scale(1, 1, flat);
+  return geo;
+}
+
+function boxLink(size, wall, depth) {
+  var s = roundedRect(size, size, 0.28);
+  s.holes.push(roundedRect(size - wall * 2, size - wall * 2, 0.1, THREE.Path));
+  var g = new THREE.ExtrudeGeometry(s, { depth: depth - 0.16, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.08, bevelOffset: -0.08, bevelSegments: 2, curveSegments: 5 });
+  g.translate(0, 0, -(depth - 0.16) / 2);
+  return smoothNormals(g, 40);
+}
+
+var linkCache = {};
+/* Each entry is one link: its shape and how far the chain moves on after it. */
+function linkSet(type) {
+  if (linkCache[type]) return linkCache[type];
+  var set;
+  if (type === "box") set = [{ geo: boxLink(1.75, 0.34, 0.85), step: 1.2 }];
+  else if (type === "paperclip") set = [{ geo: wireLoop(2.5, 7.4, 0.3), step: 6.75 }];
+  else if (type === "figaro") {
+    var s = { geo: wireLoop(2.1, 2.6, 0.34, 0.8), step: 1.9 }, l = { geo: wireLoop(2.2, 5.2, 0.36, 0.8), step: 4.45 };
+    set = [s, s, s, l];
+  } else set = [{ geo: wireLoop(1.95, 2.55, 0.3), step: 1.93 }];
+  set.forEach(function (k) { k.geo.userData.shared = true; });
+  return (linkCache[type] = set);
+}
+
+/* Lays links along a curve, every other one turned a quarter turn. The chain
+   also rolls gently as it leaves the piece, as a real one does. */
+function layChain(group, curve, type, material, startOdd) {
+  var set = linkSet(type), total = curve.getLength(), at = 0, i = 0, spots = new Map();
+  curve.arcLengthDivisions = 400; curve.updateArcLengths();
+  var Z = new THREE.Vector3(0, 0, 1), X = new THREE.Vector3(), N = new THREE.Vector3(), m = new THREE.Matrix4();
+  while (i < 400) {
+    var link = set[i % set.length], next = set[(i + 1) % set.length];
+    if (at > total) break;
+    var u = at / total, p = curve.getPointAt(u), t = curve.getTangentAt(u);
+    X.crossVectors(t, Z).normalize(); N.crossVectors(X, t).normalize();
+    var roll = ((i + (startOdd ? 1 : 0)) % 2 ? Math.PI / 2 : 0) + (type === "paperclip" ? 0.5 : 0.62) * Math.min(1, i / 6);
+    X.applyAxisAngle(t, roll); N.applyAxisAngle(t, roll);
+    m.makeBasis(X, t, N); m.setPosition(p);
+    if (!spots.has(link.geo)) spots.set(link.geo, []);
+    spots.get(link.geo).push(m.clone());
+    at += (link.step + next.step) / 2;
+    i++;
+  }
+  spots.forEach(function (list, geo) {
+    var mesh = new THREE.InstancedMesh(geo, material, list.length);
+    list.forEach(function (mm, k) { mesh.setMatrixAt(k, mm); });
+    mesh.frustumCulled = false;
+    group.add(mesh);
+  });
+}
+
+function ring(group, material, r, wire, x, y, z, turnY, turnZ) {
+  var mesh = new THREE.Mesh(new THREE.TorusGeometry(r, wire, 18, 56), material);
+  mesh.rotation.order = "ZYX";
+  mesh.rotation.y = turnY || 0;
+  mesh.rotation.z = turnZ || 0;
+  mesh.position.set(x, y, z || 0);
+  group.add(mesh);
+}
+
+/* A ring at each side of the piece, each holding one side of the chain. */
+function sideHang(group, state, material, holes) {
+  var angle = (STRAND_ANGLE[String(state.chainLength)] || 25) * Math.PI / 180;
+  holes.forEach(function (h) {
+    var dir = new THREE.Vector3(h.side * Math.sin(angle), Math.cos(angle), 0);
+    var r = 1.45, wire = 0.33;
+    var c = new THREE.Vector3(h.x, h.y, 0).add(dir.clone().multiplyScalar(r));
+    /* the ring passes through the plate, so it stands edge-on to it */
+    ring(group, material, r, wire, c.x, c.y, 0, Math.PI / 2 - h.side * 0.28, -h.side * angle);
+    var first = linkSet(state.chainStyle)[0];
+    var start = c.clone().add(dir.clone().multiplyScalar(r - 0.34 + first.step / 2));
+    var pts = [], k;
+    for (k = 0; k <= 12; k++) {
+      var s = k * 11, bend = angle * (1 - 0.0016 * s);
+      pts.push(new THREE.Vector3(start.x + h.side * Math.sin(bend) * s, start.y + Math.cos(bend) * s, -s * s * 0.0022));
+    }
+    layChain(group, new THREE.CatmullRomCurve3(pts), state.chainStyle, material, false);
+  });
+}
+
+/* One ring through the top of the piece with the chain running through it. */
+function centreHang(group, state, material, holeY, topY, keychain) {
+  var r = Math.max(1.7, (topY - holeY + 2.9) / 2), wire = 0.36;
+  var cy = holeY + r;
+  ring(group, material, r, wire, 0, cy, 0, Math.PI / 2 - 0.12, 0);
+  if (keychain) { keyRing(group, material, cy + r); return; }
+  var angle = (STRAND_ANGLE[String(state.chainLength)] || 25) * Math.PI / 180;
+  if (state.chainStyle === "paperclip") {
+    /* long links cannot bend round a ring, so both sides meet on a small one */
+    var jr = 1.35, jy = cy + r - wire - 0.3 + jr;
+    ring(group, material, jr, 0.3, 0, jy, 0, 0.25, 0);
+    [-1, 1].forEach(function (side) {
+      var lean = Math.max(angle, 0.32), dir = new THREE.Vector3(side * Math.sin(lean), Math.cos(lean), 0);
+      var from = new THREE.Vector3(0, jy, 0).add(dir.clone().multiplyScalar(jr - 0.3 + linkSet("paperclip")[0].step / 2)), pts = [], k;
+      for (k = 0; k <= 12; k++) { var s = k * 11; pts.push(new THREE.Vector3(from.x + dir.x * s * (1 - s * 0.0012), from.y + dir.y * s, -s * s * 0.0022)); }
+      layChain(group, new THREE.CatmullRomCurve3(pts), "paperclip", material, true);
+    });
+    return;
+  }
+  var half = 0.95;
+  var a = 1.3, base = cy + r - wire - half, pts = [], k;
+  for (k = -26; k <= 26; k++) {
+    var far = Math.sign(k) * Math.pow(Math.abs(k) / 26, 1.8) * 130;
+    var x = far * Math.sin(angle), run = x / Math.tan(angle);
+    pts.push(new THREE.Vector3(x * (1 - Math.abs(far) * 0.0007), base + Math.sqrt(a * a + run * run) - a, -far * far * 0.0022));
+  }
+  /* two halves that share the lowest link, so the pattern matches on both sides */
+  var right = pts.slice(26), left = pts.slice(0, 27).reverse();
+  var gap = linkSet(state.chainStyle)[0].step;
+  layChain(group, new THREE.CatmullRomCurve3(right), state.chainStyle, material, false);
+  var lc = new THREE.CatmullRomCurve3(left), L = lc.getLength(), cutPts = [];
+  for (k = 0; k <= 50; k++) cutPts.push(lc.getPointAt(Math.min(1, (gap + (L - gap) * k / 50) / L)));
+  layChain(group, new THREE.CatmullRomCurve3(cutPts), state.chainStyle, material, true);
+}
+
+function keyRing(group, material, y) {
+  var i, at = y - 0.3;
+  for (i = 0; i < 3; i++) {
+    var g = new THREE.Mesh(wireLoop(3.6, 5, 0.42), material);
+    g.position.set(0, at + 2.1, 0);
+    g.rotation.y = i % 2 ? Math.PI / 2 - 0.35 : 0.3;
+    group.add(g);
+    at += 4.1;
+  }
+  var R = 12;
+  [-0.62, 0.62].forEach(function (off) {
+    var big = new THREE.Mesh(new THREE.TorusGeometry(R, 0.66, 20, 120), material);
+    big.rotation.y = 0.45;
+    big.position.set(off * Math.sin(0.45), at + R - 0.2, off * Math.cos(0.45));
+    group.add(big);
+  });
+}
+
+/* ---------- birthstone ---------- */
+
+function gemGeometry(r) {
+  /* a round brilliant: flat table, eight kites, a ring of girdle facets */
+  var v = [], n = 8, i;
+  function P(rad, a, z) { return [Math.cos(a) * rad, Math.sin(a) * rad, z]; }
+  function tri(a, b, c) { v.push.apply(v, a.concat(b, c)); }
+  var step = Math.PI * 2 / n;
+  for (i = 0; i < n; i++) {
+    var a = i * step, b = a + step, m = a + step / 2;
+    var t0 = P(r * 0.52, a, r * 0.42), t1 = P(r * 0.52, b, r * 0.42), mid = P(r * 0.8, m, r * 0.24);
+    var g0 = P(r, a, 0), gm = P(r, m, 0), g1 = P(r, b, 0);
+    tri([0, 0, r * 0.42], t0, t1); tri(t0, mid, t1); tri(t0, g0, mid); tri(t1, mid, g1); tri(g0, gm, mid); tri(gm, g1, mid);
+  }
+  var geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
   geo.computeVertexNormals();
   return geo;
 }
 
-/* ---------- engraving ---------- */
+/* ---------- whole pieces ---------- */
 
-/* Paints the name as a mask: white letters on black. The same picture gives
-   the cut its shape and its depth, so the letters read as cut into the metal
-   and catch the light as the piece turns. */
-function engravingMask(name, fontKey, areaW, areaH, vertical) {
-  var pxPerMm = 64;
-  var canvas = document.createElement("canvas");
-  canvas.width = Math.min(2048, Math.round(areaW * pxPerMm));
-  canvas.height = Math.min(2048, Math.round(areaH * pxPerMm));
-  var ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#000";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  var label = String(name || "").slice(0, 10);
-  if (label) {
-    var family = "\"Jeweliful " + fontNumber(fontKey) + "\", serif";
-    var longSide = vertical ? canvas.height : canvas.width;
-    var shortSide = vertical ? canvas.width : canvas.height;
-    var size = shortSide * 0.8;
-    ctx.font = "400 " + size + "px " + family;
-    while (size > 10 && ctx.measureText(label).width > longSide * 0.9) {
-      size -= 2;
-      ctx.font = "400 " + size + "px " + family;
-    }
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = "#fff";
-    ctx.translate(canvas.width / 2, canvas.height / 2);
-    if (vertical) ctx.rotate(-Math.PI / 2);
-    ctx.fillText(label, 0, shortSide * 0.04);
-  }
-  var tex = new THREE.CanvasTexture(canvas);
-  tex.anisotropy = 8;
-  tex.needsUpdate = true;
-  return tex;
+/* How finely the face is drawn. Long bars need more; phones make do with less. */
+function sharpness(spec, asked) {
+  var coarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+  return asked || (spec.kind === "bar" || spec.kind === "vbar" ? 2048 : coarse ? 1000 : 1400);
 }
 
-function addEngraving(group, state, metal, areaW, areaH, faceZ, cx, cy, vertical) {
-  var mask = engravingMask(state.name, state.font, areaW, areaH, vertical);
-  var mat = new THREE.MeshPhysicalMaterial({
-    color: metal.cut,
-    metalness: 1,
-    roughness: 0.42,
-    alphaMap: mask,
-    bumpMap: mask,
-    bumpScale: -1.4,
-    transparent: true,
-    depthWrite: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -2
-  });
-  var plate = new THREE.Mesh(new THREE.PlaneGeometry(areaW, areaH), mat);
-  plate.position.set(cx || 0, cy || 0, faceZ + 0.004);
-  group.add(plate);
-  group.userData.textures.push(mask);
-}
+function structureKey(s) { return [s.style, s.chainStyle, s.chainLength, s.birthMonth].join("|"); }
+function surfaceKey(s) { return [s.name, s.font, s.metal].join("|"); }
 
-/* ---------- rings and chain ---------- */
-
-function jumpRing(material, radius, wire) {
-  return new THREE.Mesh(new THREE.TorusGeometry(radius, wire, 16, 40), material);
-}
-
-/* Link shapes: each lies in its own plane with its long side along Y. */
-function linkSet(type) {
-  if (type === "box") {
-    var box = new THREE.TorusGeometry(0.62, 0.2, 6, 4);
-    box.rotateZ(Math.PI / 4);
-    box.scale(1, 1.08, 1.25);
-    return [{ geo: box, len: 1.86, wire: 0.2 }];
-  }
-  if (type === "paperclip") {
-    var clip = new THREE.TorusGeometry(0.62, 0.15, 10, 32);
-    clip.scale(0.85, 2.7, 1);
-    return [{ geo: clip, len: 3.75, wire: 0.15 }];
-  }
-  if (type === "figaro") {
-    var shortGeo = new THREE.TorusGeometry(0.62, 0.19, 10, 28);
-    shortGeo.scale(0.92, 1.25, 0.8);
-    var longGeo = new THREE.TorusGeometry(0.62, 0.19, 10, 28);
-    longGeo.scale(0.92, 2.35, 0.8);
-    var s = { geo: shortGeo, len: 2.03, wire: 0.19 };
-    var l = { geo: longGeo, len: 3.81, wire: 0.19 };
-    return [s, s, s, l];
-  }
-  var cable = new THREE.TorusGeometry(0.6, 0.17, 10, 28);
-  cable.scale(0.82, 1.42, 0.82);
-  return [{ geo: cable, len: 2.19, wire: 0.17 }];
-}
-
-var UP = new THREE.Vector3(0, 1, 0);
-
-/* Lays interlocking links along a curve. Every other link turns a quarter
-   turn about the chain, the way real links sit. */
-function layChain(group, curve, pattern, material) {
-  var total = curve.getLength();
-  var d = 0, i = 0;
-  var q = new THREE.Quaternion(), twist = new THREE.Quaternion();
-  while (d < total && i < 400) {
-    var link = pattern[i % pattern.length];
-    var mid = Math.min(total, d + link.len / 2);
-    var u = curve.getUtoTmapping(mid / total);
-    var pos = curve.getPoint(u);
-    var tan = curve.getTangent(u).normalize();
-    var mesh = new THREE.Mesh(link.geo, material);
-    mesh.position.copy(pos);
-    q.setFromUnitVectors(UP, tan);
-    if (i % 2) {
-      twist.setFromAxisAngle(tan, Math.PI / 2);
-      q.premultiply(twist);
-    }
-    mesh.quaternion.copy(q);
-    group.add(mesh);
-    d += link.len - link.wire * 2.6;
-    i++;
-  }
-}
-
-/* One side of the chain, from where it meets the piece up out of view. */
-function strand(group, state, material, pattern, start, side, leave) {
-  var angle = (STRAND_ANGLE[String(state.chainLength)] || 24) * Math.PI / 180;
-  var dir = new THREE.Vector3(side * Math.sin(angle), Math.cos(angle), 0);
-  var out = (leave || new THREE.Vector3(side * 0.35, 1, 0)).clone().normalize();
-  var c1 = start.clone().add(out.multiplyScalar(5));
-  var c2 = c1.clone().add(dir.clone().multiplyScalar(22));
-  var end = start.clone().add(dir.clone().multiplyScalar(85));
-  c2.z = -1.5;
-  end.z = -6;
-  layChain(group, new THREE.CubicBezierCurve3(start.clone(), c1, c2, end), pattern, material);
-}
-
-/* Split key ring on a short link, for keychains. */
-function keyRing(group, material, top) {
-  var link = jumpRing(material, 1.6, 0.32);
-  link.position.set(top.x, top.y + 1.2, 0);
-  group.add(link);
-  var big = new THREE.TorusGeometry(12.5, 0.75, 16, 96);
-  [0, 1.45].forEach(function (dx) {
-    var ring = new THREE.Mesh(big, material);
-    ring.rotation.y = 1.05;
-    ring.position.set(top.x + dx * 0.5, top.y + 14.6, dx * 0.87);
-    group.add(ring);
-  });
-}
-
-/* A centred bail: one jump ring through the hole, both sides of the chain
-   (or the key ring) through it. */
-function centreHang(group, state, material, holeY, keychain) {
-  var r = 1.35;
-  var ring = jumpRing(material, r, 0.3);
-  ring.rotation.y = Math.PI / 2 - 0.55;
-  ring.position.set(0, holeY + r - 0.15, 0);
-  group.add(ring);
-  var top = new THREE.Vector3(0, holeY + r * 2 - 0.35, 0);
-  if (keychain) { keyRing(group, material, top); return; }
-  var pattern = linkSet(state.chainStyle);
-  strand(group, state, material, pattern, top.clone().setX(-0.35), -1);
-  strand(group, state, material, pattern, top.clone().setX(0.35), 1);
-}
-
-/* Two end rings, each holding one side of the chain. */
-function sideHang(group, state, material, holes) {
-  var pattern = linkSet(state.chainStyle);
-  holes.forEach(function (h) {
-    var r = 1.25;
-    var ring = jumpRing(material, r, 0.28);
-    ring.rotation.y = Math.PI / 2 - h.side * 0.5;
-    ring.rotation.x = h.side * -0.35;
-    ring.position.set(h.x + h.side * 0.35, h.y + r - 0.2, 0);
-    group.add(ring);
-    var top = new THREE.Vector3(h.x + h.side * 0.75, h.y + r * 2 - 0.3, 0);
-    strand(group, state, material, pattern, top, h.side, new THREE.Vector3(h.side * 1.4, 1, 0));
-  });
-}
-
-/* ---------- pieces ---------- */
-
-var STYLES = {
-  "horizontal-bar": { kind: "bar", w: 35, h: 6, t: 1.2 },
-  "birthstone-bar": { kind: "bar", w: 38, h: 6, t: 1.2, stone: true },
-  "vertical-bar": { kind: "vbar", w: 6.5, h: 35, t: 1.3 },
-  "vertical-bar-pendant": { kind: "vbar", w: 6.5, h: 35, t: 1.3 },
-  "vertical-bar-keychain": { kind: "vbar", w: 6.5, h: 35, t: 1.3, keychain: true },
-  "disc": { kind: "disc", d: 16, t: 1.2 },
-  "coin-pendant": { kind: "disc", d: 20, t: 1.4 },
-  "coin-keychain": { kind: "disc", d: 20, t: 1.4, keychain: true },
-  "square": { kind: "square", w: 15, h: 15, t: 1.2 },
-  "rectangle-pendant": { kind: "square", w: 26, h: 16, t: 1.4 },
-  "rectangle-keychain": { kind: "square", w: 26, h: 16, t: 1.4, keychain: true },
-  "heart": { kind: "heart", w: 17, h: 15, t: 1.3, sideRings: true },
-  "heart-pendant": { kind: "heart", w: 20, h: 17.5, t: 1.4 },
-  "heart-keychain": { kind: "heart", w: 20, h: 17.5, t: 1.4, keychain: true }
-};
-
-function buildPiece(state) {
-  var spec = STYLES[state.style] || STYLES["horizontal-bar"];
-  var metal = metalOf(state.metal);
-  var material = makeMetal(metal);
-  var group = new THREE.Group();
-  group.userData.textures = [];
-  group.userData.material = material;
-  var t = spec.t, face = t / 2, shape, frame;
-
+function buildPiece(state, quality) {
+  var spec = specOf(state.style), w = spec.w, h = spec.h, t = spec.t;
+  var group = new THREE.Group(), body = new THREE.Group();
+  group.add(body);
+  var metal = new THREE.MeshPhysicalMaterial({ metalness: 1, roughness: 0.17, clearcoat: 0.35, clearcoatRoughness: 0.2 });
+  var face = new THREE.MeshPhysicalMaterial({ metalness: 1, roughness: 1, clearcoat: 0.25, clearcoatRoughness: 0.28, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  var shape, holes = [], holeY = 0;
   if (spec.kind === "bar") {
-    shape = roundedRect(spec.w, spec.h, 0.9);
-    var hx = spec.w / 2 - 1.5, hy = 0.9;
-    addHole(shape, -hx, hy, 0.55);
-    addHole(shape, hx, hy, 0.55);
-    group.add(new THREE.Mesh(extrude(shape, t), material));
-    var left = -hx + 1.8, right = hx - 1.8;
-    if (spec.stone) {
-      var sx = -spec.w / 2 + 5.2;
-      var bezel = jumpRing(material, 1.55, 0.38);
-      bezel.position.set(sx, -0.4, face + 0.05);
-      group.add(bezel);
-      var gem = new THREE.Mesh(
-        new THREE.OctahedronGeometry(1.45, 1),
-        new THREE.MeshPhysicalMaterial({ color: MONTH_STONE[state.birthMonth] || MONTH_STONE["7"], roughness: 0.02, metalness: 0, transmission: 0.55, ior: 1.7, thickness: 1.2, flatShading: true, envMapIntensity: 1.6 })
-      );
-      gem.scale.set(1, 1, 0.5);
-      gem.position.set(sx, -0.4, face + 0.25);
-      group.add(gem);
-      left = sx + 2.6;
-    }
-    addEngraving(group, state, metal, right - left, spec.h * 0.74, face, (left + right) / 2, -0.35, false);
-    sideHang(group, state, material, [{ x: -hx, y: hy, side: -1 }, { x: hx, y: hy, side: 1 }]);
-    frame = { w: spec.w + 20, h: spec.h + 12, cy: 4 };
-  } else if (spec.kind === "vbar") {
-    shape = roundedRect(spec.w, spec.h, 0.9);
-    var vy = spec.h / 2 - 1.7;
-    addHole(shape, 0, vy, 0.6);
-    group.add(new THREE.Mesh(extrude(shape, t), material));
-    addEngraving(group, state, metal, spec.w * 0.72, spec.h - 7.5, face, 0, -1.6, true);
-    centreHang(group, state, material, vy, spec.keychain);
-    frame = spec.keychain ? { w: 34, h: spec.h + 40, cy: 13 } : { w: 24, h: spec.h + 18, cy: 5 };
-  } else if (spec.kind === "disc") {
-    var r = spec.d / 2;
-    shape = circleShape(r);
-    addHole(shape, 0, r - 1.6, 0.6);
-    group.add(new THREE.Mesh(extrude(shape, t), material));
-    addEngraving(group, state, metal, spec.d * 0.74, spec.d * 0.38, face, 0, -0.6, false);
-    centreHang(group, state, material, r - 1.6, spec.keychain);
-    frame = spec.keychain ? { w: 34, h: spec.d + 40, cy: 13 } : { w: spec.d + 14, h: spec.d + 16, cy: 4 };
-  } else if (spec.kind === "square") {
-    shape = roundedRect(spec.w, spec.h, 1.4);
-    var qy = spec.h / 2 - 1.6;
-    addHole(shape, 0, qy, 0.6);
-    group.add(new THREE.Mesh(extrude(shape, t), material));
-    addEngraving(group, state, metal, spec.w * 0.8, Math.min(spec.h * 0.44, 7.5), face, 0, -0.8, false);
-    centreHang(group, state, material, qy, spec.keychain);
-    frame = spec.keychain ? { w: Math.max(34, spec.w + 8), h: spec.h + 40, cy: 13 } : { w: spec.w + 14, h: spec.h + 16, cy: 4 };
+    shape = roundedRect(w, h, 0.55);
+    holes = [{ x: -w / 2 + 1.55, y: h / 2 - 1.5, side: -1 }, { x: w / 2 - 1.55, y: h / 2 - 1.5, side: 1 }];
+  } else if (spec.kind === "heart") {
+    shape = heartShape(w, h);
+    if (spec.sideRings) holes = [{ x: -w * 0.345, y: h * 0.335, side: -1 }, { x: w * 0.345, y: h * 0.335, side: 1 }];
+    else holeY = h * 0.17;
   } else {
-    shape = heartShape(spec.w, spec.h);
-    var top = spec.h / 2;
-    if (spec.sideRings) {
-      var ex = spec.w * 0.36, ey = top - spec.h * 0.2;
-      addHole(shape, -ex, ey, 0.55);
-      addHole(shape, ex, ey, 0.55);
-      group.add(new THREE.Mesh(extrude(shape, t), material));
-      addEngraving(group, state, metal, spec.w * 0.62, spec.h * 0.32, face, 0, -0.6, false);
-      sideHang(group, state, material, [{ x: -ex, y: ey, side: -1 }, { x: ex, y: ey, side: 1 }]);
-      frame = { w: spec.w + 18, h: spec.h + 14, cy: 4 };
-    } else {
-      var holeY = top - spec.h * 0.22;
-      addHole(shape, 0, holeY, 0.6);
-      group.add(new THREE.Mesh(extrude(shape, t), material));
-      addEngraving(group, state, metal, spec.w * 0.62, spec.h * 0.32, face, 0, -1.2, false);
-      centreHang(group, state, material, holeY, spec.keychain);
-      frame = spec.keychain ? { w: 34, h: spec.h + 40, cy: 13 } : { w: spec.w + 14, h: spec.h + 16, cy: 4 };
-    }
+    if (spec.kind === "disc") shape = discShape(w / 2);
+    else shape = roundedRect(w, h, spec.r || 0.7);
+    holeY = h / 2 - (spec.kind === "disc" ? 1.75 : 1.7);
   }
-  group.userData.frame = frame;
+  (holes.length ? holes : [{ x: 0, y: holeY }]).forEach(function (o) { addHole(shape, o.x, o.y, 0.72); });
+
+  body.add(new THREE.Mesh(plateBody(shape, t), metal));
+  var front = new THREE.Mesh(flatFace(shape, w, h), face);
+  front.position.z = t / 2 + 0.003;
+  body.add(front);
+
+  if (spec.stone) {
+    var sx = spec.stone[0], sy = spec.stone[1];
+    var setting = new THREE.Mesh(new THREE.TorusGeometry(1.32, 0.24, 14, 40), metal);
+    setting.position.set(sx, sy, t / 2 + 0.05);
+    body.add(setting);
+    var tint = new THREE.Color(MONTH_STONE[state.birthMonth] || MONTH_STONE["7"]);
+    var gem = new THREE.Mesh(gemGeometry(1.25), new THREE.MeshPhysicalMaterial({
+      color: tint, emissive: tint, emissiveIntensity: 0.05, metalness: 0.5, roughness: 0.03, clearcoat: 1, clearcoatRoughness: 0, envMapIntensity: 1.1, flatShading: true
+    }));
+    gem.position.set(sx, sy, t / 2 + 0.04);
+    body.add(gem);
+  }
+
+  if (holes.length) sideHang(group, state, metal, holes);
+  else centreHang(group, state, metal, holeY, spec.kind === "heart" ? h * 0.36 : h / 2, spec.keychain);
+
+  group.userData = { metal: metal, face: face, spec: spec, key: structureKey(state), surface: "", quality: sharpness(spec, quality), frame: frameOf(spec) };
+  dressPiece(group, state);
   return group;
 }
 
-function disposePiece(piece) {
-  var geos = new Set();
-  piece.userData.textures.forEach(function (tx) { tx.dispose(); });
-  piece.traverse(function (obj) {
-    if (obj.geometry) geos.add(obj.geometry);
-    if (obj.material && obj.material !== piece.userData.material) obj.material.dispose();
+/* Clip the face to the flat by scaling the outline in, holes left in place. */
+function flatFace(shape, w, h) {
+  var k = [(w - BEVEL * 2) / w, (h - BEVEL * 2) / h];
+  var pts = shape.getPoints(40).map(function (p) { return new THREE.Vector2(p.x * k[0], p.y * k[1]); });
+  var s = new THREE.Shape(pts);
+  shape.holes.forEach(function (hole) {
+    var c = hole.curves[0];
+    addHole(s, c.aX, c.aY, c.xRadius + BEVEL);
   });
-  geos.forEach(function (g) { g.dispose(); });
-  piece.userData.material.dispose();
+  return plateFace(s, w, h);
 }
+
+function dressPiece(piece, state) {
+  var d = piece.userData, key = surfaceKey(state);
+  if (d.surface === key) return;
+  d.surface = key;
+  d.metal.color.setHex(metalOf(state.metal).color);
+  var maps = faceTextures(d.spec, state, d.quality);
+  [d.face.map, d.face.normalMap, d.face.roughnessMap].forEach(function (m) { if (m) m.dispose(); });
+  var first = !d.face.map;
+  d.face.map = maps[0]; d.face.normalMap = maps[1]; d.face.roughnessMap = maps[2]; d.face.metalnessMap = maps[2];
+  if (first) d.face.needsUpdate = true;
+}
+
+function frameOf(spec) {
+  if (spec.keychain) return { w: 36, h: spec.h + 48, cy: 18 };
+  if (spec.kind === "bar") return { w: spec.w + 14, h: 34, cy: 7 };
+  if (spec.kind === "vbar") return { w: 34, h: spec.h + 19, cy: 5.5 };
+  return { w: spec.w + 13, h: spec.h + 15, cy: 4.2 };
+}
+
+function disposePiece(piece) {
+  var d = piece.userData;
+  piece.traverse(function (o) {
+    if (o.isInstancedMesh) o.dispose();
+    if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose();
+    if (o.material && o.material !== d.metal && o.material !== d.face) o.material.dispose();
+  });
+  [d.face.map, d.face.normalMap, d.face.roughnessMap].forEach(function (m) { if (m) m.dispose(); });
+  d.metal.dispose(); d.face.dispose();
+}
+
+/* ---------- light ---------- */
+
+/* A jeweller's light tent: pale walls, long soft boxes, and dark cards that
+   give polished metal its contrast. */
+function studio(renderer) {
+  var scene = new THREE.Scene();
+  var wall = new THREE.Mesh(new THREE.SphereGeometry(50, 48, 24), new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    vertexShader: "varying vec3 p; void main(){ p = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
+    fragmentShader: "varying vec3 p; void main(){ float up = p.y*0.5+0.5; vec3 c = mix(vec3(0.34,0.30,0.27), vec3(1.0,0.98,0.95), smoothstep(0.15,0.9,up)); c *= 0.75 + 0.25*sin(p.x*3.4+0.8); float f = smoothstep(0.55,1.0,p.z); c += f*vec3(1.0,0.97,0.93)*(0.78 + 0.85*p.y + 0.42*sin(p.x*5.0+1.9)); gl_FragColor = vec4(c,1.0); }"
+  }));
+  scene.add(wall);
+  function card(x, y, z, w, h, power, tint) {
+    var m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(tint || 0xffffff).multiplyScalar(power), side: THREE.DoubleSide }));
+    m.position.set(x, y, z); m.lookAt(0, 0, 0); scene.add(m);
+  }
+  card(-18, 24, 26, 26, 14, 5.5);
+  card(30, 10, 16, 7, 34, 6);
+  card(-34, 2, 6, 6, 34, 4, 0xfff0dc);
+  card(4, 36, -6, 34, 12, 3.5);
+  card(0, 4, -36, 26, 20, 1.6);
+  card(27, -2, 30, 5, 26, 0.05);
+  card(-29, -8, 27, 6, 20, 0.08);
+  card(20, -26, 12, 26, 10, 0.06);
+  var pm = new THREE.PMREMGenerator(renderer), tex = pm.fromScene(scene, 0.012, 0.1, 100).texture;
+  scene.traverse(function (o) { if (o.geometry) { o.geometry.dispose(); o.material.dispose(); } });
+  pm.dispose();
+  return tex;
+}
+
+/* Only the font in use is loaded before drawing. */
+function ensureFont(fontKey) {
+  if (!document.fonts) return Promise.resolve();
+  return document.fonts.load('64px "Jeweliful ' + fontNumber(fontKey) + '"', "Claire").catch(function () {});
+}
+
+/* ---------- the stage ---------- */
+
+/* options.state: first look. options.mode: "show" turns all the way round,
+   "pose" faces the shopper and sways. Returns null when 3D is unavailable. */
+export function createStage(box, options) {
+  var canvas = box.querySelector("canvas"), renderer;
+  if (!canvas) return null;
+  try { renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true, preserveDrawingBuffer: !!options.still }); }
+  catch (err) { return null; }
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.2;
+  renderer.setClearColor(0x000000, 0);
+
+  var scene = new THREE.Scene();
+  scene.environment = studio(renderer);
+  var spark = new THREE.DirectionalLight(0xffffff, 1.1);
+  spark.position.set(-20, 40, 60);
+  scene.add(spark);
+  var camera = new THREE.PerspectiveCamera(24, 1, 1, 900);
+  var holder = new THREE.Group();
+  scene.add(holder);
+
+  var state = Object.assign({}, options.state), mode = options.mode || "pose", zoom = 1, zoomNow = 1;
+  var piece = buildPiece(state, options.quality), pending = null, spare = null;
+  holder.add(piece);
+  var frame = Object.assign({}, piece.userData.frame);
+
+  var TURN = Math.PI * 2, yaw = options.yaw === undefined ? (mode === "show" ? -0.5 : 0.25) : options.yaw;
+  var drag = { on: false, yaw: 0, pitch: 0, x: 0, y: 0, at: -9 };
+  var spin = null, onLap = null, time = 0, visible = true, running = false, last = 0, dead = false;
+
+  function resize() {
+    var w = box.clientWidth, h = box.clientHeight;
+    if (!w || !h) return;
+    renderer.setPixelRatio(options.still ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    draw();
+  }
+  function draw() {
+    var half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    var dist = Math.max(frame.h / 2 / half, frame.w / 2 / (half * camera.aspect)) * zoomNow;
+    var cy = frame.cy + (zoomNow - 1) * 16;
+    camera.position.set(0, cy + dist * 0.035, dist);
+    camera.lookAt(0, cy, 0);
+    renderer.render(scene, camera);
+  }
+  function mount(next) {
+    if (next === piece) return;
+    holder.remove(piece);
+    disposePiece(piece);
+    piece = next;
+    holder.add(piece);
+  }
+  function pieceFor(s) {
+    if (spare && spare.userData.key === structureKey(s)) { var p = spare; spare = null; dressPiece(p, s); return p; }
+    return buildPiece(s, options.quality);
+  }
+  function apply(s) {
+    if (structureKey(s) === piece.userData.key) dressPiece(piece, s);
+    else mount(pieceFor(s));
+  }
+  function ease(k) { return k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; }
+
+  function step(now) {
+    if (dead || !running) return;
+    var dt = Math.min(0.05, (now - last) / 1000 || 0.016);
+    last = now; time += dt;
+    var turn = 0;
+    if (spin) {
+      spin.t += dt / spin.secs;
+      turn = ease(Math.min(1, spin.t)) * TURN;
+      /* the change happens while the piece is edge-on, so it turns into the next one */
+      if (turn + yaw + drag.yaw >= Math.PI * 1.5 || spin.t >= 1) spin.changed = true;
+      if (spin.changed && pending) { var s = pending; pending = null; apply(s); }
+      if (spin.t >= 1) { spin = null; turn = 0; }
+    } else if (pending) { var q = pending; pending = null; apply(q); }
+
+    if (mode === "show") {
+      if (!drag.on && !reduceMotion) {
+        /* linger while the name faces the shopper, hurry round the back */
+        var before = yaw;
+        yaw += dt * (0.62 + 0.62 * (1 - Math.cos(yaw)));
+        var side = Math.PI * 1.5;
+        if (before < side && yaw >= side && onLap) onLap();
+        if (yaw > TURN) yaw -= TURN;
+      }
+    } else {
+      var home = Math.sin(time * 0.55) * 0.36 * (reduceMotion ? 0 : 1);
+      var gap = Math.atan2(Math.sin(home - yaw), Math.cos(home - yaw));
+      yaw += gap * (1 - Math.pow(0.04, dt));
+    }
+    if (!drag.on && time - drag.at > 1.2) {
+      drag.yaw *= Math.pow(0.12, dt); drag.pitch *= Math.pow(0.12, dt);
+    }
+    holder.rotation.set(drag.pitch + (reduceMotion ? 0 : Math.sin(time * 0.8) * 0.02), yaw + drag.yaw + turn, reduceMotion ? 0 : Math.sin(time * 0.62) * 0.012);
+    holder.position.y = reduceMotion ? 0 : Math.sin(time * 0.95) * 0.55;
+    var k = 1 - Math.pow(0.015, dt), f = piece.userData.frame;
+    frame.w += (f.w - frame.w) * k; frame.h += (f.h - frame.h) * k; frame.cy += (f.cy - frame.cy) * k;
+    zoomNow += (zoom - zoomNow) * k;
+    draw();
+    requestAnimationFrame(step);
+  }
+  function wake() {
+    var want = visible && !document.hidden && !dead && !options.still;
+    if (want && !running) { running = true; last = performance.now(); requestAnimationFrame(step); }
+    if (!want) running = false;
+  }
+
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(box);
+  else window.addEventListener("resize", resize);
+  if (window.IntersectionObserver) new IntersectionObserver(function (e) { visible = e[e.length - 1].isIntersecting; wake(); }).observe(box);
+  document.addEventListener("visibilitychange", wake);
+
+  /* Sideways drags turn the piece; up and down still scrolls the page. */
+  var moved = 0;
+  canvas.style.touchAction = "pan-y";
+  canvas.addEventListener("pointerdown", function (e) { drag.on = true; drag.x = e.clientX; drag.y = e.clientY; moved = 0; try { canvas.setPointerCapture(e.pointerId); } catch (err) {} });
+  canvas.addEventListener("pointermove", function (e) {
+    if (!drag.on) return;
+    var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    moved += Math.abs(dx) + Math.abs(dy);
+    drag.yaw += dx * 0.011;
+    if (e.pointerType === "mouse") drag.pitch = Math.max(-0.7, Math.min(0.7, drag.pitch + dy * 0.006));
+    drag.x = e.clientX; drag.y = e.clientY;
+  });
+  function release() {
+    if (!drag.on) return;
+    drag.on = false; drag.at = time;
+    drag.yaw = Math.atan2(Math.sin(drag.yaw), Math.cos(drag.yaw));
+  }
+  canvas.addEventListener("pointerup", release);
+  canvas.addEventListener("pointercancel", release);
+
+  resize();
+  holder.rotation.y = yaw;
+  draw();
+  wake();
+  box.setAttribute("data-viewer-ready", "true");
+
+  var ticket = 0;
+  return {
+    /* flourish: turn the piece once and change it on the way round */
+    set: function (next, flourish) {
+      var mine = ++ticket;
+      state = Object.assign({}, state, next);
+      var want = Object.assign({}, state);
+      return ensureFont(want.font).then(function () {
+        if (mine !== ticket || dead) return;
+        pending = want;
+        if (flourish && !reduceMotion) { if (!spin) spin = { t: 0, secs: 1.25, changed: false }; }
+        if (options.still) { pending = null; apply(want); Object.assign(frame, piece.userData.frame); draw(); }
+      });
+    },
+    /* build the next look early so the change itself is instant */
+    prepare: function (next) {
+      var s = Object.assign({}, state, next);
+      ensureFont(s.font).then(function () {
+        if (dead) return;
+        if (spare) disposePiece(spare);
+        spare = buildPiece(s, options.quality);
+        try { scene.add(spare); renderer.compile(scene, camera); scene.remove(spare); } catch (err) {}
+      });
+    },
+    mode: function (m) { mode = m; if (m === "pose") onLap = null; },
+    zoom: function (z) { zoom = z; },
+    onLap: function (fn) { onLap = fn; },
+    wasDragged: function () { return moved > 6; },
+    pose: function (y, p) { holder.rotation.set(p || 0, y, 0); draw(); },
+    reducedMotion: reduceMotion
+  };
+}
+
+/* ---------- product page viewer ---------- */
 
 function readState(viewer) {
   var typed = (viewer.getAttribute("data-typed-name") || "").trim();
-  var demo = viewer.getAttribute("data-demo-name") || "Claire";
   return {
     style: viewer.getAttribute("data-style") || "horizontal-bar",
     metal: viewer.getAttribute("data-metal") || "gold-plated",
@@ -417,11 +740,10 @@ function readState(viewer) {
     chainLength: viewer.getAttribute("data-length") || "18",
     font: viewer.getAttribute("data-font") || "font-1",
     birthMonth: viewer.getAttribute("data-month") || "7",
-    name: typed || demo
+    name: typed || viewer.getAttribute("data-demo-name") || "Claire"
   };
 }
 
-/* A short line under the piece naming what it shows. */
 function caption(viewer, state) {
   var box = viewer.querySelector("[data-viewer-caption]");
   if (!box) {
@@ -430,197 +752,77 @@ function caption(viewer, state) {
     box.setAttribute("data-viewer-caption", "");
     viewer.appendChild(box);
   }
-  var spec = STYLES[state.style] || STYLES["horizontal-bar"];
-  var parts = [METAL_LABEL[state.metal] || METAL_LABEL["gold-plated"]];
+  var spec = specOf(state.style), parts = [METAL_LABEL[state.metal] || METAL_LABEL["gold-plated"]];
   if (!spec.keychain) parts.push((CHAIN_LABEL[state.chainStyle] || "Cable") + " chain, " + state.chainLength + " in");
   parts.push("Font " + fontNumber(state.font));
   box.textContent = "";
   var main = document.createElement("span");
   main.textContent = parts.join(" · ");
   box.appendChild(main);
-  var fall = spec.keychain ? "" : (LENGTH_FALL[String(state.chainLength)] || "");
-  if (fall) {
+  if (!spec.keychain && LENGTH_FALL[String(state.chainLength)]) {
     var small = document.createElement("small");
-    small.textContent = fall;
+    small.textContent = LENGTH_FALL[String(state.chainLength)];
     box.appendChild(small);
   }
 }
 
-/* ---------- viewer ---------- */
+export function coverFor(style) { return "assets/covers/" + (STYLES[style] ? style : "horizontal-bar") + ".webp"; }
 
-/* Pictures shown when the browser cannot draw 3D. */
-function coverFor(style) {
-  if (style === "horizontal-bar") return "assets/horizontal-bar-gold.jpg";
-  if (style === "birthstone-bar") return "assets/horizontal-bar-birthstone-gold.jpg";
-  if (style === "rectangle-keychain") return "assets/covers/rectangle-pendant.png";
-  return STYLES[style] ? "assets/covers/" + style + ".png" : "assets/horizontal-bar-gold.jpg";
-}
-
-function showFallback(viewer) {
-  viewer.classList.add("viewer-failed");
-  if (viewer.querySelector(".viewer-fallback")) return;
-  var img = document.createElement("img");
-  img.className = "viewer-fallback";
+export function showFallback(box, style) {
+  box.classList.add("viewer-failed");
+  var img = box.querySelector(".viewer-fallback");
+  if (!img) {
+    img = document.createElement("img");
+    img.className = "viewer-fallback";
+    box.appendChild(img);
+  }
   img.alt = "Picture of the chosen style";
-  img.src = coverFor(viewer.getAttribute("data-style") || "horizontal-bar");
-  viewer.appendChild(img);
-  var hint = viewer.querySelector(".viewer-hint");
-  if (hint) hint.textContent = "This browser cannot show the 3D preview, so this is a picture of the style.";
+  img.src = coverFor(style);
 }
 
 function startViewer(viewer) {
-  var canvas = viewer.querySelector("canvas");
-  if (!canvas) return;
-  var renderer;
-  try {
-    renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
-  } catch (err) {
-    showFallback(viewer);
+  var state = readState(viewer);
+  var stage = createStage(viewer, { state: state, mode: "pose" });
+  if (!stage) {
+    showFallback(viewer, state.style);
+    var hint = viewer.querySelector(".viewer-hint");
+    if (hint) hint.textContent = "This browser cannot show the 3D preview, so this is a picture of the style.";
     return;
   }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.12;
-
-  var scene = new THREE.Scene();
-  var pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.03).texture;
-
-  var camera = new THREE.PerspectiveCamera(28, 1, 0.5, 600);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xf1e9dc, 0.55));
-  var key = new THREE.DirectionalLight(0xffffff, 1.7);
-  key.position.set(30, 40, 60);
-  scene.add(key);
-  var rim = new THREE.DirectionalLight(0xfff1dc, 0.8);
-  rim.position.set(-40, 10, -30);
-  scene.add(rim);
-
-  var holder = new THREE.Group();
-  scene.add(holder);
-  var state = readState(viewer);
-  var piece = buildPiece(state);
-  holder.add(piece);
   caption(viewer, state);
-
-  var controls = new OrbitControls(camera, canvas);
-  controls.enableDamping = true;
-  controls.dampingFactor = 0.08;
-  controls.enablePan = false;
-  controls.rotateSpeed = 0.7;
-  controls.autoRotate = !reduceMotion;
-  controls.autoRotateSpeed = 0.8;
-  controls.minPolarAngle = Math.PI * 0.2;
-  controls.maxPolarAngle = Math.PI * 0.8;
-  /* Turning stops once the shopper drags the piece themselves. */
-  controls.addEventListener("start", function () { controls.autoRotate = false; framing = 0; });
-
-  var aim = { target: new THREE.Vector3(), dist: 80 };
-  var framing = 0;
-  function frameFor(p) {
-    var f = p.userData.frame;
-    var halfV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    var halfH = halfV * (camera.aspect || 1);
-    aim.dist = Math.max(f.h / 2 / halfV, f.w / 2 / halfH);
-    aim.target.set(0, f.cy, 0);
-    controls.minDistance = aim.dist * 0.5;
-    controls.maxDistance = aim.dist * 1.8;
-  }
-
-  function resize() {
-    var w = viewer.clientWidth || 320;
-    var h = viewer.clientHeight || 320;
-    renderer.setSize(w, h, false);
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
-    frameFor(piece);
-    framing = 1;
-  }
-
-  var swing = 0;
-  function rebuild() {
-    var before = state.style;
-    state = readState(viewer);
-    var next = buildPiece(state);
-    holder.remove(piece);
-    disposePiece(piece);
-    piece = next;
-    holder.add(piece);
+  viewer.addEventListener("necklace:update", function () {
+    var next = readState(viewer);
+    var typing = next.name !== state.name;
+    var same = structureKey(next) + surfaceKey(next) === structureKey(state) + surfaceKey(state);
+    state = next;
     caption(viewer, state);
-    frameFor(piece);
-    if (state.style !== before) framing = 1;
-    if (!reduceMotion) swing = 1;
-  }
-
-  viewer.addEventListener("necklace:update", rebuild);
-  window.addEventListener("resize", resize);
-  resize();
-  controls.target.copy(aim.target);
-  camera.position.set(0, aim.target.y + aim.dist * 0.1, aim.dist);
-  controls.update();
-
-  var clock = new THREE.Clock();
-  var offset = new THREE.Vector3();
-  function tick() {
-    var dt = Math.min(0.05, clock.getDelta());
-    if (framing > 0) {
-      /* ease toward the framing for the current piece, then let go */
-      var k = 1 - Math.pow(0.004, dt);
-      controls.target.lerp(aim.target, k);
-      offset.copy(camera.position).sub(controls.target);
-      offset.setLength(THREE.MathUtils.lerp(offset.length(), aim.dist, k));
-      camera.position.copy(controls.target).add(offset);
-      framing = Math.max(0, framing - dt / 1.4);
-    }
-    /* a short settle after a change, like a piece swinging on its chain */
-    if (swing > 0.002) {
-      swing *= Math.pow(0.1, dt);
-      holder.rotation.z = Math.sin(clock.elapsedTime * 7) * 0.045 * swing;
-    } else if (holder.rotation.z) {
-      holder.rotation.z = 0;
-    }
-    controls.update();
-    renderer.render(scene, camera);
-    requestAnimationFrame(tick);
-  }
-  tick();
-  viewer.setAttribute("data-viewer-ready", "true");
-}
-
-/* Only the fonts in use are loaded before drawing, so the piece does not
-   wait for all 53 fonts. */
-function ensureFont(fontKey) {
-  if (!document.fonts) return Promise.resolve();
-  return document.fonts.load('64px "Jeweliful ' + fontNumber(fontKey) + '"').catch(function () {});
+    if (!same) stage.set(state, !typing);
+  });
 }
 
 function boot() {
   var viewers = Array.prototype.slice.call(document.querySelectorAll("[data-necklace-viewer]"));
-  if (!viewers.length) return;
-  Promise.all(viewers.map(function (v) { return ensureFont(v.getAttribute("data-font")); }))
-    .then(function () { viewers.forEach(startViewer); });
+  viewers.forEach(function (v) { ensureFont(v.getAttribute("data-font")).then(function () { startViewer(v); }); });
 }
-
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
 else boot();
+
+export { STYLES, FONT_NUMBERS, LENGTH_FALL, METAL_LABEL, CHAIN_LABEL, ensureFont };
 
 window.LirunelleNecklace = {
   fonts: FONT_NUMBERS,
   styles: Object.keys(STYLES),
-  build: buildPiece,
   update: function (detail) {
     if (!detail) return;
-    ensureFont(detail.font).then(function () {
-      document.querySelectorAll("[data-necklace-viewer]").forEach(function (viewer) {
-        if (detail.style) viewer.setAttribute("data-style", detail.style);
-        if (detail.metal) viewer.setAttribute("data-metal", detail.metal);
-        if (detail.chainStyle) viewer.setAttribute("data-chain", detail.chainStyle);
-        if (detail.chainLength) viewer.setAttribute("data-length", detail.chainLength);
-        if (detail.font) viewer.setAttribute("data-font", detail.font);
-        if (detail.birthMonth) viewer.setAttribute("data-month", detail.birthMonth);
-        if (typeof detail.name === "string") viewer.setAttribute("data-typed-name", detail.name);
-        viewer.dispatchEvent(new Event("necklace:update"));
-      });
+    document.querySelectorAll("[data-necklace-viewer]").forEach(function (viewer) {
+      if (detail.style) viewer.setAttribute("data-style", detail.style);
+      if (detail.metal) viewer.setAttribute("data-metal", detail.metal);
+      if (detail.chainStyle) viewer.setAttribute("data-chain", detail.chainStyle);
+      if (detail.chainLength) viewer.setAttribute("data-length", detail.chainLength);
+      if (detail.font) viewer.setAttribute("data-font", detail.font);
+      if (detail.birthMonth) viewer.setAttribute("data-month", detail.birthMonth);
+      if (typeof detail.name === "string") viewer.setAttribute("data-typed-name", detail.name);
+      viewer.dispatchEvent(new Event("necklace:update"));
     });
   }
 };

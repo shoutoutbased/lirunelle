@@ -185,7 +185,7 @@
       var lineStyle = line.options.style || "horizontal-bar";
       var lineName = (P.styleNames && P.styleNames[lineStyle]) || P.products.engraved.name;
       var opts = optionLabels(line.options).map(function (row) { return "<li>" + esc(row) + "</li>"; }).join("");
-      rows.push('<div class="cart-item"><div class="ph ph-photo"><img src="' + (lineStyle === "horizontal-bar" ? "assets/engraved-gold.jpg" : "assets/covers/" + esc(lineStyle) + ".png") + '" alt=""></div><div>' +
+      rows.push('<div class="cart-item"><div class="ph ph-photo"><img src="' + (lineStyle === "horizontal-bar" ? "assets/engraved-gold.jpg" : "assets/covers/" + esc(lineStyle) + ".webp") + '" alt=""></div><div>' +
         '<h3 style="margin:0"><a href="product-engraved.html?style=' + esc(lineStyle) + '" style="color:var(--ink)">' + esc(lineName) + '</a></h3>' +
         '<ul class="cart-options">' + opts + '</ul>' +
         '<p class="price" style="margin:.35rem 0 0">' + money(P.products.engraved.price).replace(".00", "") + ' <span class="price-status">' + esc(P.statusLabel) + '</span></p>' +

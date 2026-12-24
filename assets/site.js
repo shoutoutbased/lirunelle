@@ -100,20 +100,20 @@
 
     // Style picker covers
     var styleCatalog = [
-      { id: "horizontal-bar", name: "Horizontal bar", cover: "assets/horizontal-bar-gold.jpg", price: "$99" },
-      { id: "birthstone-bar", name: "Horizontal bar with birthstone", cover: "assets/horizontal-bar-birthstone-gold.jpg", price: "" },
-      { id: "vertical-bar", name: "Vertical bar", cover: "assets/covers/vertical-bar.png", price: "$99" },
-      { id: "disc", name: "Disc", cover: "assets/covers/disc.png", price: "$99" },
-      { id: "square", name: "Square", cover: "assets/covers/square.png", price: "$99" },
-      { id: "heart", name: "Heart", cover: "assets/covers/heart.png", price: "$99" },
-      { id: "heart-pendant", name: "Heart pendant", cover: "assets/covers/heart-pendant.png", price: "" },
-      { id: "coin-pendant", name: "Coin pendant", cover: "assets/covers/coin-pendant.png", price: "" },
-      { id: "rectangle-pendant", name: "Rectangle pendant", cover: "assets/covers/rectangle-pendant.png", price: "" },
-      { id: "vertical-bar-pendant", name: "Vertical bar pendant", cover: "assets/covers/vertical-bar-pendant.png", price: "" },
-      { id: "heart-keychain", name: "Heart keychain", cover: "assets/covers/heart-keychain.png", price: "" },
-      { id: "coin-keychain", name: "Coin keychain", cover: "assets/covers/coin-keychain.png", price: "" },
-      { id: "rectangle-keychain", name: "Rectangle keychain", cover: "assets/covers/rectangle-pendant.png", price: "" },
-      { id: "vertical-bar-keychain", name: "Vertical bar keychain", cover: "assets/covers/vertical-bar-keychain.png", price: "" }
+      { id: "horizontal-bar", name: "Horizontal bar", cover: "assets/covers/horizontal-bar.webp", price: "$99" },
+      { id: "birthstone-bar", name: "Horizontal bar with birthstone", cover: "assets/covers/birthstone-bar.webp", price: "" },
+      { id: "vertical-bar", name: "Vertical bar", cover: "assets/covers/vertical-bar.webp", price: "$99" },
+      { id: "disc", name: "Disc", cover: "assets/covers/disc.webp", price: "$99" },
+      { id: "square", name: "Square", cover: "assets/covers/square.webp", price: "$99" },
+      { id: "heart", name: "Heart", cover: "assets/covers/heart.webp", price: "$99" },
+      { id: "heart-pendant", name: "Heart pendant", cover: "assets/covers/heart-pendant.webp", price: "" },
+      { id: "coin-pendant", name: "Coin pendant", cover: "assets/covers/coin-pendant.webp", price: "" },
+      { id: "rectangle-pendant", name: "Rectangle pendant", cover: "assets/covers/rectangle-pendant.webp", price: "" },
+      { id: "vertical-bar-pendant", name: "Vertical bar pendant", cover: "assets/covers/vertical-bar-pendant.webp", price: "" },
+      { id: "heart-keychain", name: "Heart keychain", cover: "assets/covers/heart-keychain.webp", price: "" },
+      { id: "coin-keychain", name: "Coin keychain", cover: "assets/covers/coin-keychain.webp", price: "" },
+      { id: "rectangle-keychain", name: "Rectangle keychain", cover: "assets/covers/rectangle-keychain.webp", price: "" },
+      { id: "vertical-bar-keychain", name: "Vertical bar keychain", cover: "assets/covers/vertical-bar-keychain.webp", price: "" }
     ];
     var sectionWanted = new URLSearchParams(location.search).get("for");
     document.querySelectorAll("[data-style-grid]").forEach(function (grid) {
@@ -122,7 +122,7 @@
       var demo = section === "men" ? "Marcus" : "Claire";
       grid.innerHTML = styleCatalog.map(function (style) {
         var price = style.price ? '<p class="price">' + style.price + "</p>" : '<p class="price-note">Price not listed</p>';
-        return '<a class="style-card" href="' + page + "?style=" + style.id + '"><img src="' + style.cover + '" alt="' + style.name + '"><div class="card-body"><h3>' + style.name + "</h3>" + price + '<p class="muted small">Example name ' + demo + "</p></div></a>";
+        return '<a class="style-card" href="' + page + "?style=" + style.id + '"><img src="' + (section === "men" ? style.cover.replace("covers/", "covers/men/") : style.cover) + '" width="800" height="800" loading="lazy" alt="' + style.name + '"><div class="card-body"><h3>' + style.name + "</h3>" + price + '<p class="muted small">Example name ' + demo + "</p></div></a>";
       }).join("");
     });
     if (sectionWanted === "women" || sectionWanted === "men") {

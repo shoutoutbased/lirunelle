@@ -1,0 +1,353 @@
+/* The home page necklace builder: one question leads to the next, and the
+   3D necklace changes with every answer. Nothing is chosen for the shopper;
+   until a question is answered the necklace simply shows an example. */
+import { createStage, ensureFont, showFallback, FONT_NUMBERS, LENGTH_FALL } from "./necklace-3d.js?v=2";
+
+var maker = document.querySelector("[data-maker]");
+if (maker) start();
+
+function start() {
+  var stageBox = maker.querySelector("[data-maker-stage]"), panel = maker.querySelector("[data-maker-panel]");
+  var invite = maker.querySelector("[data-maker-invite]"), look = maker.querySelector("[data-maker-look]");
+  var pricing = window.PRICING || {}, priced = pricing.pricedStyles || [];
+  var DEMO = "Claire";
+
+  /* ---------- the questions ---------- */
+
+  var SHAPES = {
+    bar: { label: "Bar", noun: "bar", cover: "horizontal-bar", ask: "How should your bar hang?", kinds: [
+      { value: "horizontal-bar", label: "Across", note: "Held at both ends" },
+      { value: "vertical-bar", label: "Straight down", note: "Hung from one ring" },
+      { value: "birthstone-bar", label: "Across, with a birthstone", note: "A small crystal beside the name" }] },
+    circle: { label: "Circle", noun: "circle", cover: "disc", ask: "What size of circle?", kinds: [
+      { value: "disc", label: "Small disc", note: "16 mm across" },
+      { value: "coin-pendant", label: "Larger coin", note: "A bigger surface for the name" }] },
+    square: { label: "Square", noun: "square", cover: "square", ask: "Even sides, or a little wider?", kinds: [
+      { value: "square", label: "Square", note: "15 by 15 mm" },
+      { value: "rectangle-pendant", label: "Rectangle", note: "Wider, with room for a longer name" }] },
+    heart: { label: "Heart", noun: "heart", cover: "heart", ask: "How should your heart hang?", kinds: [
+      { value: "heart", label: "From both sides", note: "Sits still against the skin" },
+      { value: "heart-pendant", label: "From one ring", note: "Swings freely" }] }
+  };
+  var NOUN = { "rectangle-pendant": "rectangle", "coin-pendant": "coin", "disc": "disc" };
+  var METALS = [["gold-plated", "Gold plated", "gold"], ["rose-gold-plated", "Rose gold plated", "rose"], ["silver-plated", "Silver plated", "silver"], ["sterling-silver", "925 sterling silver", "sterling"]];
+  var CHAINS = [["cable", "Cable", "Classic oval links"], ["box", "Box", "Neat square links"], ["figaro", "Figaro", "Three short, one long"], ["paperclip", "Paperclip", "Long, open links"]];
+  var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  var MONTH_HEX = ["#a3102f", "#8a4fd0", "#86d3ec", "#f4f7fa", "#0f9a55", "#e2d0f2", "#d3122e", "#93c83c", "#1c4fcb", "#ee86b2", "#f5a51c", "#27a9dc"];
+
+  var answers = {}, step = "", busy = false, allFonts = false, stage = null;
+
+  function noun() { return NOUN[answers.style] || (SHAPES[answers.shape] || SHAPES.bar).noun; }
+  /* What is asked depends on what came before. */
+  function path() {
+    var list = ["shape", "style"];
+    if (answers.style === "birthstone-bar") list.push("birthMonth");
+    return list.concat(["metal", "name", "font", "chainStyle", "chainLength", "giftMessage", "review"]);
+  }
+  function isPriced(style) { return priced.indexOf(style) >= 0; }
+  function kindOf(style) {
+    var found = null;
+    Object.keys(SHAPES).forEach(function (s) { SHAPES[s].kinds.forEach(function (k) { if (k.value === style) found = k; }); });
+    return found;
+  }
+  function labelOf(list, value) { var hit = list.filter(function (r) { return r[0] === value; })[0]; return hit ? hit[1] : ""; }
+  function shown(key) {
+    var v = answers[key];
+    if (key === "shape") return v ? SHAPES[v].label : "";
+    if (key === "style") return v ? kindOf(v).label : "";
+    if (key === "birthMonth") return v ? MONTHS[v - 1] : "";
+    if (key === "metal") return labelOf(METALS, v);
+    if (key === "chainStyle") return v ? labelOf(CHAINS, v) + " chain" : "";
+    if (key === "chainLength") return v ? v + " inches" : "";
+    if (key === "font") return v ? "Font " + v.replace("font-", "") : "";
+    if (key === "giftMessage") return v === undefined ? "" : (v ? "Gift note" : "No gift note");
+    return v || "";
+  }
+  var TITLE = { shape: "Shape", style: "Design", birthMonth: "Birthstone", metal: "Metal", name: "Name", font: "Lettering", chainStyle: "Chain", chainLength: "Length", giftMessage: "Gift note" };
+
+  function question(key) {
+    var n = noun();
+    return {
+      shape: "What shape feels right?",
+      style: answers.shape ? SHAPES[answers.shape].ask : "",
+      birthMonth: "Whose birth month is it?",
+      metal: "Which metal for your " + n + "?",
+      name: "What name goes on your " + n + "?",
+      font: "How should " + (answers.name || "it") + " be written?",
+      chainStyle: "Which chain should hold your " + n + "?",
+      chainLength: "Where should your " + n + " sit?",
+      giftMessage: "Is it a gift?",
+      review: (answers.name ? "Made for " + answers.name + "." : "Your necklace.")
+    }[key];
+  }
+
+  /* ---------- the necklace ---------- */
+
+  function lookNow() {
+    var style = answers.style || (answers.shape ? SHAPES[answers.shape].kinds[0].value : SHOW[at].style);
+    var from = answers.shape ? {} : SHOW[at];
+    return {
+      style: style, birthMonth: answers.birthMonth || "7", metal: answers.metal || from.metal || "gold-plated",
+      name: answers.name || DEMO, font: answers.font || from.font || "font-1",
+      chainStyle: answers.chainStyle || from.chainStyle || "cable", chainLength: answers.chainLength || "18"
+    };
+  }
+  function drawLook(flourish) {
+    var l = lookNow();
+    if (stage) stage.set(l, flourish);
+    else showFallback(stageBox, l.style);
+  }
+  var SHOW = [
+    { style: "heart", metal: "gold-plated", chainStyle: "cable", font: "font-1", say: "Heart, gold plated" },
+    { style: "horizontal-bar", metal: "rose-gold-plated", chainStyle: "cable", font: "font-2", say: "Bar, rose gold plated" },
+    { style: "disc", metal: "silver-plated", chainStyle: "figaro", font: "font-1", say: "Disc, silver plated" },
+    { style: "square", metal: "gold-plated", chainStyle: "paperclip", font: "font-3", say: "Square, gold plated" },
+    { style: "vertical-bar", metal: "sterling-silver", chainStyle: "box", font: "font-1", say: "Vertical bar, sterling silver" },
+    { style: "heart", metal: "rose-gold-plated", chainStyle: "figaro", font: "font-2", say: "Heart, rose gold plated" },
+    { style: "disc", metal: "gold-plated", chainStyle: "cable", font: "font-3", say: "Disc, gold plated" }
+  ];
+  var at = 0;
+  function showLook(i) { var s = SHOW[i]; return { style: s.style, metal: s.metal, chainStyle: s.chainStyle, font: s.font, name: DEMO, chainLength: "18", birthMonth: "7" }; }
+  function parade() {
+    look.textContent = SHOW[at].say;
+    if (!stage) return;
+    stage.mode("show");
+    stage.zoom(0.92);
+    stage.prepare(showLook((at + 1) % SHOW.length));
+    var next = function () {
+      at = (at + 1) % SHOW.length;
+      stage.set(showLook(at), false);
+      look.textContent = SHOW[at].say;
+      setTimeout(function () { if (!step) stage.prepare(showLook((at + 1) % SHOW.length)); }, 900);
+    };
+    stage.onLap(next);
+  }
+
+  /* ---------- drawing a question ---------- */
+
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+  function option(value, label, note, lead, extra) {
+    var b = el("button", "pick" + (extra ? " " + extra : ""));
+    b.type = "button";
+    b.setAttribute("data-pick", value);
+    b.setAttribute("aria-pressed", String(answers[step] === value));
+    if (lead) b.appendChild(lead);
+    var words = el("span", "pick-words");
+    words.appendChild(el("span", "pick-label", label));
+    if (note) words.appendChild(el("span", "pick-note", note));
+    b.appendChild(words);
+    return b;
+  }
+  function picture(src) { var i = el("img", "pick-art"); i.src = src; i.alt = ""; i.width = 400; i.height = 400; return i; }
+  function dot(color, cls) { var d = el("span", "pick-dot" + (cls ? " " + cls : "")); if (color) d.style.background = color; return d; }
+  function neckline(inches) {
+    var y = 26 + (inches - 14) * 3.6, w = el("span", "pick-neck");
+    w.innerHTML = '<svg viewBox="0 0 64 72" aria-hidden="true"><path class="skin" d="M23 0v13c0 6-5 8-19 12v47M41 0v13c0 6 5 8 19 12v47"/><path class="drape" d="M22 11C' + (20 - (inches - 14) * 0.4) + " " + (y - 6) + " 29 " + y + " 32 " + y + "S" + (44 + (inches - 14) * 0.4) + " " + (y - 6) + ' 42 11"/><circle cx="32" cy="' + (y + 1.5) + '" r="2.6"/></svg>';
+    return w;
+  }
+
+  function body(key) {
+    var box = el("div", "picks picks-" + key);
+    if (key === "shape") Object.keys(SHAPES).forEach(function (s) { box.appendChild(option(s, SHAPES[s].label, "", picture("assets/covers/" + SHAPES[s].cover + ".webp"), "pick-tall")); });
+    if (key === "style") SHAPES[answers.shape].kinds.forEach(function (k) {
+      var b = option(k.value, k.label, k.note, picture("assets/covers/" + k.value + ".webp"));
+      if (!isPriced(k.value)) b.querySelector(".pick-words").appendChild(el("span", "pick-soon", "Price coming soon"));
+      box.appendChild(b);
+    });
+    if (key === "birthMonth") MONTHS.forEach(function (m, i) { box.appendChild(option(String(i + 1), m, "", dot(MONTH_HEX[i]))); });
+    if (key === "metal") METALS.forEach(function (m) { box.appendChild(option(m[0], m[1], "", dot("", "metal-" + m[2]))); });
+    if (key === "chainStyle") CHAINS.forEach(function (c) { box.appendChild(option(c[0], c[1], c[2], picture("assets/covers/chain-" + c[0] + ".webp"))); });
+    if (key === "chainLength") Object.keys(LENGTH_FALL).forEach(function (l) { box.appendChild(option(l, l + " inches", LENGTH_FALL[l], neckline(+l))); });
+    if (key === "font") {
+      var list = allFonts || FONT_NUMBERS.slice(0, 8).indexOf(parseInt((answers.font || "font-1").slice(5), 10)) < 0 ? FONT_NUMBERS : FONT_NUMBERS.slice(0, 8);
+      list.forEach(function (n) {
+        var b = option("font-" + n, answers.name, "", null, "pick-font");
+        b.setAttribute("aria-label", "Font " + n);
+        b.querySelector(".pick-label").style.fontFamily = '"Jeweliful ' + n + '", serif';
+        box.appendChild(b);
+      });
+      if (list.length < FONT_NUMBERS.length) {
+        var more = el("button", "maker-more", "See all " + FONT_NUMBERS.length + " letterings");
+        more.type = "button"; more.setAttribute("data-more", "");
+        box.appendChild(more);
+      }
+    }
+    if (key === "name") {
+      var f = el("form", "maker-form"), id = "maker-name";
+      var lab = el("label", "", "Up to 10 characters"); lab.htmlFor = id;
+      var input = el("input"); input.id = id; input.type = "text"; input.maxLength = 10; input.autocomplete = "off"; input.placeholder = "Type a name"; input.value = answers.name || "";
+      var go = el("button", "btn btn-primary", "Continue"); go.type = "submit"; go.disabled = !input.value.trim();
+      var wait = 0;
+      input.addEventListener("input", function () {
+        answers.name = input.value.trim();
+        go.disabled = !answers.name;
+        clearTimeout(wait);
+        wait = setTimeout(function () { drawLook(false); }, 110);
+      });
+      f.addEventListener("submit", function (e) { e.preventDefault(); if (answers.name) forward(); });
+      f.appendChild(lab); f.appendChild(input); f.appendChild(go);
+      return f;
+    }
+    if (key === "giftMessage") {
+      var g = el("form", "maker-form");
+      var gl = el("label", "", "Add a note and we'll print it on a gift card"); gl.htmlFor = "maker-gift";
+      var area = el("textarea"); area.id = "maker-gift"; area.rows = 3; area.value = answers.giftMessage || ""; area.placeholder = "Your note";
+      var row = el("div", "maker-row");
+      var add = el("button", "btn btn-primary", "Add this note"); add.type = "submit"; add.disabled = !area.value.trim();
+      var skip = el("button", "btn", "No note, thanks"); skip.type = "button";
+      area.addEventListener("input", function () { add.disabled = !area.value.trim(); });
+      g.addEventListener("submit", function (e) { e.preventDefault(); if (area.value.trim()) { answers.giftMessage = area.value.trim(); forward(); } });
+      skip.addEventListener("click", function () { answers.giftMessage = ""; forward(); });
+      row.appendChild(add); row.appendChild(skip);
+      g.appendChild(gl); g.appendChild(area); g.appendChild(row);
+      return g;
+    }
+    if (key === "review") return review();
+    return box;
+  }
+
+  function review() {
+    var box = el("div", "maker-review"), list = el("dl");
+    path().forEach(function (k) {
+      if (k === "review") return;
+      var row = el("div");
+      row.appendChild(el("dt", "", TITLE[k]));
+      row.appendChild(el("dd", "", k === "giftMessage" ? (answers.giftMessage || "None") : shown(k)));
+      var b = el("button", "", "Change"); b.type = "button"; b.setAttribute("data-go", k); b.setAttribute("aria-label", "Change " + TITLE[k].toLowerCase());
+      row.appendChild(b);
+      list.appendChild(row);
+    });
+    if (isPriced(answers.style)) {
+      ["style", "birthMonth", "metal", "name", "font", "chainStyle", "chainLength", "giftMessage"].forEach(function (k) {
+        maker.querySelector('[data-option="' + k + '"]').value = k === "birthMonth" && answers.style !== "birthstone-bar" ? "" : (answers[k] || "");
+      });
+      var buy = el("div", "maker-buy");
+      buy.appendChild(el("p", "maker-price", "$" + pricing.products.engraved.price));
+      var add = el("button", "btn btn-primary", "Add to cart"); add.type = "button"; add.setAttribute("data-add-to-cart", "engraved");
+      buy.appendChild(add);
+      box.appendChild(buy);
+    } else {
+      var other = SHAPES[answers.shape].kinds.filter(function (k) { return isPriced(k.value); })[0];
+      box.appendChild(el("p", "maker-soon", "This design doesn't have a price yet, so it can't be ordered today."));
+      var row2 = el("div", "maker-row");
+      if (other) {
+        var swap = el("button", "btn btn-primary", "Switch to “" + other.label + "”"); swap.type = "button"; swap.setAttribute("data-swap", other.value);
+        row2.appendChild(swap);
+      }
+      var ask = el("a", "btn", "Ask us about it"); ask.href = "contact.html";
+      row2.appendChild(ask);
+      box.appendChild(row2);
+    }
+    box.appendChild(list);
+    return box;
+  }
+
+  function draw(focus) {
+    var steps = path(), i = steps.indexOf(step), total = steps.length - 1;
+    panel.textContent = "";
+    var top = el("div", "maker-top");
+    var back = el("button", "maker-back", "Back"); back.type = "button"; back.setAttribute("data-back", "");
+    top.appendChild(back);
+    if (step !== "review") {
+      top.appendChild(el("p", "maker-count", (i + 1) + " of " + total));
+    }
+    panel.appendChild(top);
+    var bar = el("div", "maker-bar"), fill = el("span"); fill.style.width = Math.round((i + (step === "review" ? 0 : 0.5)) / total * 100) + "%";
+    bar.setAttribute("aria-hidden", "true"); bar.appendChild(fill); panel.appendChild(bar);
+    var h = el("h2", "maker-question", question(step)); h.tabIndex = -1;
+    panel.appendChild(h);
+    panel.appendChild(body(step));
+    if (step !== "review") {
+      var done = el("div", "maker-done");
+      steps.slice(0, i).forEach(function (k) {
+        if (!shown(k)) return;
+        var b = el("button", "", shown(k)); b.type = "button"; b.setAttribute("data-go", k); b.setAttribute("aria-label", "Change " + TITLE[k].toLowerCase() + ": " + shown(k));
+        done.appendChild(b);
+      });
+      if (done.children.length) panel.appendChild(done);
+    }
+    if (stage) stage.zoom(step === "chainLength" ? 1.55 : step === "chainStyle" ? 1.2 : 1);
+    if (focus) {
+      h.focus({ preventScroll: true });
+      if (step === "name" && window.matchMedia("(hover: hover)").matches) panel.querySelector("input").focus({ preventScroll: true });
+      var gap = maker.getBoundingClientRect().top - headerHeight();
+      if (Math.abs(gap) > 4) window.scrollTo({ top: window.scrollY + gap, behavior: stage && !stage.reducedMotion ? "smooth" : "auto" });
+    }
+  }
+  function headerHeight() { var h = document.querySelector(".site-header"); return h ? h.offsetHeight : 0; }
+
+  /* ---------- moving between questions ---------- */
+
+  /* The browser's own Back button goes back one question. */
+  function remember(replace) {
+    var data = { maker: step, answers: Object.assign({}, answers) };
+    try { history[replace ? "replaceState" : "pushState"](data, ""); } catch (e) {}
+  }
+  function open(key, how) {
+    step = key || "";
+    if (how !== "history") remember(how === "replace");
+    maker.classList.toggle("is-building", !!step);
+    panel.hidden = !step;
+    invite.hidden = !!step;
+    if (!step) { answers = {}; at = 0; drawLook(true); parade(); return; }
+    if (stage) stage.mode("pose");
+    draw(true);
+  }
+  /* The next question that still needs an answer, or the summary. */
+  function forward() {
+    var steps = path(), i = steps.indexOf(step), next = "review", k;
+    for (k = i + 1; k < steps.length; k++) if (steps[k] === "review" || answers[steps[k]] === undefined || answers[steps[k]] === "" && steps[k] !== "giftMessage") { next = steps[k]; break; }
+    open(next);
+  }
+
+  maker.addEventListener("click", function (e) {
+    if (e.target.closest("[data-maker-start]")) { open("shape"); return; }
+    if (!step && e.target.closest("[data-maker-stage]") && !(stage && stage.wasDragged())) { open("shape"); return; }
+    if (busy) return;
+    var pick = e.target.closest("[data-pick]");
+    if (pick) {
+      var value = pick.getAttribute("data-pick"), key = step;
+      /* a new shape asks its own follow-up again; everything else is kept */
+      if (key === "shape" && answers.shape !== value) { delete answers.style; delete answers.birthMonth; }
+      if (key === "style" && value !== "birthstone-bar") delete answers.birthMonth;
+      answers[key] = value;
+      panel.querySelectorAll("[data-pick]").forEach(function (b) { b.setAttribute("aria-pressed", String(b === pick)); });
+      drawLook(true);
+      busy = true;
+      setTimeout(function () { busy = false; forward(); }, 520);
+      return;
+    }
+    var go = e.target.closest("[data-go]");
+    if (go) { open(go.getAttribute("data-go")); return; }
+    var swap = e.target.closest("[data-swap]");
+    if (swap) { answers.style = swap.getAttribute("data-swap"); delete answers.birthMonth; drawLook(true); open("review", "replace"); return; }
+    if (e.target.closest("[data-more]")) { allFonts = true; var seen = panel.querySelectorAll("[data-pick]").length; draw(false); panel.querySelectorAll("[data-pick]")[seen].focus({ preventScroll: true }); return; }
+    if (e.target.closest("[data-back]")) {
+      var steps = path(), i = steps.indexOf(step);
+      if (i > 0) open(steps[i - 1]); else open("");
+    }
+  });
+  window.addEventListener("popstate", function (e) {
+    var s = e.state || {};
+    if (busy) return;
+    if (!s.maker) { if (step) open("", "history"); return; }
+    if (!answers.shape) answers = Object.assign({}, s.answers);
+    var to = path().indexOf(s.maker) >= 0 ? s.maker : "shape";
+    if (to === "style" && !answers.shape) to = "shape";
+    drawLook(false);
+    open(to, "history");
+  });
+
+  /* ---------- begin ---------- */
+
+  var saved = history.state && history.state.maker ? history.state : null;
+  if (saved) answers = Object.assign({}, saved.answers);
+  ensureFont(lookNow().font).then(function () {
+    stage = createStage(stageBox, { state: lookNow(), mode: saved ? "pose" : "show" });
+    if (!stage) showFallback(stageBox, lookNow().style);
+    if (saved) open(saved.maker, "history");
+    else if (location.hash === "#create") open("shape", "replace");
+    else parade();
+    maker.classList.add("is-ready");
+  });
+}

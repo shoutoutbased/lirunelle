@@ -10,12 +10,16 @@
 <link rel="stylesheet" href="assets/styles.css">
 <script src="assets/themes.js"></script>
 <link rel="stylesheet" href="assets/promo.css">
-<link rel="stylesheet" href="assets/maison.css?v=soft2">
-<script src="assets/site.js"></script>
+<link rel="stylesheet" href="assets/maison.css?v=soft3">
+<link rel="stylesheet" href="assets/fonts/jeweliful-fonts.css">
+<link rel="stylesheet" href="assets/builder.css?v=1">
+<script src="assets/site.js?v=2"></script>
 <script src="assets/pricing-config.js"></script>
 <script src="assets/promo-config.js"></script>
 <script src="assets/promo.js"></script>
-<script src="assets/offers.js"></script>
+<script src="assets/offers.js?v=2"></script>
+<script type="importmap">{"imports":{"three":"./assets/vendor/three.module.js"}}</script>
+<script type="module" src="assets/builder.js?v=1"></script>
 </head>
 <body>
 <header class="site-header">
@@ -39,20 +43,22 @@
 </header>
 
 <main>
-  <section class="hero">
-    <div class="wrap hero-grid">
-      <div class="hero-top">
-        <p class="hero-kicker">Fine jewelry · The collection</p>
-        <h1>Quietly<br><span class="it indent">unforgettable.</span></h1>
-      </div>
-      <a class="hero-stage" href="collection.html" aria-label="Choose an engraved style">
-        <div class="ph ph-photo"><img src="assets/engraved-gold.jpg" width="1152" height="864" alt="Gold horizontal bar necklace with an example name engraving"></div>
-        <span class="stage-cap">Horizontal bar<b>$99</b></span>
-      </a>
-      <div class="hero-foot">
-        <a class="btn btn-primary" href="collection.html">Choose a style</a>
-      </div>
+  <section class="maker" id="create" data-maker data-product-options aria-label="Create your necklace">
+    <h1 class="maker-title">Quietly <span class="it">unforgettable.</span></h1>
+    <div class="maker-stage" data-maker-stage>
+      <canvas aria-hidden="true"></canvas>
     </div>
+    <div class="maker-invite" data-maker-invite>
+      <p class="maker-look" data-maker-look aria-hidden="true"></p>
+      <button class="btn btn-primary maker-start" type="button" data-maker-start>Create your necklace</button>
+    </div>
+    <div class="maker-panel" data-maker-panel hidden></div>
+    <div hidden>
+      <input type="hidden" data-option="style"><input type="hidden" data-option="birthMonth"><input type="hidden" data-option="metal">
+      <input type="hidden" data-option="name"><input type="hidden" data-option="font"><input type="hidden" data-option="chainStyle">
+      <input type="hidden" data-option="chainLength"><input type="hidden" data-option="giftMessage">
+    </div>
+    <noscript><p><a class="btn btn-primary" href="collection.html">Choose a style</a></p></noscript>
   </section>
 
   <section class="statement">
