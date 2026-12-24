@@ -70,27 +70,140 @@
       });
     });
 
-    // Personalization preview (mock)
-    var fontSelect = document.querySelector("[data-font-select]");
-    if (fontSelect && !fontSelect.options.length) {
-      for (var i = 1; i <= 50; i++) {
-        var opt = document.createElement("option");
-        opt.value = "font-" + i;
-        opt.textContent = "Font " + i;
-        fontSelect.appendChild(opt);
-      }
-    }
-    var input = document.querySelector("[data-engrave-input]");
-    if (input) {
-      var prev = document.querySelector("[data-engrave-preview]");
-      var count = document.querySelector("[data-char-count]");
-      var max = parseInt(input.getAttribute("maxlength") || "0", 10);
-      var update = function () {
-        if (input.value.length > max && max) input.value = input.value.slice(0, max);
-        if (prev) prev.textContent = input.value.trim() || "Your name";
-        if (count && max) count.textContent = input.value.length + " / " + max + " characters";
+    // Product photographs: one view at a time
+    var gallery = document.querySelector("[data-gallery]");
+    if (gallery) {
+      var stage = gallery.querySelector("[data-gallery-stage]");
+      var image = gallery.querySelector("[data-gallery-image]");
+      var views = Array.prototype.slice.call(gallery.querySelectorAll("[data-gallery-view]"));
+      var galleryCount = gallery.querySelector("[data-gallery-count]");
+      var index = 0;
+      var show = function (next) {
+        if (!views.length || !image || !stage) return;
+        index = (next + views.length) % views.length;
+        var view = views[index];
+        var ratio = view.getAttribute("data-ratio");
+        image.src = view.getAttribute("data-src");
+        image.alt = view.getAttribute("data-alt") || "";
+        image.width = parseInt(view.getAttribute("data-width") || "0", 10) || image.width;
+        image.height = parseInt(view.getAttribute("data-height") || "0", 10) || image.height;
+        stage.classList.toggle("ph-photo-portrait", ratio === "portrait");
+        stage.classList.toggle("ph-cutout", ratio === "cutout");
+        if (galleryCount) galleryCount.textContent = (index + 1) + " / " + views.length;
       };
-      input.addEventListener("input", update); update();
+      var prevBtn = gallery.querySelector("[data-gallery-prev]");
+      var nextBtn = gallery.querySelector("[data-gallery-next]");
+      if (prevBtn) prevBtn.addEventListener("click", function () { show(index - 1); });
+      if (nextBtn) nextBtn.addEventListener("click", function () { show(index + 1); });
+      show(0);
+    }
+
+    // Step-by-step personalization
+    var stepper = document.querySelector("[data-stepper]");
+    if (stepper) {
+      var steps = ["metal", "chainStyle", "chainLength", "font", "name", "giftMessage"];
+      var labels = {
+        metal: { "gold-plated": "Gold plated", "rose-gold-plated": "Rose gold plated", "silver-plated": "Silver plated", "sterling-silver": "925 sterling silver" },
+        chainStyle: { cable: "Cable", box: "Box", figaro: "Figaro", paperclip: "Paperclip" },
+        chainLength: { "14": "14 inches", "16": "16 inches", "18": "18 inches", "20": "20 inches", "22": "22 inches", "24": "24 inches" }
+      };
+      var titles = { metal: "Metal", chainStyle: "Chain style", chainLength: "Chain length", font: "Font", name: "Name", giftMessage: "Gift message" };
+      var current = "metal";
+      var finished = false;
+      var fontBox = stepper.querySelector("[data-font-choices]");
+      if (fontBox && !fontBox.children.length) {
+        for (var i = 1; i <= 50; i++) {
+          var fontBtn = document.createElement("button");
+          fontBtn.type = "button";
+          fontBtn.className = "choice-option";
+          fontBtn.setAttribute("data-choice", "font");
+          fontBtn.setAttribute("data-value", "font-" + i);
+          fontBtn.textContent = "Font " + i;
+          fontBox.appendChild(fontBtn);
+        }
+      }
+      var valueOf = function (key) {
+        var el = stepper.querySelector('[data-option="' + key + '"]');
+        return el ? String(el.value || "").trim() : "";
+      };
+      var setValue = function (key, value) {
+        var el = stepper.querySelector('[data-option="' + key + '"]');
+        if (el) el.value = value;
+      };
+      var displayOf = function (key) {
+        var value = valueOf(key);
+        if (!value) return "";
+        if (key === "font") return "Font " + value.replace("font-", "");
+        if (key === "chainLength") return value + " inches";
+        if (labels[key]) return labels[key][value] || value;
+        return value;
+      };
+      var render = function () {
+        steps.forEach(function (key) {
+          var panel = stepper.querySelector('[data-step="' + key + '"]');
+          if (panel) panel.hidden = finished || key !== current;
+        });
+        var summary = stepper.querySelector("[data-choice-summary]");
+        var rows = [];
+        steps.forEach(function (key) {
+          if (!finished && key === current) return;
+          var shown = displayOf(key);
+          if (key === "giftMessage") {
+            if (!finished && steps.indexOf(current) < steps.indexOf("giftMessage")) return;
+            if (!finished && current === "giftMessage") return;
+          } else if (!shown) return;
+          rows.push('<li><span>' + titles[key] + '</span><b>' + (shown || "None") + '</b><button type="button" data-change-step="' + key + '">Change</button></li>');
+        });
+        summary.innerHTML = rows.join("");
+        summary.hidden = !rows.length;
+        var buy = document.querySelector("[data-buy-row]");
+        if (buy) buy.hidden = !finished;
+      };
+      var goNext = function (key) {
+        var idx = steps.indexOf(key);
+        current = steps[Math.min(steps.length - 1, idx + 1)];
+        render();
+      };
+      stepper.addEventListener("click", function (e) {
+        var choice = e.target.closest("[data-choice]");
+        if (choice) {
+          setValue(choice.getAttribute("data-choice"), choice.getAttribute("data-value"));
+          goNext(choice.getAttribute("data-choice"));
+          return;
+        }
+        var change = e.target.closest("[data-change-step]");
+        if (change) {
+          finished = false;
+          current = change.getAttribute("data-change-step");
+          render();
+          return;
+        }
+        var cont = e.target.closest("[data-step-continue]");
+        if (cont) {
+          var key = cont.getAttribute("data-step-continue");
+          if (key === "name" && !valueOf("name")) {
+            var nameInput = stepper.querySelector("[data-engrave-input]");
+            if (nameInput) nameInput.focus();
+            return;
+          }
+          if (key === "giftMessage") {
+            finished = true;
+            render();
+            return;
+          }
+          goNext(key);
+        }
+      });
+      var input = stepper.querySelector("[data-engrave-input]");
+      if (input) {
+        var count = stepper.querySelector("[data-char-count]");
+        var max = parseInt(input.getAttribute("maxlength") || "0", 10);
+        input.addEventListener("input", function () {
+          if (max && input.value.length > max) input.value = input.value.slice(0, max);
+          if (count && max) count.textContent = input.value.length + " / " + max + " characters";
+        });
+      }
+      render();
     }
 
     // Draft-only theme preview switcher

@@ -53,14 +53,14 @@
       var el = box.querySelector('[data-option="' + key + '"]');
       return el ? el.value : "";
     };
-    return cleanOptions({
-      name: val("name"),
+    return {
+      name: String(val("name") || "").trim().slice(0, 10),
       font: val("font"),
       metal: val("metal"),
       chainStyle: val("chainStyle"),
       chainLength: val("chainLength"),
-      giftMessage: val("giftMessage")
-    });
+      giftMessage: String(val("giftMessage") || "").trim()
+    };
   }
   function optionLabels(o) {
     o = cleanOptions(o);
@@ -310,11 +310,8 @@
       if (k !== "engraved") return;
       if (c.engraved >= 9) { location.href = "cart.html"; return; }
       var opts = readProductOptions();
-      if (!opts.name) {
-        var nameInput = document.querySelector("[data-engrave-input]");
-        if (nameInput) nameInput.focus();
-        return;
-      }
+      if (!opts.metal || !opts.chainStyle || !opts.chainLength || !opts.font || !opts.name) return;
+      opts = cleanOptions(opts);
       var key = optionKey(opts);
       var match = null;
       c.lines.forEach(function (line) { if (!match && optionKey(line.options) === key) match = line; });
