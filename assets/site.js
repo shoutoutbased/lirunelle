@@ -103,6 +103,7 @@
        photo use on Dec 24); the rest keep their 3D covers. */
     var styleCatalog = [
       { id: "name-necklace", name: "Name necklace", cover: "assets/covers/name-necklace.webp", shape: "names", type: "necklaces" },
+      { id: "name-birthstone", name: "Name with birthstone", cover: "assets/covers/name-birthstone.webp", shape: "names", type: "necklaces" },
       { id: "hebrew-name", name: "Hebrew name", cover: "assets/styled/hebrew-name.jpg", photo: "assets/styled/hebrew-name.jpg", shape: "names", type: "necklaces" },
       { id: "heart", name: "Heart", cover: "assets/covers/heart.webp", photo: "assets/styled/heart.jpg", shape: "hearts", type: "necklaces" },
       { id: "heart-pendant", name: "Heart pendant", cover: "assets/covers/heart-pendant.webp", shape: "hearts", type: "necklaces" },
@@ -251,6 +252,7 @@
     var styleNames = {
       "hebrew-name": "Hebrew name necklace",
       "name-necklace": "Name necklace",
+      "name-birthstone": "Name necklace with birthstone",
       "horizontal-bar": "Horizontal bar",
       "birthstone-bar": "Horizontal bar with birthstone",
       "vertical-bar": "Vertical bar",
@@ -274,6 +276,7 @@
       /* the tab and shared-link title follow the piece, for ad landing pages */
       if (styleNames[requestedStyle]) document.title = styleNames[requestedStyle] + ", engraved to order · Lirunelle";
       var styleDescs = {
+        "name-birthstone": "Your name cut from the metal with a ring at each end, and a 6 mm birthstone crystal set in the chain beside it. On a cable chain.",
         "name-necklace": "Your name cut from the metal in a flowing script, with a ring at each end. About 9 to 14 mm tall; the width follows the name, up to about 40 mm.",
         "hebrew-name": "Your name in Hebrew letters, cut from the metal and hung from one loop at the centre. About 10 mm tall; the width follows the name.",
         "horizontal-bar": "A horizontal bar, engraved with a name, hung from two small rings on a fine chain.",
@@ -312,6 +315,12 @@
       var piece = document.body.getAttribute("data-style") || "horizontal-bar";
       var steps = ["metal", "chainStyle", "chainLength", "font", "name", "giftMessage"];
       if (piece === "birthstone-bar") steps = ["metal", "birthMonth", "chainStyle", "chainLength", "font", "name", "giftMessage"];
+      /* Jeweliful makes this one on a cable chain only */
+      if (piece === "name-birthstone") {
+        steps = ["metal", "birthMonth", "chainLength", "font", "name", "giftMessage"];
+        var cs = document.querySelector('[data-option="chainStyle"]');
+        if (cs) cs.value = "cable";
+      }
       if (piece.indexOf("keychain") >= 0) steps = ["metal", "font", "name", "giftMessage"];
       if (piece === "name-necklace") {
         var nn = stepper.querySelector("[data-engrave-input]");

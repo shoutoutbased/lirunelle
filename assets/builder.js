@@ -1,7 +1,7 @@
 /* The home page necklace builder: one question leads to the next, and the
    3D necklace changes with every answer. Nothing is chosen for the shopper;
    until a question is answered the necklace simply shows an example. */
-import { createStage, ensureFont, showFallback, FONT_NUMBERS, LENGTH_FALL } from "./necklace-3d.js?v=5";
+import { createStage, ensureFont, showFallback, FONT_NUMBERS, LENGTH_FALL } from "./necklace-3d.js?v=6";
 
 var maker = document.querySelector("[data-maker]");
 if (maker) start();
@@ -17,6 +17,7 @@ function start() {
   var SHAPES = {
     name: { label: "Name", noun: "name necklace", cover: "hebrew-name", ask: "Which name necklace?", kinds: [
       { value: "name-necklace", label: "English, cut out", note: "Your name cut from metal, a ring at each end" },
+      { value: "name-birthstone", label: "English, with a birthstone", note: "A birthstone set in the chain beside the name" },
       { value: "hebrew-name", label: "Hebrew, centre loop", note: "Your name cut from metal in Hebrew letters" }] },
     bar: { label: "Bar", noun: "bar", cover: "horizontal-bar", ask: "How should your bar hang?", kinds: [
       { value: "horizontal-bar", label: "Across", note: "Held at both ends" },
@@ -32,7 +33,7 @@ function start() {
       { value: "heart", label: "From both sides", note: "Sits still against the skin" },
       { value: "heart-pendant", label: "From one ring", note: "Swings freely" }] }
   };
-  var NOUN = { "rectangle-pendant": "rectangle", "coin-pendant": "coin", "disc": "disc", "hebrew-name": "name necklace", "name-necklace": "name necklace" };
+  var NOUN = { "rectangle-pendant": "rectangle", "coin-pendant": "coin", "disc": "disc", "hebrew-name": "name necklace", "name-necklace": "name necklace", "name-birthstone": "name necklace" };
   var HEBREW_DEMO = "\u05e9\u05d9\u05e8\u05d4";
   var METALS = [["gold-plated", "Gold plated", "gold"], ["rose-gold-plated", "Rose gold plated", "rose"], ["silver-plated", "Silver plated", "silver"], ["sterling-silver", "925 sterling silver", "sterling"]];
   var CHAINS = [["cable", "Cable", "Classic oval links"], ["box", "Box", "Neat square links"], ["figaro", "Figaro", "Three short, one long"], ["paperclip", "Paperclip", "Long, open links"]];
@@ -45,7 +46,9 @@ function start() {
   /* What is asked depends on what came before. */
   function path() {
     var list = ["shape", "style"];
-    if (answers.style === "birthstone-bar") list.push("birthMonth");
+    if (answers.style === "birthstone-bar" || answers.style === "name-birthstone") list.push("birthMonth");
+    /* comes on a cable chain only */
+    if (answers.style === "name-birthstone") return list.concat(["metal", "name", "font", "chainLength", "giftMessage", "review"]);
     if (answers.style === "hebrew-name") return list.concat(["metal", "name", "chainStyle", "chainLength", "giftMessage", "review"]);
     return list.concat(["metal", "name", "font", "chainStyle", "chainLength", "giftMessage", "review"]);
   }
@@ -244,7 +247,7 @@ function start() {
     });
     if (isPriced(answers.style)) {
       ["style", "birthMonth", "metal", "name", "font", "chainStyle", "chainLength", "giftMessage"].forEach(function (k) {
-        maker.querySelector('[data-option="' + k + '"]').value = k === "birthMonth" && answers.style !== "birthstone-bar" ? "" : (answers[k] || "");
+        maker.querySelector('[data-option="' + k + '"]').value = k === "birthMonth" && answers.style !== "birthstone-bar" && answers.style !== "name-birthstone" ? "" : (answers[k] || "");
       });
       var buy = el("div", "maker-buy");
       buy.appendChild(el("p", "maker-price", "$" + (pricing.priceFor ? pricing.priceFor(answers.style, answers.metal, answers.chainStyle) : pricing.products.engraved.price)));
@@ -335,7 +338,8 @@ function start() {
       var value = pick.getAttribute("data-pick"), key = step;
       /* a new shape asks its own follow-up again; everything else is kept */
       if (key === "shape" && answers.shape !== value) { delete answers.style; delete answers.birthMonth; }
-      if (key === "style" && value !== "birthstone-bar") delete answers.birthMonth;
+      if (key === "style" && value !== "birthstone-bar" && value !== "name-birthstone") delete answers.birthMonth;
+      if (key === "style" && value === "name-birthstone") answers.chainStyle = "cable";
       if (key === "style" && value === "hebrew-name") answers.font = "font-1";
       if (key === "style" && value === "name-necklace" && ["font-2", "font-11"].indexOf(answers.font) < 0) answers.font = "font-2";
       answers[key] = value;

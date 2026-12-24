@@ -119,6 +119,7 @@ async function promotion(env, code) {
 function skuFor(l) {
   if (l.style === "hebrew-name") return "Jeweliful NN-CL-HEB";
   if (l.style === "name-necklace") return l.font === "font-11" ? "Jeweliful NN11" : "Jeweliful NN2";
+  if (l.style === "name-birthstone") return "Jeweliful NNB-ENG-SC";
   return "";
 }
 function describe(l) {

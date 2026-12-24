@@ -64,7 +64,10 @@ var STYLES = {
   "hebrew-name": { kind: "cutout", w: 30, h: 10, t: 1.2, maxW: 38, script: "hebrew" },
   /* Jeweliful NN2 / NN11: the name cut from metal in font 2 or 11, 9-14 mm
      tall and 18-40 mm wide, with a ring at each end */
-  "name-necklace": { kind: "cutout", w: 30, h: 11, t: 1.2, maxW: 40, script: "latin", maxLetters: 11 }
+  "name-necklace": { kind: "cutout", w: 30, h: 11, t: 1.2, maxW: 40, script: "latin", maxLetters: 11 },
+  /* Jeweliful NNB-ENG-SC: a cut-out name with a ring at each end and a 6 mm
+     birthstone set as a station on the left side of the chain */
+  "name-birthstone": { kind: "cutout", w: 30, h: 9, t: 1.2, maxW: 38, script: "latin", maxLetters: 10, chainStone: true }
 };
 
 var reduceMotion = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -671,8 +674,26 @@ function finishSideCutout(state, spec, group, body, metal, made) {
   body.position.y = spec.h / 2;
   var y = body.position.y + tabY;
   sideHang(group, state, metal, [{ x: -tabX, y: y, side: -1 }, { x: tabX, y: y, side: 1 }]);
+  if (spec.chainStone) {
+    /* the birthstone sits in a bezel on the left strand, about 18 mm up */
+    var angle = (STRAND_ANGLE[String(state.chainLength)] || 25) * Math.PI / 180;
+    var along = 1.45 * 2 + 18;
+    var sx = -tabX - Math.sin(angle) * along, sy = y + Math.cos(angle) * along;
+    var bezel = new THREE.Mesh(new THREE.TorusGeometry(3.05, 0.42, 14, 44), metal);
+    bezel.position.set(sx, sy, 0.1);
+    group.add(bezel);
+    var cup = new THREE.Mesh(new THREE.CylinderGeometry(3.0, 2.6, 1.6, 40), metal);
+    cup.rotation.x = Math.PI / 2; cup.position.set(sx, sy, -0.6);
+    group.add(cup);
+    var tint = new THREE.Color(MONTH_STONE[state.birthMonth] || MONTH_STONE["7"]);
+    var gem = new THREE.Mesh(gemGeometry(2.7), new THREE.MeshPhysicalMaterial({
+      color: tint, emissive: tint, emissiveIntensity: 0.05, metalness: 0.5, roughness: 0.03, clearcoat: 1, clearcoatRoughness: 0, envMapIntensity: 1.1, flatShading: true
+    }));
+    gem.position.set(sx, sy, 0.2);
+    group.add(gem);
+  }
   var face = new THREE.MeshPhysicalMaterial({ metalness: 1 });
-  group.userData = { metal: metal, face: face, spec: Object.assign({}, spec, { w: w }), key: structureKey(state), surface: "", quality: 0, frame: { w: w + 14, h: spec.h + 18, cy: 1.5 }, cutout: true };
+  group.userData = { metal: metal, face: face, spec: Object.assign({}, spec, { w: w }), key: structureKey(state), surface: "", quality: 0, frame: spec.chainStone ? { w: w + 30, h: spec.h + 36, cy: 7 } : { w: w + 14, h: spec.h + 18, cy: 1.5 }, cutout: true };
   dressPiece(group, state);
   return group;
 }
