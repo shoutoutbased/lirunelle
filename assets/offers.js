@@ -24,7 +24,7 @@
   var prop = '<span class="proposed-tag">proposed</span>';
 
   function defaultOptions() {
-    return { name: "", font: "font-1", metal: "gold-plated", chainStyle: "cable", chainLength: "18", giftMessage: "", style: "horizontal-bar", birthMonth: "", design: "" };
+    return { name: "", font: "font-1", metal: "gold-plated", chainStyle: "cable", chainLength: "18", giftMessage: "", style: "horizontal-bar", birthMonth: "", design: "", section: "women" };
   }
   function cleanOptions(raw) {
     var d = defaultOptions(), o = raw || {};
@@ -43,12 +43,27 @@
       giftMessage: String(o.giftMessage || "").trim(),
       style: o.style || d.style,
       birthMonth: o.birthMonth || "",
-      design: design
+      design: design,
+      section: o.section === "men" ? "men" : "women"
     };
   }
   function optionKey(o) {
     o = cleanOptions(o);
-    return [o.name, o.font, o.metal, o.chainStyle, o.chainLength, o.giftMessage, o.style, o.birthMonth, o.design].join("\u0001");
+    return [o.name, o.font, o.metal, o.chainStyle, o.chainLength, o.giftMessage, o.style, o.birthMonth, o.design, o.section].join("\u0001");
+  }
+  /* Cart and checkout use the same square styled photos as the collection. */
+  function stylePhotoId(style) {
+    return String(style || "horizontal-bar").toLowerCase().replace(/[^a-z0-9-]/g, "") || "horizontal-bar";
+  }
+  function cartPhoto(o) {
+    o = cleanOptions(o);
+    var id = stylePhotoId(o.style);
+    return o.section === "men" ? "assets/styled/sm/men/" + id + ".jpg" : "assets/styled/sm/" + id + ".jpg";
+  }
+  function cartPhotoFallback(o) {
+    o = cleanOptions(o);
+    var id = stylePhotoId(o.style);
+    return o.section === "men" ? "assets/covers/men/" + id + ".webp" : "assets/covers/" + id + ".webp";
   }
   function readProductOptions() {
     var box = document.querySelector("[data-product-options]");
@@ -66,7 +81,8 @@
       giftMessage: String(val("giftMessage") || "").trim(),
       style: val("style") || "horizontal-bar",
       birthMonth: val("birthMonth"),
-      design: val("design")
+      design: val("design"),
+      section: document.body.getAttribute("data-section") === "men" ? "men" : "women"
     };
   }
   function optionLabels(o) {
@@ -183,7 +199,7 @@
     var c = cart();
     if (!c.lines.length) return;
     var lines = [];
-    c.lines.forEach(function (l) { var o = cleanOptions(l.options); lines.push({ qty: l.qty, style: o.style || "horizontal-bar", metal: o.metal, chainStyle: o.chainStyle, chainLength: o.chainLength, font: o.font, name: o.name, birthMonth: o.birthMonth, giftMessage: o.giftMessage, design: o.design }); });
+    c.lines.forEach(function (l) { var o = cleanOptions(l.options); lines.push({ qty: l.qty, style: o.style || "horizontal-bar", metal: o.metal, chainStyle: o.chainStyle, chainLength: o.chainLength, font: o.font, name: o.name, birthMonth: o.birthMonth, giftMessage: o.giftMessage, design: o.design, section: o.section }); });
     btn.setAttribute("aria-busy", "true"); btn.textContent = "Opening secure checkout…";
     fetch(SERVER + "/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: lines, code: typedCode() }) })
       .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.url || d.url.indexOf("https://checkout.stripe.com/") !== 0) throw new Error(d.error || "checkout"); return d; }); })
@@ -319,7 +335,7 @@
       var lineStyle = line.options.style || "horizontal-bar";
       var lineName = (P.styleNames && P.styleNames[lineStyle]) || P.products.engraved.name;
       var opts = optionLabels(line.options).map(function (row) { return "<li>" + esc(row) + "</li>"; }).join("");
-      rows.push('<div class="cart-item"><div class="ph ph-photo"><img src="' + (lineStyle === "horizontal-bar" ? "assets/catalog/horizontal-bar.jpg" : "assets/covers/" + esc(lineStyle) + ".webp") + '" alt="" onerror="this.style.visibility=\'hidden\'"></div><div>' +
+      rows.push('<div class="cart-item"><div class="ph cart-photo"><img src="' + esc(cartPhoto(line.options)) + '" alt="" width="112" height="112" onerror="this.onerror=null;this.src=\'' + esc(cartPhotoFallback(line.options)) + '\'"></div><div>' +
         '<h3 style="margin:0"><a href="product-engraved.html?style=' + esc(lineStyle) + '" style="color:var(--ink)">' + esc(lineName) + '</a></h3>' +
         '<ul class="cart-options">' + opts + '</ul>' +
         '<p class="price" style="margin:.35rem 0 0">' + money(linePrice(line.options)).replace(".00", "") + ' <span class="price-status">' + esc(P.statusLabel) + '</span></p>' +

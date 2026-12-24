@@ -74,7 +74,8 @@ function readLines(raw) {
       font: clean(l.font, 10).replace(/[^a-z0-9-]/gi, ""),
       month: /^(1[0-2]|[1-9])$/.test(String(l.birthMonth || "")) ? String(l.birthMonth) : "",
       gift: clean(l.giftMessage, 200),
-      picture: l.design === "picture"
+      picture: l.design === "picture",
+      section: l.section === "men" ? "men" : "women"
     };
   });
   if (pieces > MAX_PIECES) throw new Error("count");
@@ -138,8 +139,8 @@ async function createSession(env, body) {
   const rows = {};
   lines.forEach((l) => {
     const extra = chainExtra(l.style, l.chain) ? l.chain : "";
-    const k = l.style + "|" + l.metal + "|" + extra;
-    rows[k] = rows[k] || { style: l.style, metal: l.metal, chain: extra, qty: 0 }; rows[k].qty += l.qty;
+    const k = l.style + "|" + l.metal + "|" + extra + "|" + l.section;
+    rows[k] = rows[k] || { style: l.style, metal: l.metal, chain: extra, section: l.section, qty: 0 }; rows[k].qty += l.qty;
   });
   let i = 0;
   for (const r of Object.values(rows)) {
@@ -148,6 +149,9 @@ async function createSession(env, body) {
     form.set(`line_items[${i}][price_data][currency]`, "usd");
     form.set(`line_items[${i}][price_data][unit_amount]`, String(cents));
     form.set(`line_items[${i}][price_data][product_data][name]`, STYLE_NAMES[r.style] + ", " + METAL_NAMES[r.metal] + (r.chain ? ", " + r.chain + " chain" : ""));
+    /* Square styled photos, same files the collection and cart use. Stripe
+       shows the first image on Checkout; invoices ignore product images. */
+    form.set(`line_items[${i}][price_data][product_data][images][0]`, SITE + "/assets/styled/sm/" + (r.section === "men" ? "men/" : "") + r.style + ".jpg");
     form.set(`line_items[${i}][quantity]`, String(r.qty));
     i++;
   }
