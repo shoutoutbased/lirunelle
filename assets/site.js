@@ -102,6 +102,7 @@
     /* Real Jeweliful catalog photos where we have them (Ray allowed catalog
        photo use on Dec 24); the rest keep their 3D covers. */
     var styleCatalog = [
+      { id: "name-necklace", name: "Name necklace", cover: "assets/covers/name-necklace.webp", shape: "names", type: "necklaces" },
       { id: "hebrew-name", name: "Hebrew name", cover: "assets/styled/hebrew-name.jpg", photo: "assets/styled/hebrew-name.jpg", shape: "names", type: "necklaces" },
       { id: "heart", name: "Heart", cover: "assets/covers/heart.webp", photo: "assets/styled/heart.jpg", shape: "hearts", type: "necklaces" },
       { id: "heart-pendant", name: "Heart pendant", cover: "assets/covers/heart-pendant.webp", shape: "hearts", type: "necklaces" },
@@ -249,6 +250,7 @@
     };
     var styleNames = {
       "hebrew-name": "Hebrew name necklace",
+      "name-necklace": "Name necklace",
       "horizontal-bar": "Horizontal bar",
       "birthstone-bar": "Horizontal bar with birthstone",
       "vertical-bar": "Vertical bar",
@@ -272,6 +274,7 @@
       /* the tab and shared-link title follow the piece, for ad landing pages */
       if (styleNames[requestedStyle]) document.title = styleNames[requestedStyle] + ", engraved to order · Lirunelle";
       var styleDescs = {
+        "name-necklace": "Your name cut from the metal in a flowing script, with a ring at each end. About 9 to 14 mm tall; the width follows the name, up to about 40 mm.",
         "hebrew-name": "Your name in Hebrew letters, cut from the metal and hung from one loop at the centre. About 10 mm tall; the width follows the name.",
         "horizontal-bar": "A horizontal bar, engraved with a name, hung from two small rings on a fine chain.",
         "birthstone-bar": "A horizontal bar about 38 by 6 mm, engraved with a name, with a small birthstone crystal near one end.",
@@ -310,6 +313,17 @@
       var steps = ["metal", "chainStyle", "chainLength", "font", "name", "giftMessage"];
       if (piece === "birthstone-bar") steps = ["metal", "birthMonth", "chainStyle", "chainLength", "font", "name", "giftMessage"];
       if (piece.indexOf("keychain") >= 0) steps = ["metal", "font", "name", "giftMessage"];
+      if (piece === "name-necklace") {
+        var nn = stepper.querySelector("[data-engrave-input]");
+        if (nn) nn.setAttribute("maxlength", "11");
+      }
+      /* figaro and paperclip cost more at Jeweliful, so they show their extra */
+      if (window.PRICING && window.PRICING.chainExtra) {
+        stepper.querySelectorAll('[data-choice="chainStyle"]').forEach(function (b) {
+          var x = window.PRICING.chainExtra[b.getAttribute("data-value")];
+          if (x && !b.querySelector(".choice-extra")) { var sp = document.createElement("span"); sp.className = "choice-extra"; sp.textContent = " +$" + x; b.appendChild(sp); }
+        });
+      }
       /* keychains are made plated only, so no sterling choice */
       if (window.PRICING && window.PRICING.hasSterling && !window.PRICING.hasSterling(piece)) {
         stepper.querySelectorAll('[data-choice="metal"][data-value="sterling-silver"]').forEach(function (b) { b.remove(); });
@@ -336,6 +350,8 @@
       };
       var titles = { metal: "Metal", birthMonth: "Birth month", chainStyle: "Chain style", chainLength: "Chain length", font: "Font", name: "Name", giftMessage: "Gift message" };
       var fontNumbers = [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,55,56,57,58,59,60];
+      var onlyFonts = window.PRICING && window.PRICING.styleFonts && window.PRICING.styleFonts[piece];
+      if (onlyFonts) fontNumbers = onlyFonts;
       var fontBox = stepper.querySelector("[data-font-choices]");
       var demoName = document.body.getAttribute("data-demo-name") || "Claire";
       if (fontBox && !fontBox.children.length) {
@@ -406,7 +422,7 @@
         var pe = document.querySelector("[data-bar-price]"), PP = window.PRICING;
         if (pe && PP && PP.stylePrices && PP.stylePrices[piece]) {
           var chosen = valueOf("metal");
-          pe.textContent = chosen ? "$" + PP.priceFor(piece, chosen) : "From $" + PP.fromPrice(piece);
+          pe.textContent = chosen ? "$" + PP.priceFor(piece, chosen, valueOf("chainStyle")) : "From $" + PP.fromPrice(piece);
         }
         var viewer = document.querySelector("[data-necklace-viewer]");
         if (!viewer) return;
@@ -546,6 +562,19 @@
       f.addEventListener("submit", function (e) {
         e.preventDefault();
         var n = f.querySelector("[data-form-note]"); if (n) n.hidden = false;
+        /* Picture engraving: a website alone can't attach the file to an
+           email, so this opens the shopper's email app addressed to us and
+           asks them to attach the picture they chose. */
+        if (f.hasAttribute("data-upload-form")) {
+          var co = (window.PRICING && window.PRICING.checkout) || {};
+          var to = /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(co.orderEmail || "") ? co.orderEmail : "";
+          if (!to) return;
+          var file = f.querySelector("[data-upload-input]"), note = f.querySelector("#upload-note");
+          var body = ["Hi Lirunelle,", "", "I'd like this picture engraved on a pendant. I've attached it to this email.",
+            file && file.files && file.files[0] ? "Picture: " + file.files[0].name : "",
+            note && note.value ? "Note: " + note.value : "", "", "Thank you"].filter(function (l, i) { return l !== "" || i === 1 || i === 5; });
+          location.href = "mailto:" + to + "?subject=" + encodeURIComponent("Picture engraving") + "&body=" + encodeURIComponent(body.join("\n"));
+        }
       });
     });
   });

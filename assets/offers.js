@@ -28,7 +28,7 @@
   }
   function cleanOptions(raw) {
     var d = defaultOptions(), o = raw || {};
-    var name = String(o.name || "").trim().slice(0, 10);
+    var name = String(o.name || "").trim().slice(0, o.style === "name-necklace" ? 11 : 10);
     var design = o.design === "picture" ? "picture" : "";
     var font = /^font-(?:[1-9]|[1-3][0-9]|4[0-7]|5[5-9]|60)$/.test(o.font) ? o.font : d.font;
     var metals = { "gold-plated": 1, "rose-gold-plated": 1, "silver-plated": 1, "sterling-silver": 1 };
@@ -93,7 +93,7 @@
     var l = (CO.links || {})[tier] || "";
     return LINK_RE.test(l) ? l : "";
   }
-  function linePrice(o) { return P.priceFor ? P.priceFor(o.style || "horizontal-bar", o.metal) : P.products.engraved.price; }
+  function linePrice(o) { return P.priceFor ? P.priceFor(o.style || "horizontal-bar", o.metal, o.chainStyle) : P.products.engraved.price; }
   var stripeLink = Object.keys(CO.links || {}).some(function (k) { return LINK_RE.test(CO.links[k] || ""); }) ? "set" : "";
   /* Stripe keeps a reference of up to 200 letters, digits, dashes and
      underscores with the payment, so the order's choices travel with it. */

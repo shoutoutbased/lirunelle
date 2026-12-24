@@ -44,11 +44,15 @@ function json(body, status, origin) {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...cors(origin) } });
 }
 const METAL_NAMES = { "gold-plated": "gold plated", "rose-gold-plated": "rose gold plated", "silver-plated": "silver plated", "sterling-silver": "925 sterling silver" };
-function centsFor(style, metal) {
+/* Figaro and paperclip chains cost $10 more at Jeweliful, so they cost $10
+   more here. Keep in step with chainExtra in assets/pricing-config.js. */
+const CHAIN_EXTRA = { figaro: 1000, paperclip: 1000 };
+function chainExtra(style, chain) { return style.includes("keychain") ? 0 : (CHAIN_EXTRA[chain] || 0); }
+function centsFor(style, metal, chain) {
   const p = STYLE_PRICES[style];
   if (!p) return 0;
-  if (metal === "sterling-silver") return p[1] || 0;
-  return p[0];
+  const base = metal === "sterling-silver" ? (p[1] || 0) : p[0];
+  return base ? base + chainExtra(style, chain) : 0;
 }
 function clean(s, max) { return String(s == null ? "" : s).replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, max); }
 
@@ -62,7 +66,7 @@ function readLines(raw) {
     const metal = METALS.includes(l.metal) ? l.metal : null;
     const name = clean(l.name, 12);
     if (!style || !metal || (!name && l.design !== "picture")) throw new Error("line");
-    if (!centsFor(style, metal)) throw new Error("metal");
+    if (!centsFor(style, metal, "cable")) throw new Error("metal");
     return {
       qty, style, metal, name,
       chain: CHAINS.includes(l.chainStyle) ? l.chainStyle : "cable",
@@ -80,7 +84,7 @@ function readLines(raw) {
 /* One discount: the bigger of the multi-buy discount (by piece count) and a
    typed code. Multi-buy codes can't be typed; they come from the count. */
 function pickCode(lines, pieces, typed) {
-  const subtotal = lines.reduce((n, l) => n + l.qty * centsFor(l.style, l.metal), 0);
+  const subtotal = lines.reduce((n, l) => n + l.qty * centsFor(l.style, l.metal, l.chain), 0);
   const save = (code) => (CODES[code] ? subtotal * CODES[code].percent / 100 : 0);
   const auto = pieces >= 3 ? "MULTI20" : pieces >= 2 ? "MULTI15" : "";
   let best = auto;
@@ -111,8 +115,14 @@ async function promotion(env, code) {
   return { id: p.id, coupon: typeof c === "string" ? c : (c && c.id) || "" };
 }
 
+/* The Jeweliful product to order, where it isn't obvious from the style. */
+function skuFor(l) {
+  if (l.style === "hebrew-name") return "Jeweliful NN-CL-HEB";
+  if (l.style === "name-necklace") return l.font === "font-11" ? "Jeweliful NN11" : "Jeweliful NN2";
+  return "";
+}
 function describe(l) {
-  return [l.name || "Picture", l.style.replace(/-/g, " "), l.metal.replace(/-/g, " "), l.chain + " " + l.length + "in", l.font && l.style !== "hebrew-name" ? "Jeweliful catalog font " + l.font.replace("font-", "") : "", l.month ? "month " + l.month : "", l.qty > 1 ? "x" + l.qty : ""].filter(Boolean).join(", ");
+  return [l.name || "Picture", l.style.replace(/-/g, " "), l.metal.replace(/-/g, " "), l.chain + " " + l.length + "in", l.font && l.style !== "hebrew-name" ? "Jeweliful catalog font " + l.font.replace("font-", "") : "", l.month ? "month " + l.month : "", l.qty > 1 ? "x" + l.qty : "", skuFor(l)].filter(Boolean).join(", ");
 }
 
 async function createSession(env, body) {
@@ -125,14 +135,18 @@ async function createSession(env, body) {
   form.set("phone_number_collection[enabled]", "false");
   /* Group lines that share a style and metal, so Stripe shows one row each. */
   const rows = {};
-  lines.forEach((l) => { const k = l.style + "|" + l.metal; rows[k] = rows[k] || { style: l.style, metal: l.metal, qty: 0 }; rows[k].qty += l.qty; });
+  lines.forEach((l) => {
+    const extra = chainExtra(l.style, l.chain) ? l.chain : "";
+    const k = l.style + "|" + l.metal + "|" + extra;
+    rows[k] = rows[k] || { style: l.style, metal: l.metal, chain: extra, qty: 0 }; rows[k].qty += l.qty;
+  });
   let i = 0;
   for (const r of Object.values(rows)) {
-    const cents = centsFor(r.style, r.metal);
+    const cents = centsFor(r.style, r.metal, r.chain);
     if (!cents) throw new Error("price");
     form.set(`line_items[${i}][price_data][currency]`, "usd");
     form.set(`line_items[${i}][price_data][unit_amount]`, String(cents));
-    form.set(`line_items[${i}][price_data][product_data][name]`, STYLE_NAMES[r.style] + ", " + METAL_NAMES[r.metal]);
+    form.set(`line_items[${i}][price_data][product_data][name]`, STYLE_NAMES[r.style] + ", " + METAL_NAMES[r.metal] + (r.chain ? ", " + r.chain + " chain" : ""));
     form.set(`line_items[${i}][quantity]`, String(r.qty));
     i++;
   }

@@ -21,6 +21,10 @@ window.PRICING = {
     sterling:      { label: "925 sterling silver", price: 84 },
     sterlingStone: { label: "925 sterling silver, with birthstone", price: 89 }
   },
+  /* Extra for chains that cost more at Jeweliful (+$10 there). Keychains have no chain. */
+  chainExtra: { figaro: 10, paperclip: 10 },
+  /* Styles Jeweliful makes in only some fonts (catalog numbers). */
+  styleFonts: { "name-necklace": [2, 11] },
   /* Each style's price: [plated, 925 sterling]. null = not made in sterling. */
   stylePrices: {
     "coin-keychain":         [36, null],
@@ -50,7 +54,7 @@ window.PRICING = {
     links: {},
     giftCardLink: "https://buy.stripe.com/4gMdR97GU6290hM2end7q04",
     giftCardPrice: 89,
-    orderEmail: "",
+    orderEmail: "josh@launchharbor.co",   /* Josh chose this as the business email, Dec 24 */
     /* Promotion codes that exist in Stripe. Only one code applies per payment
        (Stripe takes one), and the cart shows the bigger saving. min is the
        order minimum Stripe checks for that code. */
@@ -95,10 +99,11 @@ window.PRICING.tierFor = function (style, metal) {
   var sterling = metal === "sterling-silver";
   return (sterling ? "sterling" : "plated") + (stone ? "Stone" : "");
 };
-window.PRICING.priceFor = function (style, metal) {
-  var p = window.PRICING.stylePrices[style];
-  if (!p) return window.PRICING.tiers[window.PRICING.tierFor(style, metal)].price;
-  return metal === "sterling-silver" && p[1] ? p[1] : p[0];
+window.PRICING.priceFor = function (style, metal, chain) {
+  var P = window.PRICING, p = P.stylePrices[style];
+  var extra = String(style).indexOf("keychain") < 0 ? ((P.chainExtra || {})[chain] || 0) : 0;
+  if (!p) return P.tiers[P.tierFor(style, metal)].price + extra;
+  return (metal === "sterling-silver" && p[1] ? p[1] : p[0]) + extra;
 };
 /* Lowest price for a style, for "From $.." labels. */
 window.PRICING.fromPrice = function (style) {
