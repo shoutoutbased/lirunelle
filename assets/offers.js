@@ -141,6 +141,13 @@
     if (typed) return auto ? { code: auto, save: autoSave, kind: "multi", unknown: typed } : { code: typed, save: 0, kind: "unknown" };
     return auto ? { code: auto, save: autoSave, kind: "multi" } : { code: "", save: 0, kind: "" };
   }
+  function qtyNote(line) {
+    var d = lineDeal(line), c = CODES[d.code];
+    var t = "On the payment page, set Qty to " + line.qty;
+    if (d.save > 0 && c && c.min > 0) return t + ", then tap Apply next to " + esc(d.code) + ".";
+    if (d.save > 0) return t + ". " + esc(d.code) + " is already filled in.";
+    return t + ".";
+  }
   function linePayUrl(line) { return payUrl(line.options, lineDeal(line).code); }
 
   function cart() {
@@ -255,7 +262,7 @@
         '<div class="cart-line-actions"><div class="qty"><button type="button" data-line="' + index + '" data-d="-1" aria-label="Decrease quantity">−</button><span>' + line.qty + '</span><button type="button" data-line="' + index + '" data-d="1" aria-label="Increase quantity">+</button></div>' +
         '<button type="button" class="promo-skip" data-remove-line="' + index + '">Remove</button></div>' +
         (linePayUrl(line) && c.lines.length > 1 ? '<a class="btn btn-primary cart-pay" href="' + esc(linePayUrl(line)) + '">Checkout this piece</a>' : '') +
-        (linePayUrl(line) && line.qty > 1 ? '<p class="small muted" style="margin:.4rem 0 0">On the payment page, set Qty to ' + line.qty + (lineDeal(line).code ? ', then tap Apply next to ' + esc(lineDeal(line).code) : '') + '.</p>' : '') +
+        (linePayUrl(line) && line.qty > 1 ? '<p class="small muted" style="margin:.4rem 0 0">' + qtyNote(line) + '</p>' : '') +
         '</div></div>');
     });
     if (c.gift && C.giftPackaging.enabled) {
