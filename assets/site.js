@@ -310,6 +310,13 @@
       var steps = ["metal", "chainStyle", "chainLength", "font", "name", "giftMessage"];
       if (piece === "birthstone-bar") steps = ["metal", "birthMonth", "chainStyle", "chainLength", "font", "name", "giftMessage"];
       if (piece.indexOf("keychain") >= 0) steps = ["metal", "font", "name", "giftMessage"];
+      /* figaro and paperclip cost more at Jeweliful, so they show their extra */
+      if (window.PRICING && window.PRICING.chainExtra) {
+        stepper.querySelectorAll('[data-choice="chainStyle"]').forEach(function (b) {
+          var x = window.PRICING.chainExtra[b.getAttribute("data-value")];
+          if (x && !b.querySelector(".choice-extra")) { var sp = document.createElement("span"); sp.className = "choice-extra"; sp.textContent = " +$" + x; b.appendChild(sp); }
+        });
+      }
       /* keychains are made plated only, so no sterling choice */
       if (window.PRICING && window.PRICING.hasSterling && !window.PRICING.hasSterling(piece)) {
         stepper.querySelectorAll('[data-choice="metal"][data-value="sterling-silver"]').forEach(function (b) { b.remove(); });
@@ -406,7 +413,7 @@
         var pe = document.querySelector("[data-bar-price]"), PP = window.PRICING;
         if (pe && PP && PP.stylePrices && PP.stylePrices[piece]) {
           var chosen = valueOf("metal");
-          pe.textContent = chosen ? "$" + PP.priceFor(piece, chosen) : "From $" + PP.fromPrice(piece);
+          pe.textContent = chosen ? "$" + PP.priceFor(piece, chosen, valueOf("chainStyle")) : "From $" + PP.fromPrice(piece);
         }
         var viewer = document.querySelector("[data-necklace-viewer]");
         if (!viewer) return;

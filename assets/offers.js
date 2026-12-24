@@ -93,7 +93,7 @@
     var l = (CO.links || {})[tier] || "";
     return LINK_RE.test(l) ? l : "";
   }
-  function linePrice(o) { return P.priceFor ? P.priceFor(o.style || "horizontal-bar", o.metal) : P.products.engraved.price; }
+  function linePrice(o) { return P.priceFor ? P.priceFor(o.style || "horizontal-bar", o.metal, o.chainStyle) : P.products.engraved.price; }
   var stripeLink = Object.keys(CO.links || {}).some(function (k) { return LINK_RE.test(CO.links[k] || ""); }) ? "set" : "";
   /* Stripe keeps a reference of up to 200 letters, digits, dashes and
      underscores with the payment, so the order's choices travel with it. */

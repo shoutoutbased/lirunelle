@@ -165,7 +165,10 @@ function start() {
       if (m[0] === "sterling-silver" && pricing.hasSterling && !pricing.hasSterling(answers.style)) return;
       box.appendChild(option(m[0], m[1], "", dot("", "metal-" + m[2])));
     });
-    if (key === "chainStyle") CHAINS.forEach(function (c) { box.appendChild(option(c[0], c[1], c[2], picture("assets/covers/chain-" + c[0] + ".webp"))); });
+    if (key === "chainStyle") CHAINS.forEach(function (c) {
+      var extra = (pricing.chainExtra || {})[c[0]];
+      box.appendChild(option(c[0], c[1], c[2] + (extra ? ", +$" + extra : ""), picture("assets/covers/chain-" + c[0] + ".webp")));
+    });
     if (key === "chainLength") Object.keys(LENGTH_FALL).forEach(function (l) { box.appendChild(option(l, l + " inches", LENGTH_FALL[l], neckline(+l))); });
     if (key === "font") {
       var list = allFonts || FONT_NUMBERS.slice(0, 8).indexOf(parseInt((answers.font || "font-1").slice(5), 10)) < 0 ? FONT_NUMBERS : FONT_NUMBERS.slice(0, 8);
@@ -240,7 +243,7 @@ function start() {
         maker.querySelector('[data-option="' + k + '"]').value = k === "birthMonth" && answers.style !== "birthstone-bar" ? "" : (answers[k] || "");
       });
       var buy = el("div", "maker-buy");
-      buy.appendChild(el("p", "maker-price", "$" + (pricing.priceFor ? pricing.priceFor(answers.style, answers.metal) : pricing.products.engraved.price)));
+      buy.appendChild(el("p", "maker-price", "$" + (pricing.priceFor ? pricing.priceFor(answers.style, answers.metal, answers.chainStyle) : pricing.products.engraved.price)));
       buy.appendChild(el("p", "maker-ship", "Free US shipping"));
       var add = el("button", "btn btn-primary", "Add to cart"); add.type = "button"; add.setAttribute("data-add-to-cart", "engraved");
       buy.appendChild(add);
