@@ -1,0 +1,11 @@
+name = "lirunelle-checkout"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+# Price IDs are not secret. STRIPE_KEY is set as a secret in the Cloudflare
+# dashboard (or `wrangler secret put STRIPE_KEY`), never in this file.
+[vars]
+PRICE_PLATED = ""
+PRICE_PLATED_STONE = ""
+PRICE_STERLING = ""
+PRICE_STERLING_STONE = ""
