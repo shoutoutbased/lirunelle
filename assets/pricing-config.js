@@ -50,7 +50,7 @@ window.PRICING = {
     links: {},
     giftCardLink: "https://buy.stripe.com/4gMdR97GU6290hM2end7q04",
     giftCardPrice: 89,
-    orderEmail: "",
+    orderEmail: "josh@launchharbor.co",   /* Josh chose this as the business email, Dec 24 */
     /* Promotion codes that exist in Stripe. Only one code applies per payment
        (Stripe takes one), and the cart shows the bigger saving. min is the
        order minimum Stripe checks for that code. */

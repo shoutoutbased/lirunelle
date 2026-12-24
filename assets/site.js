@@ -546,6 +546,19 @@
       f.addEventListener("submit", function (e) {
         e.preventDefault();
         var n = f.querySelector("[data-form-note]"); if (n) n.hidden = false;
+        /* Picture engraving: a website alone can't attach the file to an
+           email, so this opens the shopper's email app addressed to us and
+           asks them to attach the picture they chose. */
+        if (f.hasAttribute("data-upload-form")) {
+          var co = (window.PRICING && window.PRICING.checkout) || {};
+          var to = /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(co.orderEmail || "") ? co.orderEmail : "";
+          if (!to) return;
+          var file = f.querySelector("[data-upload-input]"), note = f.querySelector("#upload-note");
+          var body = ["Hi Lirunelle,", "", "I'd like this picture engraved on a pendant. I've attached it to this email.",
+            file && file.files && file.files[0] ? "Picture: " + file.files[0].name : "",
+            note && note.value ? "Note: " + note.value : "", "", "Thank you"].filter(function (l, i) { return l !== "" || i === 1 || i === 5; });
+          location.href = "mailto:" + to + "?subject=" + encodeURIComponent("Picture engraving") + "&body=" + encodeURIComponent(body.join("\n"));
+        }
       });
     });
   });
