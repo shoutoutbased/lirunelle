@@ -439,6 +439,51 @@
       });
     }
 
+    // Gift card: buy buttons and the redeem form
+    var checkoutCfg = (window.PRICING && window.PRICING.checkout) || {};
+    var giftLink = /^https:\/\/buy\.stripe\.com\/[A-Za-z0-9_]+$/.test(checkoutCfg.giftCardLink || "") ? checkoutCfg.giftCardLink : "";
+    document.querySelectorAll("[data-gift-buy]").forEach(function (a) {
+      if (giftLink) { a.href = giftLink; a.hidden = false; }
+    });
+    document.querySelectorAll("[data-gift-soon]").forEach(function (p) { p.hidden = !!giftLink; });
+    var giftForm = document.querySelector("[data-gift-form]");
+    if (giftForm) {
+      var orderEmail = /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(checkoutCfg.orderEmail || "") ? checkoutCfg.orderEmail : "";
+      var sendBtn = giftForm.querySelector("[data-gift-send]");
+      var giftNote = giftForm.querySelector("[data-gift-note]");
+      if (!orderEmail) {
+        if (sendBtn) sendBtn.disabled = true;
+        if (giftNote) giftNote.textContent = "Gift redemption opens soon.";
+      }
+      giftForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        if (!orderEmail) return;
+        var f = new FormData(giftForm);
+        var font = String(f.get("font") || "").replace(/[^0-9]/g, "");
+        var n = parseInt(font, 10);
+        if (!(n >= 1 && n <= 47) && !(n >= 55 && n <= 60)) {
+          if (giftNote) giftNote.textContent = "Choose a font number from 1 to 47 or 55 to 60.";
+          return;
+        }
+        var lines = [
+          "Gift code: " + f.get("code"),
+          "Style: " + f.get("style"),
+          "Metal: " + f.get("metal"),
+          "Chain: " + f.get("chain") + ", " + f.get("length"),
+          "Font: Font " + n,
+          "Name to engrave: " + f.get("engrave"),
+          "",
+          "Ship to:",
+          f.get("fullname"),
+          f.get("address"),
+          "",
+          "Email: " + f.get("email")
+        ];
+        location.href = "mailto:" + orderEmail + "?subject=" + encodeURIComponent("Gift card choice " + f.get("code")) + "&body=" + encodeURIComponent(lines.join("\n"));
+        if (giftNote) giftNote.textContent = "Your email app should open with your choices. Press Send there to finish.";
+      });
+    }
+
     // Draft forms never submit anywhere
     document.querySelectorAll("form[data-draft-form]").forEach(function (f) {
       f.addEventListener("submit", function (e) {

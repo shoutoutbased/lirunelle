@@ -79,6 +79,25 @@
     if (o.giftMessage) rows.push("Gift message: " + o.giftMessage);
     return rows;
   }
+  /* ---------- Stripe checkout ---------- */
+  var CO = (P && P.checkout) || {};
+  var stripeLink = /^https:\/\/buy\.stripe\.com\/[A-Za-z0-9_]+$/.test(CO.necklaceLink || "") ? CO.necklaceLink : "";
+  /* Stripe keeps a reference of up to 200 letters, digits, dashes and
+     underscores with the payment, so the order's choices travel with it. */
+  function orderRef(o) {
+    o = cleanOptions(o);
+    var clean = function (s) { return String(s || "").replace(/[^A-Za-z0-9]/g, ""); };
+    var parts = [
+      clean(o.style), clean(o.metal.replace("-plated", "")), clean(o.chainStyle),
+      clean(o.chainLength), "F" + clean(String(o.font).replace("font-", "")), clean(o.name)
+    ];
+    if (o.birthMonth) parts.push("M" + clean(o.birthMonth));
+    return parts.join("_").slice(0, 200);
+  }
+  function payUrl(o) {
+    return stripeLink ? stripeLink + "?client_reference_id=" + encodeURIComponent(orderRef(o)) : "";
+  }
+
   function cart() {
     var c = load(CART, null);
     if (!c) c = { engraved: 0, gift: false, lines: [] };
@@ -190,7 +209,10 @@
         '<ul class="cart-options">' + opts + '</ul>' +
         '<p class="price" style="margin:.35rem 0 0">' + money(P.products.engraved.price).replace(".00", "") + ' <span class="price-status">' + esc(P.statusLabel) + '</span></p>' +
         '<div class="cart-line-actions"><div class="qty"><button type="button" data-line="' + index + '" data-d="-1" aria-label="Decrease quantity">−</button><span>' + line.qty + '</span><button type="button" data-line="' + index + '" data-d="1" aria-label="Increase quantity">+</button></div>' +
-        '<button type="button" class="promo-skip" data-remove-line="' + index + '">Remove</button></div></div></div>');
+        '<button type="button" class="promo-skip" data-remove-line="' + index + '">Remove</button></div>' +
+        (stripeLink && c.lines.length > 1 ? '<a class="btn btn-primary cart-pay" href="' + esc(payUrl(line.options)) + '">Checkout this piece</a>' : '') +
+        (stripeLink && line.qty > 1 ? '<p class="small muted" style="margin:.4rem 0 0">Set the quantity to ' + line.qty + ' on the payment page.</p>' : '') +
+        '</div></div>');
     });
     if (c.gift && C.giftPackaging.enabled) {
       rows.push('<div class="cart-item"><div class="ph"><img src="assets/placeholder-giftbox.svg" alt="Placeholder gift box illustration"></div><div>' +
@@ -225,8 +247,25 @@
     if (saved > 0) { dEl.textContent = "\u2212" + money(saved); if (dRow) { dRow.hidden = false; var lab = dRow.querySelector("span"); if (lab) lab.textContent = names.length ? "Discount \u00b7 " + names.join(" + ") : "Discount"; } }
     else { dEl.textContent = "\u2014"; if (dRow) dRow.hidden = true; }
     slot.querySelector("[data-cart-total]").textContent = money(r.total);
+    renderCheckout(r);
 
     renderUpsells(r);
+  }
+
+  function renderCheckout(r) {
+    var main = document.querySelector("[data-checkout-main]");
+    var off = document.querySelector("[data-checkout-off]");
+    var note = document.querySelector("[data-checkout-note]");
+    if (!main || !off || !note) return;
+    var lines = r.c.lines;
+    var live = !!stripeLink && lines.length > 0;
+    main.hidden = !live || lines.length !== 1;
+    off.hidden = live;
+    if (live && lines.length === 1) main.href = payUrl(lines[0].options);
+    if (!stripeLink) note.textContent = "Online ordering is not open yet.";
+    else if (!lines.length) note.textContent = "Your cart is empty.";
+    else if (lines.length === 1) note.textContent = "You'll pay securely on Stripe and type the engraving name once more there, so it's engraved exactly as you want.";
+    else note.textContent = "Each piece checks out on its own for now. Use the Checkout button under each piece.";
   }
 
   function renderUpsells(r) {
