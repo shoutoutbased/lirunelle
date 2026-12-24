@@ -186,6 +186,9 @@ function start() {
       });
       f.addEventListener("submit", function (e) { e.preventDefault(); if (answers.name) forward(); });
       f.appendChild(lab); f.appendChild(input); f.appendChild(go);
+      /* Current offers, shown early. Matches the cart: the multi-buy saving is
+         applied there by itself, and only one discount applies at a time. */
+      f.appendChild(el("p", "maker-offer", "25% off with code GIFT25. Or buy 2 of the same piece and save 15%, or 3 or more and save 20%, applied in the cart. One discount at a time."));
       return f;
     }
     if (key === "giftMessage") {
