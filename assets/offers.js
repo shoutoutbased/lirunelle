@@ -24,12 +24,13 @@
   var prop = '<span class="proposed-tag">proposed</span>';
 
   function defaultOptions() {
-    return { name: "", font: "font-1", metal: "gold-plated", chainStyle: "cable", chainLength: "18", giftMessage: "" };
+    return { name: "", font: "pinyon", metal: "gold-plated", chainStyle: "cable", chainLength: "18", giftMessage: "" };
   }
   function cleanOptions(raw) {
     var d = defaultOptions(), o = raw || {};
     var name = String(o.name || "").trim().slice(0, 10);
-    var font = /^font-([1-9]|[1-4][0-9]|50)$/.test(o.font) ? o.font : d.font;
+    var fonts = { pinyon: 1, bodoni: 1, jost: 1 };
+    var font = fonts[o.font] ? o.font : d.font;
     var metals = { "gold-plated": 1, "rose-gold-plated": 1, "silver-plated": 1, "sterling-silver": 1 };
     var styles = { cable: 1, box: 1, figaro: 1, paperclip: 1 };
     var lengths = { "14": 1, "16": 1, "18": 1, "20": 1, "22": 1, "24": 1 };
@@ -66,10 +67,10 @@
     o = cleanOptions(o);
     var metal = { "gold-plated": "Gold plated", "rose-gold-plated": "Rose gold plated", "silver-plated": "Silver plated", "sterling-silver": "925 sterling silver" };
     var style = { cable: "Cable", box: "Box", figaro: "Figaro", paperclip: "Paperclip" };
-    var fontNum = String(o.font || "font-1").replace("font-", "");
+    var fontName = { pinyon: "Pinyon Script", bodoni: "Bodoni", jost: "Jost" };
     var rows = [
       "Name: " + (o.name || "—"),
-      "Font: Font " + fontNum,
+      "Font: " + (fontName[o.font] || o.font),
       "Metal: " + (metal[o.metal] || o.metal),
       "Chain: " + (style[o.chainStyle] || o.chainStyle) + ", " + o.chainLength + " inches"
     ];

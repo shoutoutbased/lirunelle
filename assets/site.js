@@ -108,20 +108,9 @@
         chainLength: { "14": "14 inches", "16": "16 inches", "18": "18 inches", "20": "20 inches", "22": "22 inches", "24": "24 inches" }
       };
       var titles = { metal: "Metal", chainStyle: "Chain style", chainLength: "Chain length", font: "Font", name: "Name", giftMessage: "Gift message" };
+      var fontNames = { pinyon: "Pinyon Script", bodoni: "Bodoni", jost: "Jost" };
       var current = "metal";
       var finished = false;
-      var fontBox = stepper.querySelector("[data-font-choices]");
-      if (fontBox && !fontBox.children.length) {
-        for (var i = 1; i <= 50; i++) {
-          var fontBtn = document.createElement("button");
-          fontBtn.type = "button";
-          fontBtn.className = "choice-option";
-          fontBtn.setAttribute("data-choice", "font");
-          fontBtn.setAttribute("data-value", "font-" + i);
-          fontBtn.textContent = "Font " + i;
-          fontBox.appendChild(fontBtn);
-        }
-      }
       var valueOf = function (key) {
         var el = stepper.querySelector('[data-option="' + key + '"]');
         return el ? String(el.value || "").trim() : "";
@@ -133,7 +122,7 @@
       var displayOf = function (key) {
         var value = valueOf(key);
         if (!value) return "";
-        if (key === "font") return "Font " + value.replace("font-", "");
+        if (key === "font") return fontNames[value] || value;
         if (key === "chainLength") return value + " inches";
         if (labels[key]) return labels[key][value] || value;
         return value;
@@ -158,6 +147,29 @@
         summary.hidden = !rows.length;
         var buy = document.querySelector("[data-buy-row]");
         if (buy) buy.hidden = !finished;
+        stepper.querySelectorAll("[data-choice]").forEach(function (btn) {
+          var key = btn.getAttribute("data-choice");
+          btn.setAttribute("aria-pressed", valueOf(key) === btn.getAttribute("data-value") ? "true" : "false");
+        });
+        syncPreview();
+      };
+      var syncPreview = function () {
+        var viewer = document.querySelector("[data-necklace-viewer]");
+        if (!viewer) return;
+        var detail = {
+          metal: valueOf("metal") || "gold-plated",
+          chainStyle: valueOf("chainStyle") || "cable",
+          chainLength: valueOf("chainLength") || "18",
+          font: valueOf("font") || "pinyon",
+          name: valueOf("name")
+        };
+        viewer.setAttribute("data-metal", detail.metal);
+        viewer.setAttribute("data-chain", detail.chainStyle);
+        viewer.setAttribute("data-length", detail.chainLength);
+        viewer.setAttribute("data-font", detail.font);
+        viewer.setAttribute("data-typed-name", detail.name);
+        if (window.LirunelleNecklace) window.LirunelleNecklace.update(detail);
+        else viewer.dispatchEvent(new Event("necklace:update"));
       };
       var goNext = function (key) {
         var idx = steps.indexOf(key);
@@ -201,6 +213,7 @@
         input.addEventListener("input", function () {
           if (max && input.value.length > max) input.value = input.value.slice(0, max);
           if (count && max) count.textContent = input.value.length + " / " + max + " characters";
+          syncPreview();
         });
       }
       render();
