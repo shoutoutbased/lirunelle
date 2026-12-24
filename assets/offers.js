@@ -104,10 +104,10 @@
     var c = cart();
     var rows = [];
     [["pendant", "Lab-Grown Diamond Pendant", "product-pendant.html", "assets/solitaire.svg", "Solitaire · four-prong setting"],
-     ["engraved", "Personalized Engraved Necklace", "product-engraved.html", "assets/bar.svg", "Engraved bar"]].forEach(function (p) {
+     ["engraved", "Personalized Engraved Necklace", "product-engraved.html", "assets/engraved-gold.jpg", "Engraved bar"]].forEach(function (p) {
       var q = c[p[0]];
       if (!q) return;
-      rows.push('<div class="cart-item"><div class="ph"><img src="' + p[3] + '" alt=""></div><div>' +
+      rows.push('<div class="cart-item"><div class="ph' + (p[0] === "engraved" ? " ph-photo" : "") + '"><img src="' + p[3] + '" alt=""></div><div>' +
         '<h3 style="margin:0"><a href="' + p[2] + '" style="color:var(--ink)">' + p[1] + '</a></h3>' +
         '<p class="small muted" style="margin:.2rem 0">' + p[4] + '</p>' +
         '<p class="price" style="margin:0">' + money(P.products[p[0]].price).replace(".00", "") + ' <span class="price-status">' + esc(P.statusLabel) + '</span></p>' +
@@ -158,7 +158,7 @@
     // Bundle nudge: only when the cart has a pendant but no engraved necklace, and the bundle can still apply.
     if (C.bogo.enabled && c.pendant > 0 && !c.engraved && r.bogoStatus !== "expired") {
       html.push('<div class="moment moment-bundle"><p class="eyebrow">Complete the pair</p>' +
-        '<div class="upsell-card"><div class="ph"><img src="assets/bar.svg" alt=""></div><div><b>Personalized Engraved Necklace</b>' +
+        '<div class="upsell-card"><div class="ph ph-photo"><img src="assets/engraved-gold.jpg" alt=""></div><div><b>Personalized Engraved Necklace</b>' +
         '<p class="small muted" style="margin:.2rem 0">' + money(P.products.engraved.price).replace(".00", "") + ' · ' + C.bogo.percent + '% off with your pendant</p></div>' +
         '<button type="button" class="btn btn-outline" data-add="engraved">Add</button></div></div>');
     }
@@ -193,7 +193,7 @@
       var other = key === "pendant" ? "engraved" : "pendant";
       var o = P.products[other];
       up.innerHTML = '<div class="pair"><p class="eyebrow">Pairs well with</p><a class="pair-row" href="product-' + other + '.html">' +
-        '<span class="ph"><img src="assets/' + (other === "pendant" ? "solitaire" : "bar") + '.svg" alt=""></span>' +
+        '<span class="ph' + (other === "engraved" ? " ph-photo" : "") + '"><img src="' + (other === "pendant" ? "assets/solitaire.svg" : "assets/engraved-gold.jpg") + '" alt=""></span>' +
         '<span class="pair-name">' + esc(o.name) + '</span><span class="pair-price">' + money(o.price).replace(".00", "") + '</span></a></div>';
     }
   }
