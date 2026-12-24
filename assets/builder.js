@@ -360,6 +360,7 @@ function start() {
     invite.hidden = !!step;
     if (!step) { answers = {}; at = 0; drawLook(true); parade(); return; }
     if (stage) stage.mode("pose");
+    drawLook(false);
     draw(true);
   }
   /* The next question that still needs an answer, or the summary. */
@@ -445,11 +446,13 @@ function start() {
 
   var saved = history.state && history.state.maker ? history.state : null;
   if (saved) answers = Object.assign({}, saved.answers);
+  var startInBuilder = !saved && location.hash === "#create";
+  if (startInBuilder) step = "name";
   ensureFont(lookNow().font).then(function () {
-    stage = createStage(stageBox, { state: lookNow(), mode: saved ? "pose" : "show" });
+    stage = createStage(stageBox, { state: lookNow(), mode: saved || startInBuilder ? "pose" : "show" });
     if (!stage) showFallback(stageBox, lookNow().style);
     if (saved) open(saved.maker, "history");
-    else if (location.hash === "#create") open("name", "replace");
+    else if (startInBuilder) open("name", "replace");
     else parade();
     maker.classList.add("is-ready");
   });
