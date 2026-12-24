@@ -687,3 +687,15 @@ body.section-men .viewer-stage{background:#fff}
 .shop-tile p{margin:.1rem 0}
 
 .btn[hidden],[data-checkout-off][hidden],[data-checkout-main][hidden],[data-gift-buy][hidden]{display:none !important}
+
+/* Styles page: cleaner cards with real photos (Dec 24) */
+.style-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:1.4rem 1rem}
+@media (min-width:900px){.style-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:2rem 1.4rem}}
+.style-card{border-radius:6px;box-shadow:none;background:transparent}
+.style-card img{border-radius:6px;background:#fff;transition:transform .4s ease}
+.style-card.is-photo img{object-fit:cover;background:#f6efe3}
+.style-card:hover img{transform:scale(1.02)}
+.style-card .card-body{border-top:0;margin-top:.7rem;padding:0;align-items:baseline}
+.style-card .card-body h3{font-size:1.05rem;font-weight:400;letter-spacing:.01em}
+.style-card .card-body .price{margin:0;font-size:.9rem;color:var(--muted)}
+.collection-section > .eyebrow{margin-bottom:1rem}
