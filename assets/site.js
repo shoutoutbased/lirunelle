@@ -71,14 +71,24 @@
     });
 
     // Personalization preview (mock)
+    var fontSelect = document.querySelector("[data-font-select]");
+    if (fontSelect && !fontSelect.options.length) {
+      for (var i = 1; i <= 50; i++) {
+        var opt = document.createElement("option");
+        opt.value = "font-" + i;
+        opt.textContent = "Font " + i;
+        fontSelect.appendChild(opt);
+      }
+    }
     var input = document.querySelector("[data-engrave-input]");
     if (input) {
       var prev = document.querySelector("[data-engrave-preview]");
       var count = document.querySelector("[data-char-count]");
       var max = parseInt(input.getAttribute("maxlength") || "0", 10);
       var update = function () {
-        if (prev) prev.textContent = input.value.trim() || "Your engraving";
-        if (count && max) count.textContent = input.value.length + " / " + max + " characters ";
+        if (input.value.length > max && max) input.value = input.value.slice(0, max);
+        if (prev) prev.textContent = input.value.trim() || "Your name";
+        if (count && max) count.textContent = input.value.length + " / " + max + " characters";
       };
       input.addEventListener("input", update); update();
     }

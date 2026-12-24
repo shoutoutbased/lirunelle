@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="assets/styles.css">
 <script src="assets/themes.js"></script>
 <link rel="stylesheet" href="assets/promo.css">
-<link rel="stylesheet" href="assets/maison.css?v=cutout1">
+<link rel="stylesheet" href="assets/maison.css?v=options1">
 <script src="assets/site.js"></script>
 <script src="assets/pricing-config.js"></script>
 <script src="assets/promo-config.js"></script>
@@ -49,15 +49,52 @@
       <p class="eyebrow">Nº 01 · Personalization</p>
       <h1>Personalized Engraved Necklace</h1>
       <p class="price" data-price="engraved"></p>
-      <p class="product-desc">A horizontal bar, engraved with a name, hung from two small rings on a fine cable chain.</p>
+      <p class="product-desc">A horizontal bar, engraved with a name, hung from two small rings on a fine chain.</p>
 
-      <div class="personalize">
+      <div class="personalize" data-product-options>
         <div class="field">
-          <label for="engrave">Your engraving</label>
-          <input id="engrave" type="text" placeholder="Name, initials or short message" data-engrave-input autocomplete="off">
+          <label for="engrave">Name</label>
+          <input id="engrave" type="text" maxlength="10" placeholder="Up to 10 characters" data-engrave-input data-option="name" autocomplete="off">
+          <p class="char-count" data-char-count>0 / 10 characters</p>
         </div>
-        <div class="engrave-preview" data-engrave-preview aria-live="polite">Your engraving</div>
-        <p class="small muted" style="margin:.7rem 0 0">See your engraving on the bar as you type.</p>
+        <div class="engrave-preview" data-engrave-preview aria-live="polite">Your name</div>
+        <div class="field">
+          <label for="font">Font</label>
+          <select id="font" data-option="font" data-font-select></select>
+        </div>
+        <div class="field">
+          <label for="metal">Metal</label>
+          <select id="metal" data-option="metal">
+            <option value="gold-plated">Gold plated</option>
+            <option value="rose-gold-plated">Rose gold plated</option>
+            <option value="silver-plated">Silver plated</option>
+            <option value="sterling-silver">925 sterling silver</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="chain-style">Chain style</label>
+          <select id="chain-style" data-option="chainStyle">
+            <option value="cable">Cable</option>
+            <option value="box">Box</option>
+            <option value="figaro">Figaro</option>
+            <option value="paperclip">Paperclip</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="chain-length">Chain length</label>
+          <select id="chain-length" data-option="chainLength">
+            <option value="14">14 inches</option>
+            <option value="16">16 inches</option>
+            <option value="18" selected>18 inches</option>
+            <option value="20">20 inches</option>
+            <option value="22">22 inches</option>
+            <option value="24">24 inches</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="gift-message">Gift message <span class="muted">(optional)</span></label>
+          <textarea id="gift-message" rows="3" data-option="giftMessage" placeholder="Printed on a gift card at no extra cost"></textarea>
+        </div>
       </div>
 
       <div class="buy-row">
@@ -71,7 +108,11 @@
         <details open><summary>Details</summary>
           <table class="spec-table" style="margin-top:.2rem">
             <tr><th>Style</th><td>Horizontal bar, hung from two small rings</td></tr>
-            <tr><th>Chain</th><td>Fine cable chain</td></tr>
+            <tr><th>Name</th><td>Up to 10 characters</td></tr>
+            <tr><th>Font</th><td>Font 1 through Font 50</td></tr>
+            <tr><th>Metal</th><td>Gold plated, rose gold plated, silver plated, or 925 sterling silver</td></tr>
+            <tr><th>Chain</th><td>Cable, box, figaro, or paperclip · 14 to 24 inches</td></tr>
+            <tr><th>Gift message</th><td>Optional, printed on a gift card</td></tr>
           </table></details>
         <details><summary>Shipping</summary><p>See <a href="shipping.html" style="text-decoration:underline">Shipping</a>.</p></details>
         <details><summary>Returns</summary><p>See <a href="returns.html" style="text-decoration:underline">Returns</a>.</p></details>

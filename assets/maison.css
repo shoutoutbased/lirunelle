@@ -11,19 +11,19 @@
 
 :root{
   --ivory:#f5f2ec; --paper:#faf8f4; --stone:#e9e3d8; --stone-2:#dcd4c6;
-  --ink:#121110; --ink-2:#2a2724; --muted:#6f685f; --line:#d6cfc2; --line-dark:#bdb4a5;
+  --ink:#121110; --ink-2:#2a2724; --muted:#4e4943; --line:#d6cfc2; --line-dark:#bdb4a5;
   --gold:#a98a5b;
   --serif:"Bodoni Moda","Didot","Bodoni 72",Georgia,serif;
   --sans:"Jost","Helvetica Neue",Arial,sans-serif;
   --bg:var(--ivory) !important; --surface:var(--paper) !important; --ink:#121110 !important;
-  --muted:#6f685f !important; --accent:var(--ink) !important; --accent-dark:#000 !important;
+  --muted:#4e4943 !important; --accent:var(--ink) !important; --accent-dark:#000 !important;
   --accent-soft:var(--stone) !important; --gold:#a98a5b !important; --line:#d6cfc2 !important;
   --hero-from:var(--ivory) !important; --hero-to:var(--ivory) !important;
   --radius:0px; --shadow:none;
 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--ivory);color:var(--ink);font-family:var(--sans);font-weight:300;font-size:16px;line-height:1.6;letter-spacing:.01em}
+body{margin:0;background:var(--ivory);color:var(--ink);font-family:var(--sans);font-weight:400;font-size:16px;line-height:1.65;letter-spacing:.01em}
 h1,h2,h3{font-family:var(--serif);font-weight:400;letter-spacing:-.005em;line-height:1.05;margin:0 0 .6em}
 h1{font-size:clamp(2.6rem,11vw,4.4rem)}
 h2{font-size:clamp(2rem,7.5vw,3.2rem)}
@@ -200,7 +200,11 @@ section{padding:4.2rem 0}
 .buy-row{display:grid;gap:.7rem;margin-top:1.6rem}
 .checkout-note{font-size:.74rem;color:var(--muted);margin:.8rem 0 0;letter-spacing:.02em}
 .personalize{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:1.4rem 0;margin:1.6rem 0}
-.engrave-preview{margin-top:1rem;background:var(--stone);padding:2.2rem 1rem;text-align:center;font-family:"Pinyon Script",cursive;font-size:2.6rem;color:#6e4a2c;border:0;border-radius:0}
+.engrave-preview{margin-top:1rem;background:var(--stone);padding:1.4rem 1rem;text-align:center;font-family:var(--sans);font-size:1.15rem;letter-spacing:.04em;color:var(--ink);border:0;border-radius:0}
+.personalize .field + .field,.personalize .engrave-preview + .field{margin-top:1.25rem}
+.personalize textarea{resize:vertical;min-height:4.5rem}
+.cart-options{margin:.35rem 0 0;padding:0;list-style:none;color:var(--ink-2);font-size:.9rem}
+.cart-options li{margin:.1rem 0}
 .char-count{font-size:.7rem;color:var(--muted);margin-top:.4rem}
 .details{margin-top:2.2rem;border-top:1px solid var(--ink)}
 .details details{border-bottom:1px solid var(--line);padding:.2rem 0}
@@ -274,7 +278,7 @@ section{padding:4.2rem 0}
 .gift-pick.opened::after{color:var(--ivory)}
 .promo-skip{color:var(--muted);font-size:.66rem;letter-spacing:.22em;text-transform:uppercase;text-decoration:none;border-bottom:1px solid var(--line-dark);padding:.2rem 0}
 .reveal-heart{display:none}
-.welcome-email-form{display:grid;gap:.9rem;margin:1.2rem 0 .8rem}
+.welcome-email-form{display:grid;gap:.9rem;margin:1.2rem auto .8rem;max-width:22rem;width:100%}
 .welcome-email-form input,.email-form input{width:100%;font:inherit;padding:.9rem .2rem;border:0;border-bottom:1px solid var(--ink);border-radius:0;background:transparent;color:var(--ink);text-align:center;letter-spacing:.06em}
 .welcome-email-form input:focus,.email-form input:focus{outline:none}
 .offer-code{border:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);border-radius:0;padding:.7rem 1rem;font-size:.72rem;letter-spacing:.2em;text-transform:uppercase}
@@ -419,8 +423,31 @@ html,body{overflow-x:clip}
 }
 .personalize .field label{margin-bottom:.9rem}
 .personalize .field input{padding:1.05rem 0}
-.engrave-preview{margin-top:1.5rem;padding:2.6rem 1.2rem}
+.engrave-preview{margin-top:1.5rem;padding:1.5rem 1.2rem}
 .personalize .small{margin-top:1rem !important}
 .buy-row{gap:1rem;margin-top:2.2rem}
 .product-info .price{margin:.45rem 0 1.5rem}
 .product-desc{margin-bottom:.4rem;line-height:1.7}
+
+/* ---------- readability: clearer type, still quiet ---------- */
+.eyebrow,.announce,.draft-note,.hero-kicker,.countdown-title,.countdown-units span,
+.section-rule,.crumb,.option-group label,.field label,.details summary,.spec-table th,
+.footer-grid h3,.footer-bottom,.offer-strip,.promo-skip,.offer-code,.upsell-card .btn,
+.summary-row.offer-line.applied,.nav-links a,.cart-link,.menu-btn,.btn,.link-line,
+.art-note,.hero-stage .stage-no,.hero-stage .stage-cap,.statement .sig{
+  font-size:.8rem;
+  letter-spacing:.12em;
+  font-weight:500;
+}
+.btn{font-size:.82rem;letter-spacing:.12em;font-weight:500}
+.nav-links a,.cart-link,.menu-btn{font-size:.8rem;letter-spacing:.12em;font-weight:500}
+.brand{letter-spacing:.16em;padding-left:.16em}
+.welcome-card::before{font-size:.92rem;letter-spacing:.16em;padding-left:.16em;font-weight:400}
+.welcome-close{font-weight:400}
+.welcome-card .muted,.welcome-card .small,.details p,.product-desc,.hero-stage .stage-cap{color:var(--ink-2)}
+.spec-table th,.spec-table td{font-weight:400}
+.footer-grid h3{color:#d2cbc0}
+.footer-bottom{color:#c4bdb2}
+.footer-mark{letter-spacing:.12em;padding-left:.12em}
+.hero-kicker{letter-spacing:.14em}
+.small{font-size:.9rem}
