@@ -29,7 +29,7 @@
 <link rel="stylesheet" href="assets/maison.css?v=soft9">
 <script src="assets/hebrew-input.js?v=1"></script>
 <script src="assets/pixels.js?v=1"></script>
-<script src="assets/site.js?v=15"></script>
+<script src="assets/site.js?v=17"></script>
 <script src="assets/pricing-config.js?v=11"></script>
 <script src="assets/promo-config.js?v=3"></script>
 <script src="assets/promo.js?v=2"></script>
@@ -95,8 +95,18 @@
 
       <div class="personalize" data-product-options data-stepper>
         <ol class="choice-summary" data-choice-summary hidden></ol>
-        <div class="choice-step" data-step="metal">
+        <div class="choice-step" data-step="name">
           <p class="choice-kicker" data-step-kicker>1 of 6</p>
+          <h2 class="choice-title">Name</h2>
+          <div class="name-field">
+            <label for="engrave">Your name, up to 10 characters</label>
+            <input id="engrave" type="text" maxlength="10" placeholder="Your name" data-engrave-input data-option="name" autocomplete="off">
+            <p class="char-count" data-char-count>0 / 10 characters</p>
+          </div>
+          <button type="button" class="btn btn-primary" data-step-continue="name">Continue</button>
+        </div>
+        <div class="choice-step" data-step="metal" hidden>
+          <p class="choice-kicker">Metal</p>
           <h2 class="choice-title">Metal</h2>
           <div class="choice-table choice-table-2" role="list">
             <button type="button" class="choice-option" data-choice="metal" data-value="gold-plated" aria-pressed="false"><span class="swatch swatch-gold" aria-hidden="true"></span>Gold plated</button>
@@ -149,16 +159,6 @@
           <p class="choice-kicker">Font</p>
           <h2 class="choice-title">Font</h2>
           <div class="font-grid" role="list" data-font-choices></div>
-        </div>
-        <div class="choice-step" data-step="name" hidden>
-          <p class="choice-kicker">Name</p>
-          <h2 class="choice-title">Name</h2>
-          <div class="name-field">
-            <label for="engrave">Your name, up to 10 characters</label>
-            <input id="engrave" type="text" maxlength="10" placeholder="Your name" data-engrave-input data-option="name" autocomplete="off">
-            <p class="char-count" data-char-count>0 / 10 characters</p>
-          </div>
-          <button type="button" class="btn btn-primary" data-step-continue="name">Continue</button>
         </div>
         <div class="choice-step" data-step="giftMessage" hidden>
           <p class="choice-kicker">Gift message</p>

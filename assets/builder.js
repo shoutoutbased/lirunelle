@@ -40,17 +40,21 @@ function start() {
   var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   var MONTH_HEX = ["#a3102f", "#8a4fd0", "#86d3ec", "#f4f7fa", "#0f9a55", "#e2d0f2", "#d3122e", "#93c83c", "#1c4fcb", "#ee86b2", "#f5a51c", "#27a9dc"];
 
-  var answers = {}, step = "", busy = false, allFonts = false, stage = null;
+  var answers = {}, step = "", busy = false, allFonts = false, stage = null, resume = "";
 
   function noun() { return NOUN[answers.style] || (SHAPES[answers.shape] || SHAPES.bar).noun; }
-  /* What is asked depends on what came before. */
+  /* What is asked depends on what came before. The name is always first. */
   function path() {
-    var list = ["shape", "style"];
+    var list = ["name", "shape", "style"];
     if (answers.style === "birthstone-bar" || answers.style === "name-birthstone") list.push("birthMonth");
     /* comes on a cable chain only */
-    if (answers.style === "name-birthstone") return list.concat(["metal", "name", "font", "chainLength", "giftMessage", "review"]);
-    if (answers.style === "hebrew-name") return list.concat(["metal", "name", "chainStyle", "chainLength", "giftMessage", "review"]);
-    return list.concat(["metal", "name", "font", "chainStyle", "chainLength", "giftMessage", "review"]);
+    if (answers.style === "name-birthstone") return list.concat(["metal", "font", "chainLength", "giftMessage", "review"]);
+    if (answers.style === "hebrew-name") return list.concat(["metal", "chainStyle", "chainLength", "giftMessage", "review"]);
+    return list.concat(["metal", "font", "chainStyle", "chainLength", "giftMessage", "review"]);
+  }
+  function nameLimit() { return answers.style === "name-necklace" || !answers.style ? 11 : 10; }
+  function hebrewNameReady() {
+    return !!(window.LirunelleHebrew && window.LirunelleHebrew.letters(answers.name));
   }
   function isPriced(style) { return priced.indexOf(style) >= 0; }
   function kindOf(style) {
@@ -80,7 +84,7 @@ function start() {
       style: answers.shape ? SHAPES[answers.shape].ask : "",
       birthMonth: "Whose birth month is it?",
       metal: "Which metal for your " + n + "?",
-      name: "What name goes on your " + n + "?",
+      name: answers.style ? "What name goes on your " + n + "?" : "What name goes on your necklace?",
       font: "How should " + (answers.name || "it") + " be written?",
       chainStyle: "Which chain should hold your " + n + "?",
       chainLength: "Where should your " + n + " sit?",
@@ -194,7 +198,8 @@ function start() {
     if (key === "name") {
       var f = el("form", "maker-form"), id = "maker-name";
       var lab = el("label", "", "Up to 10 characters"); lab.htmlFor = id;
-      var input = el("input"); input.id = id; input.type = "text"; input.dir = "auto"; input.maxLength = answers.style === "name-necklace" ? 11 : 10; input.autocomplete = "off"; input.placeholder = "Type a name"; input.value = answers.name || "";
+      var input = el("input"); input.id = id; input.type = "text"; input.dir = "auto"; input.maxLength = nameLimit(); input.autocomplete = "off"; input.placeholder = "Type a name"; input.value = answers.name || "";
+      if (!answers.style) lab.textContent = "Up to 11 characters";
       var go = el("button", "btn btn-primary", "Continue"); go.type = "submit"; go.disabled = !input.value.trim();
       var wait = 0;
       input.addEventListener("input", function () {
@@ -314,6 +319,7 @@ function start() {
   }
   function open(key, how) {
     step = key || "";
+    if (!step) resume = "";
     if (how !== "history") remember(how === "replace");
     maker.classList.toggle("is-building", !!step);
     panel.hidden = !step;
@@ -326,12 +332,13 @@ function start() {
   function forward() {
     var steps = path(), i = steps.indexOf(step), next = "review", k;
     for (k = i + 1; k < steps.length; k++) if (steps[k] === "review" || answers[steps[k]] === undefined || answers[steps[k]] === "" && steps[k] !== "giftMessage") { next = steps[k]; break; }
+    resume = "";
     open(next);
   }
 
   maker.addEventListener("click", function (e) {
-    if (e.target.closest("[data-maker-start]")) { open("shape"); return; }
-    if (!step && e.target.closest("[data-maker-stage]") && !(stage && stage.wasDragged())) { open("shape"); return; }
+    if (e.target.closest("[data-maker-start]")) { open("name"); return; }
+    if (!step && e.target.closest("[data-maker-stage]") && !(stage && stage.wasDragged())) { open("name"); return; }
     if (busy) return;
     var pick = e.target.closest("[data-pick]");
     if (pick) {
@@ -343,18 +350,25 @@ function start() {
       if (key === "style" && value === "hebrew-name") answers.font = "font-1";
       if (key === "style" && value === "name-necklace" && ["font-2", "font-11"].indexOf(answers.font) < 0) answers.font = "font-2";
       answers[key] = value;
+      if (key === "style" && value !== "name-necklace" && answers.name && answers.name.length > 10) answers.name = answers.name.slice(0, 10);
       panel.querySelectorAll("[data-pick]").forEach(function (b) { b.setAttribute("aria-pressed", String(b === pick)); });
       drawLook(true);
       busy = true;
-      setTimeout(function () { busy = false; forward(); }, 520);
+      setTimeout(function () {
+        busy = false;
+        /* Hebrew pieces are cut in Hebrew letters, so ask for the name again if needed */
+        if (answers.style === "hebrew-name" && !hebrewNameReady()) { answers.name = ""; resume = "style"; open("name"); return; }
+        forward();
+      }, 520);
       return;
     }
     var go = e.target.closest("[data-go]");
-    if (go) { open(go.getAttribute("data-go")); return; }
+    if (go) { resume = step; open(go.getAttribute("data-go")); return; }
     var swap = e.target.closest("[data-swap]");
     if (swap) { answers.style = swap.getAttribute("data-swap"); delete answers.birthMonth; if (answers.style === "hebrew-name") answers.font = "font-1"; drawLook(true); open("review", "replace"); return; }
     if (e.target.closest("[data-more]")) { allFonts = true; var seen = panel.querySelectorAll("[data-pick]").length; draw(false); panel.querySelectorAll("[data-pick]")[seen].focus({ preventScroll: true }); return; }
     if (e.target.closest("[data-back]")) {
+      if (resume) { var backTo = resume; resume = ""; open(backTo); return; }
       var steps = path(), i = steps.indexOf(step);
       if (i > 0) open(steps[i - 1]); else open("");
     }
@@ -363,9 +377,10 @@ function start() {
     var s = e.state || {};
     if (busy) return;
     if (!s.maker) { if (step) open("", "history"); return; }
-    if (!answers.shape) answers = Object.assign({}, s.answers);
-    var to = path().indexOf(s.maker) >= 0 ? s.maker : "shape";
+    if (!answers.name) answers = Object.assign({}, s.answers);
+    var to = path().indexOf(s.maker) >= 0 ? s.maker : "name";
     if (to === "style" && !answers.shape) to = "shape";
+    if (to !== "name" && !answers.name) to = "name";
     drawLook(false);
     open(to, "history");
   });
@@ -378,7 +393,7 @@ function start() {
     stage = createStage(stageBox, { state: lookNow(), mode: saved ? "pose" : "show" });
     if (!stage) showFallback(stageBox, lookNow().style);
     if (saved) open(saved.maker, "history");
-    else if (location.hash === "#create") open("shape", "replace");
+    else if (location.hash === "#create") open("name", "replace");
     else parade();
     maker.classList.add("is-ready");
   });

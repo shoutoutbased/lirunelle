@@ -314,15 +314,15 @@
     var stepper = document.querySelector("[data-stepper]");
     if (stepper) {
       var piece = document.body.getAttribute("data-style") || "horizontal-bar";
-      var steps = ["metal", "chainStyle", "chainLength", "font", "name", "giftMessage"];
-      if (piece === "birthstone-bar") steps = ["metal", "birthMonth", "chainStyle", "chainLength", "font", "name", "giftMessage"];
+      var steps = ["name", "metal", "chainStyle", "chainLength", "font", "giftMessage"];
+      if (piece === "birthstone-bar") steps = ["name", "metal", "birthMonth", "chainStyle", "chainLength", "font", "giftMessage"];
       /* Jeweliful makes this one on a cable chain only */
       if (piece === "name-birthstone") {
-        steps = ["metal", "birthMonth", "chainLength", "font", "name", "giftMessage"];
+        steps = ["name", "metal", "birthMonth", "chainLength", "font", "giftMessage"];
         var cs = document.querySelector('[data-option="chainStyle"]');
         if (cs) cs.value = "cable";
       }
-      if (piece.indexOf("keychain") >= 0) steps = ["metal", "font", "name", "giftMessage"];
+      if (piece.indexOf("keychain") >= 0) steps = ["name", "metal", "font", "giftMessage"];
       if (piece === "name-necklace") {
         var nn = stepper.querySelector("[data-engrave-input]");
         if (nn) nn.setAttribute("maxlength", "11");
@@ -340,7 +340,7 @@
       }
       /* Hebrew names use Jeweliful's Hebrew lettering, so there is no font step */
       if (piece === "hebrew-name") {
-        steps = ["metal", "chainStyle", "chainLength", "name", "giftMessage"];
+        steps = ["name", "metal", "chainStyle", "chainLength", "giftMessage"];
         var hf = document.querySelector('[data-option="font"]');
         if (hf) hf.value = "font-1";
         var hn = stepper.querySelector("[data-engrave-input]");
@@ -376,7 +376,7 @@
           fontBox.appendChild(fontBtn);
         });
       }
-      var current = "metal";
+      var current = "name";
       var finished = false;
       var valueOf = function (key) {
         var el = stepper.querySelector('[data-option="' + key + '"]');
