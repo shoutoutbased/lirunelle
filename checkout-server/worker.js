@@ -112,7 +112,7 @@ async function promotion(env, code) {
 }
 
 function describe(l) {
-  return [l.name || "Picture", l.style.replace(/-/g, " "), l.metal.replace(/-/g, " "), l.chain + " " + l.length + "in", l.font ? "font " + l.font.replace("font-", "") : "", l.month ? "month " + l.month : "", l.qty > 1 ? "x" + l.qty : ""].filter(Boolean).join(", ");
+  return [l.name || "Picture", l.style.replace(/-/g, " "), l.metal.replace(/-/g, " "), l.chain + " " + l.length + "in", l.font && l.style !== "hebrew-name" ? "Jeweliful catalog font " + l.font.replace("font-", "") : "", l.month ? "month " + l.month : "", l.qty > 1 ? "x" + l.qty : ""].filter(Boolean).join(", ");
 }
 
 async function createSession(env, body) {
@@ -139,6 +139,10 @@ async function createSession(env, body) {
   /* Every piece's engraving goes with the payment and on the receipt page. */
   lines.forEach((l, k) => {
     form.set(`metadata[piece_${k + 1}]`, describe(l).slice(0, 480));
+    /* The font as Jeweliful's catalog numbers it (its order page shows
+       "Catalog font N"). Its product-page picker counts only that product's
+       fonts, so the "Font N" there can be a different number. */
+    if (l.font && l.style !== "hebrew-name") form.set(`metadata[catalog_font_${k + 1}]`, l.font.replace("font-", ""));
     if (l.gift) form.set(`metadata[gift_note_${k + 1}]`, l.gift.slice(0, 480));
   });
   form.set("metadata[pieces]", String(pieces));
