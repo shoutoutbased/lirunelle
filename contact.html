@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Contact · Lirunelle</title>
 <link rel="canonical" href="https://lirunelle.com/contact.html">
-<meta name="description" content="Get in touch with Lirunelle about an order or a custom engraved piece.">
+<meta name="description" content="Order help, engraving changes, shipping and returns for Lirunelle engraved necklaces.">
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" href="/assets/favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Lirunelle">
 <meta property="og:title" content="Contact · Lirunelle">
-<meta property="og:description" content="Get in touch with Lirunelle about an order or a custom engraved piece.">
+<meta property="og:description" content="Order help, engraving changes, shipping and returns for Lirunelle engraved necklaces.">
 <meta property="og:url" content="https://lirunelle.com/contact.html">
 <meta property="og:image" content="https://lirunelle.com/assets/og-image.jpg">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Lirunelle engraved gold name necklace">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Contact · Lirunelle">
-<meta name="twitter:description" content="Get in touch with Lirunelle about an order or a custom engraved piece.">
+<meta name="twitter:description" content="Order help, engraving changes, shipping and returns for Lirunelle engraved necklaces.">
 <meta name="twitter:image" content="https://lirunelle.com/assets/og-image.jpg">
 <link rel="stylesheet" href="assets/styles.css">
 <script src="assets/themes.js"></script>
@@ -53,11 +53,31 @@
 </header>
 
 <main class="wrap">
-  <div class="page-head"><p class="eyebrow">Client care</p><h1>Contact</h1><p class="muted">Questions about a piece, personalization or an order.</p></div>
+  <div class="page-head"><p class="eyebrow">Client care</p><h1>Contact</h1><p class="muted">Questions about a piece, an engraving or an order.</p></div>
   <div class="prose">
-<p>Our client care contact details will be listed here.</p>
-<p>In the meantime, explore <a href="collection.html">the collection</a>.</p>
+<div class="contact-reach" hidden>
+<h2>Write to us</h2>
+<p>Email <a class="contact-email-link" href="#"></a> and we'll reply within one business day. For an order, include the name on the order and the date you placed it.</p>
 </div>
+<h2>Where's my order?</h2>
+<p>Each piece is made and engraved to order in 3 to 6 business days, then delivered in 2 to 5 business days with tracking. Shipping is free within the US. See <a href="shipping.html">Shipping</a> for details.</p>
+<h2>Changing an engraving</h2>
+<p>Write to us as soon as you can with the new spelling. Once a piece has been engraved we can't change it, so the sooner the better.</p>
+<h2>Damaged, faulty or wrong</h2>
+<p>Send us a photo within 30 days of delivery and we'll remake and reship it free, or refund it. You usually don't need to send it back. See <a href="returns.html">Returns</a>.</p>
+<h2>Gift cards</h2>
+<p>If you have a Lirunelle gift card, write to us with its code and we'll help you choose the piece.</p>
+</div>
+<script>
+(function () {
+  var c = (window.PRICING && window.PRICING.checkout) || {};
+  var email = /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(c.orderEmail || "") ? c.orderEmail : "";
+  if (!email) return;
+  var box = document.querySelector(".contact-reach");
+  var a = box.querySelector(".contact-email-link");
+  a.href = "mailto:" + email; a.textContent = email; box.hidden = false;
+})();
+</script>
 </main>
 
 <footer class="site-footer">
