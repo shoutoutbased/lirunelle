@@ -15,7 +15,7 @@ function start() {
   /* ---------- the questions ---------- */
 
   var SHAPES = {
-    name: { label: "Name", noun: "name necklace", cover: "hebrew-name", ask: "Which name necklace?", kinds: [
+    name: { label: "Name", noun: "name necklace", cover: "name-shape", ask: "Which name necklace?", kinds: [
       { value: "name-necklace", label: "English, cut out", note: "Your name cut from metal, a ring at each end" },
       { value: "name-birthstone", label: "English, with a birthstone", note: "A birthstone set in the chain beside the name" },
       { value: "hebrew-name", label: "Hebrew, centre loop", note: "Your name cut from metal in Hebrew letters" }] },
