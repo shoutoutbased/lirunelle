@@ -77,7 +77,7 @@ window.PRICING = {
        in 925 sterling). Figaro and paperclip chains cost $10 more, so the
        card covers cable and box chains. The link must be a Stripe payment
        link for exactly $74. */
-    giftCardLink: "PASTE_THE_NEW_74_DOLLAR_LINK_HERE",
+    giftCardLink: "https://buy.stripe.com/28E9ATaT61LT9Sm5qzd7q05",
     giftCardPrice: 74,
     orderEmail: "josh@launchharbor.co",   /* Josh chose this as the business email, Dec 24 */
     /* Promotion codes that exist in Stripe. Only one code applies per payment
