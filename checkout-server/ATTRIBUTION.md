@@ -14,6 +14,11 @@ Use precise, brand-controlled values from `assets/attribution-rules.js`. For exa
 - Alice ad: `https://lirunelle.com/?utm_source=tiktok&utm_medium=paid_social&utm_campaign=alice_signature&utm_content=alice_v1`
 - Florence ad: `https://lirunelle.com/?utm_source=tiktok&utm_medium=paid_social&utm_campaign=florence_three_fits&utm_content=florence_v1`
 
+Recent brand campaign labels also supported for `utm_campaign`: `builder_design`,
+`daytime_grwm`, `gift_vlog`, and `florence_christmas`. Use each exact name in the
+ad link and match spend to the same name when reporting paid orders. Only known
+content labels are recorded; arbitrary content or click IDs are discarded.
+
 Do not include names, emails, click IDs, arbitrary audience text or full referrer
 URLs in campaign tags. Unknown source/medium is unattributed and unknown campaign/
 content labels are discarded. The tagged visit is stored in sessionStorage only,

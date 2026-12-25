@@ -4,7 +4,7 @@
 const ALLOWED = {
   source: ["tiktok", "instagram", "facebook", "google", "x", "email"],
   medium: ["paid_social", "organic_social", "cpc", "email", "referral"],
-  campaign: ["alice_signature", "florence_three_fits", "charlotte_bar", "christmas_heist", "evergreen", "valentines", "boxing_day"],
+  campaign: ["alice_signature", "florence_three_fits", "charlotte_bar", "christmas_heist", "evergreen", "valentines", "boxing_day", "builder_design", "daytime_grwm", "gift_vlog", "florence_christmas"],
   content: ["alice_v1", "florence_v1", "charlotte_v1", "anime_v1", "name_v1", "heart_v1", "bar_v1"]
 };
 export function sanitizeAttribution(value) {
