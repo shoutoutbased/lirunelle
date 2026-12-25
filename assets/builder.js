@@ -263,7 +263,11 @@ function start() {
       go.disabled = !nameReady();
       /* Current offers, shown early. Matches the cart: the multi-buy saving is
          applied there by itself, and only one discount applies at a time. */
-      f.appendChild(el("p", "maker-offer", "25% off with code GIFT25. Or buy " + (pricing.checkout && pricing.checkout.serverUrl ? "any 2 pieces" : "2 of the same piece") + " and save 15%, or 3 or more and save 20%, applied in the cart. One discount at a time."));
+      var co = pricing.checkout || {}, codes = co.promoCodes || {};
+      var offers = (co.multiBuy || []).slice().sort(function (a,b) { return a.qty-b.qty; }).filter(function(t) { return codes[t.code] && codes[t.code].auto; });
+      if (offers.length) f.appendChild(el("p", "maker-offer", offers.map(function(t,i) {
+        return "Buy " + t.qty + (i === offers.length - 1 ? "+" : "") + " pieces and save " + codes[t.code].percent + "%";
+      }).join(". ") + ". Automatically applied in your cart."));
       return f;
     }
     if (key === "giftMessage") {

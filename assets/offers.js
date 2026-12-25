@@ -132,7 +132,11 @@
      code the shopper typed, whichever saves more. Never both. */
   var CODES = CO.promoCodes || {};
   var PROMO_KEY = "lirunelle_promo_code";
-  function typedCode() { try { return (localStorage.getItem(PROMO_KEY) || "").toUpperCase(); } catch (e) { return ""; } }
+  function manualCodeAvailable() { return Object.keys(CODES).some(function (code) { return !CODES[code].auto; }); }
+  function typedCode() {
+    if (!manualCodeAvailable()) return "";
+    try { return (localStorage.getItem(PROMO_KEY) || "").toUpperCase(); } catch (e) { return ""; }
+  }
   function setTypedCode(v) { try { if (v) localStorage.setItem(PROMO_KEY, v); else localStorage.removeItem(PROMO_KEY); } catch (e) {} }
   function saving(code, amount) {
     var c = CODES[code];
@@ -185,18 +189,25 @@
     var lines = [];
     c.lines.forEach(function (l) { var o = cleanOptions(l.options); lines.push({ qty: l.qty, style: o.style || "horizontal-bar", metal: o.metal, chainStyle: o.chainStyle, chainLength: o.chainLength, font: o.font, name: o.name, birthMonth: o.birthMonth, giftMessage: o.giftMessage, design: o.design }); });
     btn.setAttribute("aria-busy", "true"); btn.textContent = "Opening secure checkout…";
-    fetch(SERVER + "/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: lines, code: typedCode(), attribution: window.LirunelleAttribution ? window.LirunelleAttribution.checkoutAttribution() : null }) })
+    fetch(SERVER + "/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: lines, code: typedCode(), pricing_version: CO.pricingVersion, attribution: window.LirunelleAttribution ? window.LirunelleAttribution.checkoutAttribution() : null }) })
       .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.url || d.url.indexOf("https://checkout.stripe.com/") !== 0) throw new Error(d.error || "checkout"); return d; }); })
       .then(function (d) {
+        /* Confirm the server's amount/version before sending a customer to Stripe. */
+        var deal = cartDeal(c), sub = c.lines.reduce(function (n, l) { return n + l.qty * linePrice(l.options); }, 0);
+        if (d.pricing_version !== CO.pricingVersion) throw Error("pricing_version");
+        if (d.amount_cents !== Math.round((sub - deal.save) * 100)) throw Error("amount_mismatch");
         /* Keep the short-lived receipt proof in this tab, not the URL. */
         if (window.LirunelleAttribution) window.LirunelleAttribution.rememberReceipt(d.session_id, d.receipt_proof);
-        /* For optional InitiateCheckout tracking; never used as purchase truth. */
-        var deal = cartDeal(c), sub = c.lines.reduce(function (n, l) { return n + l.qty * linePrice(l.options); }, 0);
         if (window.LirunellePixels) window.LirunellePixels.track("InitiateCheckout", sub - deal.save);
         location.href = d.url;
       })
       .catch(function (err) {
         btn.removeAttribute("aria-busy"); btn.textContent = "Checkout";
+        if (err && ["pricing_version","amount_mismatch","promo_ended","promotion_unavailable"].indexOf(err.message) >= 0) {
+          var priceNote = document.querySelector("[data-checkout-note]");
+          if (priceNote) priceNote.textContent = err.message === "promotion_unavailable" ? "The automatic offer could not be confirmed. Please try again shortly. No payment has been taken." : "The checkout price could not be confirmed. Refresh this page and check your new total before paying. No payment has been taken.";
+          return;
+        }
         /* a piece in a font Jeweliful doesn't make it in */
         if (err && err.message === "font") {
           var nf = document.querySelector("[data-checkout-note]");
@@ -396,6 +407,20 @@
   function mountPromoBox() {
     var row = document.querySelector("[data-discount-row]");
     if (!row || document.querySelector("[data-promo-form]")) return;
+    // Only automatic quantity discounts are offered in this release. The
+    // prior typed code is deleted from this browser after the cutover. Don't
+    // make shoppers think a now-ended promotion is still available.
+    if (!manualCodeAvailable()) {
+      var old = "";
+      try { old = (localStorage.getItem(PROMO_KEY) || "").toUpperCase(); } catch (e) {}
+      setTypedCode("");
+      if ((CO.retiredCodes || []).indexOf(old) >= 0) {
+        var ended = document.createElement("p"); ended.className = "small muted promo-hint";
+        ended.textContent = "Your previous promo code has ended. The current discount, if applicable, appears in your total below.";
+        row.parentNode.insertBefore(ended, row);
+      }
+      return;
+    }
     var f = document.createElement("form");
     f.className = "promo-box"; f.setAttribute("data-promo-form", ""); f.noValidate = true;
     f.innerHTML = '<label class="small" for="promo-code">Promo code</label><div class="promo-box-row"><input id="promo-code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40"><button class="btn" type="submit">Apply</button></div><p class="small muted" data-promo-msg aria-live="polite"></p>';
@@ -408,11 +433,6 @@
       input.value = typedCode();
       renderAll();
     });
-    var hint = document.createElement("p");
-    hint.className = "small muted promo-hint";
-    hint.textContent = useServer() ? "Buy any 2 pieces and save 15%, or 3 or more and save 20%." : "Buy 2 of the same piece and save 15%, or 3 or more and save 20%.";
-    var total = document.querySelector("[data-cart-total]");
-    if (total && total.parentNode) total.parentNode.parentNode.insertBefore(hint, total.parentNode.nextSibling);
   }
 
   function renderCheckout(r) {
