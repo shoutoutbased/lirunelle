@@ -544,6 +544,7 @@
       if (giftLink) { a.href = giftLink; a.hidden = false; }
     });
     document.querySelectorAll("[data-gift-soon]").forEach(function (p) { p.hidden = !!giftLink; });
+    if (checkoutCfg.giftCardPrice) document.querySelectorAll("[data-gift-price]").forEach(function (p) { p.textContent = "$" + checkoutCfg.giftCardPrice; });
     var giftForm = document.querySelector("[data-gift-form]");
     if (giftForm) {
       var orderEmail = /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(checkoutCfg.orderEmail || "") ? checkoutCfg.orderEmail : "";
