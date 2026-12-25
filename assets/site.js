@@ -357,11 +357,13 @@
       /* only the fonts Jeweliful offers for this exact piece */
       var fontNumbers = window.PRICING && window.PRICING.fontsFor ? window.PRICING.fontsFor(piece) : [];
       var fontBox = stepper.querySelector("[data-font-choices]");
-      if (fontBox && !fontNumbers.length && piece !== "hebrew-name" && !fontBox.children.length) {
+      /* no confirmed fonts: names are paused, so say so before any steps */
+      if (!fontNumbers.length && piece !== "hebrew-name") {
         var pausedNote = document.createElement("p");
         pausedNote.className = "choice-note";
-        pausedNote.textContent = "Names on this piece are paused while we confirm which fonts it can be engraved in. You can still send a picture to engrave.";
-        fontBox.appendChild(pausedNote);
+        pausedNote.innerHTML = 'Names on this piece are paused while we confirm which fonts it can be engraved in. You can still <a href="upload.html">send a picture to engrave</a>.';
+        stepper.hidden = true;
+        stepper.parentNode.insertBefore(pausedNote, stepper);
       }
       var demoName = document.body.getAttribute("data-demo-name") || "Claire";
       if (fontBox && !fontBox.children.length) {

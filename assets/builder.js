@@ -175,6 +175,7 @@ function start() {
     if (key === "style") SHAPES[answers.shape].kinds.forEach(function (k) {
       var b = option(k.value, k.label, k.note, picture("assets/covers/" + k.value + ".webp"));
       if (!isPriced(k.value)) b.querySelector(".pick-words").appendChild(el("span", "pick-soon", "Price coming soon"));
+      else if (k.value !== "hebrew-name" && pricing.fontsFor && !pricing.fontsFor(k.value).length) b.querySelector(".pick-words").appendChild(el("span", "pick-soon", "Names paused for now"));
       box.appendChild(b);
     });
     if (key === "birthMonth") MONTHS.forEach(function (m, i) { box.appendChild(option(String(i + 1), m, "", dot(MONTH_HEX[i]))); });
