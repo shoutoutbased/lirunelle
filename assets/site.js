@@ -123,7 +123,7 @@
     /* MYNSU moissanite pieces: only while previewing (see PRICING.mynsu) */
     var mynsuOn = !!(window.PRICING && window.PRICING.mynsuOn && window.PRICING.mynsuOn());
     if (mynsuOn) Object.keys(window.PRICING.mynsu.pieces).reverse().forEach(function (id) {
-      styleCatalog.unshift({ id: id, name: window.PRICING.mynsu.pieces[id].name, cover: "assets/covers/" + id + ".webp", photo: "", shape: "moissanite", type: "necklaces", gem: true });
+      styleCatalog.unshift({ id: id, name: window.PRICING.mynsu.pieces[id].name, cover: "assets/covers/" + id + ".webp", photo: "assets/styled/" + id + ".jpg", shape: "moissanite", type: "necklaces", gem: true });
     });
     var query = new URLSearchParams(location.search);
     var sectionWanted = query.get("for");
@@ -163,7 +163,7 @@
         var src = chosenPhoto ? chosenPhoto.replace("assets/styled/", "assets/styled/sm/") : style.cover;
         var cls = chosenPhoto ? "style-card is-photo" : "style-card";
         /* moissanite pieces open in the home page designer, piece chosen */
-        if (style.gem) return '<a class="style-card" href="index.html?piece=' + style.id + '#create"><img src="' + style.cover + '" width="800" height="800" loading="lazy" alt="' + style.name + '"><div class="card-body"><h3>' + style.name + '</h3><p class="price">' + priceText(style) + "</p></div></a>";
+        if (style.gem) return '<a class="' + cls + '" href="index.html?piece=' + style.id + '#create"><img src="' + src + '" width="800" height="800" loading="lazy" alt="' + style.name + '"><div class="card-body"><h3>' + style.name + '</h3><p class="price">' + priceText(style) + "</p></div></a>";
         return '<a class="' + cls + '" href="' + page + "?style=" + style.id + '"><img src="' + src + '" width="800" height="800" loading="lazy" alt="' + style.name + (chosenPhoto ? ", shown with an example name" : "") + '"><div class="card-body"><h3>' + style.name + '</h3><p class="price">' + priceText(style) + "</p></div></a>";
       }).join("");
     });
