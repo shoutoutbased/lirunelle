@@ -149,7 +149,7 @@ window.PRICING.fontsFor = function (style) { return (window.PRICING.styleFonts |
    ("go live with whatever we can go live with"). Aden at MYNSU confirmed
    on Dec 25 that all six are in stock and there's no minimum advertised
    price. live: false hides them again (then ?preview=moissanite shows them).
-   - Prices are set so each sale still keeps money if MYNSU's partner price
+   - Prices are set so each sale keeps at least $20 (Josh's floor, Dec 25) if MYNSU's partner price
      is a full half of its Dec 25 retail, plus $9.99 shipping and 10%
      import charges. Revisit once the partner price list is visible.
    - Each piece is made in one metal on an adjustable 16-17.7 in chain, so
@@ -170,7 +170,7 @@ window.PRICING.mynsu = {
     "mynsu-endear":         { sku: "10461", name: "Endear open heart necklace", metal: "sterling-silver", metalLabel: "925 sterling silver", price: 94 },
     "mynsu-heaven":         { sku: "11961", name: "Heaven winged heart necklace", metal: "gold-plated", metalLabel: "Gold-tone 925 sterling silver", price: 104 },
     "mynsu-lullaby":        { sku: "10463", name: "Lullaby moon and heart necklace", metal: "sterling-silver", metalLabel: "925 sterling silver", price: 114 },
-    "mynsu-romantic-token": { sku: "10027", name: "Romantic Token solitaire necklace", metal: "sterling-silver", metalLabel: "925 sterling silver", carats: { "1": 59, "2": 69, "3": 99 } }
+    "mynsu-romantic-token": { sku: "10027", name: "Romantic Token solitaire necklace", metal: "sterling-silver", metalLabel: "925 sterling silver", carats: { "1": 59, "2": 72, "3": 99 } }
   }
 };
 (function (P) {

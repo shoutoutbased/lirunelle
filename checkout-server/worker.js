@@ -37,7 +37,7 @@ const MYNSU = {
   "mynsu-endear": { sku: "10461", name: "Endear open heart necklace", metal: "sterling-silver", cents: 9400 },
   "mynsu-heaven": { sku: "11961", name: "Heaven winged heart necklace", metal: "gold-plated", cents: 10400 },
   "mynsu-lullaby": { sku: "10463", name: "Lullaby moon and heart necklace", metal: "sterling-silver", cents: 11400 },
-  "mynsu-romantic-token": { sku: "10027", name: "Romantic Token solitaire necklace", metal: "sterling-silver", carats: { "1": 5900, "2": 6900, "3": 9900 } }
+  "mynsu-romantic-token": { sku: "10027", name: "Romantic Token solitaire necklace", metal: "sterling-silver", carats: { "1": 5900, "2": 7200, "3": 9900 } }
 };
 const STYLES = Object.keys(STYLE_PRICES).concat(Object.keys(MYNSU));
 /* The fonts Jeweliful offers for each piece, by catalog number, read from
