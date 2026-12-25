@@ -761,12 +761,12 @@ function heartOutline(w, h) { return heartShape(w, h).getSpacedPoints(24).slice(
 function claws(group, metal, at, size, x, y, z) {
   at.forEach(function (p) {
     var dir = new THREE.Vector2(p.x, p.y).normalize();
-    var post = new THREE.Mesh(new THREE.CylinderGeometry(size * 0.055, size * 0.07, size * 0.55, 10), metal);
+    var post = new THREE.Mesh(new THREE.CylinderGeometry(size * 0.05, size * 0.06, size * 0.36, 10), metal);
     post.rotation.x = Math.PI / 2;
-    post.position.set(x + p.x + dir.x * size * 0.03, y + p.y + dir.y * size * 0.03, z - size * 0.12);
+    post.position.set(x + p.x * 0.99, y + p.y * 0.99, z - size * 0.06);
     group.add(post);
     var tip = new THREE.Mesh(new THREE.SphereGeometry(size * 0.075, 12, 8), metal);
-    tip.position.set(x + p.x * 0.94, y + p.y * 0.94, z + size * 0.13);
+    tip.position.set(x + p.x * 0.95, y + p.y * 0.95, z + size * 0.1);
     group.add(tip);
   });
 }
@@ -878,8 +878,8 @@ function buildGem(state, spec, group, body, metal) {
     var moon = crescentShape(8, 6.4, 3.2);
     body.add(new THREE.Mesh(plateBody(moon, t), metal));
     var mid = [], k;
-    for (k = 0; k < 13; k++) { var a = 1.35 + (Math.PI * 2 - 2.7) * k / 12; mid.push(new THREE.Vector2(Math.cos(a) * 7.1, Math.sin(a) * 7.1)); }
-    var g = cutStone(roundOutline(1.1, 8), 1.1), inst = new THREE.InstancedMesh(g, stone, mid.length), mm = new THREE.Matrix4();
+    for (k = 0; k < 21; k++) { var a = 1.3 + (Math.PI * 2 - 2.6) * k / 20; mid.push(new THREE.Vector2(Math.cos(a) * 7.15, Math.sin(a) * 7.15)); }
+    var g = cutStone(roundOutline(1.2, 8), 1.2), inst = new THREE.InstancedMesh(g, stone, mid.length), mm = new THREE.Matrix4();
     mid.forEach(function (p, i) { mm.makeTranslation(p.x, p.y, t / 2 + 0.02); inst.setMatrixAt(i, mm); });
     inst.instanceMatrix.needsUpdate = true;
     body.add(inst);

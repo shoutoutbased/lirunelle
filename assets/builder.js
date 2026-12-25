@@ -1,7 +1,7 @@
 /* The home page necklace builder: one question leads to the next, and the
    3D necklace changes with every answer. Nothing is chosen for the shopper;
    until a question is answered the necklace simply shows an example. */
-import { createStage, ensureFont, showFallback, FONT_NUMBERS, LENGTH_FALL } from "./necklace-3d.js?v=7";
+import { createStage, ensureFont, showFallback, FONT_NUMBERS, LENGTH_FALL } from "./necklace-3d.js?v=8";
 
 var maker = document.querySelector("[data-maker]");
 if (maker) start();
@@ -496,12 +496,18 @@ function start() {
   var saved = history.state && history.state.maker ? history.state : null;
   if (saved) answers = Object.assign({}, saved.answers);
   var startInBuilder = !saved && location.hash === "#create";
-  if (startInBuilder) step = "name";
+  /* from the styles page: a moissanite piece arrives already chosen */
+  var wantPiece = new URLSearchParams(location.search).get("piece");
+  if (startInBuilder && isMynsu(wantPiece)) {
+    answers = { shape: "moissanite", style: wantPiece, metal: MYNSU.pieces[wantPiece].metal, chainStyle: "cable", chainLength: "16" };
+    if (!MYNSU.pieces[wantPiece].carats) wantPiece = "giftMessage"; else wantPiece = "carat";
+  } else wantPiece = "";
+  if (startInBuilder) step = wantPiece || "name";
   ensureFont(lookNow().font).then(function () {
     stage = createStage(stageBox, { state: lookNow(), mode: saved || startInBuilder ? "pose" : "show" });
     if (!stage) showFallback(stageBox, lookNow().style);
     if (saved) open(saved.maker, "history");
-    else if (startInBuilder) open("name", "replace");
+    else if (startInBuilder) open(wantPiece || "name", "replace");
     else parade();
     maker.classList.add("is-ready");
   });
