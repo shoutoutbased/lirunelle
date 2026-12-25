@@ -1,0 +1,107 @@
+/* Run: node checkout-server/pricing.test.cjs
+ * No credentials or live network. Executes actual browser config/cart quote and Worker
+ * with a deterministic clock and mocked Stripe, including mismatch/expiry paths. */
+const fs = require('node:fs'), vm = require('node:vm'), assert = require('node:assert/strict');
+const path = require('node:path');
+const source = process.argv[2] ? JSON.parse(process.argv[2]) : Object.fromEntries(
+  ['assets/pricing-config.js','assets/offers.js','assets/sale-prices.js','checkout-server/worker.js'].map(f=>[f,fs.readFileSync(path.resolve(__dirname,'..',f),'utf8')]));
+let clock=Date.parse('2026-12-25T18:00:00Z');
+const deadline=Date.parse('2027-01-04T05:00:00Z');
+class FakeDate extends Date { static now(){return clock;} }
+const dom={readyState:'loading', addEventListener(){}, querySelectorAll(){return [];}, querySelector(){return null;}};
+const web={window:{},location:{pathname:'/cart.html',search:''},document:dom,Date:FakeDate,setInterval(){},localStorage:{getItem(){return null},setItem(){},removeItem(){}},sessionStorage:{getItem(){return null},setItem(){}},console};
+vm.createContext(web);
+vm.runInContext(source['assets/pricing-config.js'],web);
+web.window.PROMO_CONFIG={storageKey:'promo',cartKey:'cart'};
+vm.runInContext(source['assets/offers.js'].replace(/\}\)\(\);\s*$/, 'window.__test={cartDeal, cleanOptions};})();'),web);
+vm.runInContext(source['assets/sale-prices.js'],web);
+const P=web.window.PRICING, ui=web.window.__test, sale=web.window.LirunelleSale;
+let stripeCalls=[], amountOverride=null, responseError=false, afterFetchClock=null;
+const mockFetch=async(url, opts)=>{
+  stripeCalls.push({url,opts});
+  if(url.endsWith('/expire')) return new Response(JSON.stringify({status:'expired'}),{status:200});
+  assert.equal(url,'https://api.stripe.com/v1/checkout/sessions');
+  const f=new URLSearchParams(opts.body);
+  assert.equal(f.get('allow_promotion_codes'),'false');
+  const amount=Array.from(f.keys()).filter(k=>/\[unit_amount\]$/.test(k)).reduce((n,k)=>n+Number(f.get(k))*Number(f.get(k.replace('[price_data][unit_amount]','[quantity]'))),0);
+  assert.equal(Number(f.get('metadata[quoted_amount_cents]')),amount);
+  if(afterFetchClock!==null) clock=afterFetchClock;
+  return new Response(JSON.stringify(responseError ? {error:{code:'test_error'}} : {url:'https://checkout.stripe.com/c/pay/test',id:'cs_test_mock',currency:'usd',amount_total:amountOverride===null?amount:amountOverride}),{status:responseError?400:200});
+};
+const worker={Date:FakeDate,Request,Response,URL,URLSearchParams,fetch:mockFetch,console};
+vm.createContext(worker);
+vm.runInContext(source['checkout-server/worker.js'].replace('export default {','globalThis.handler = {')+'\nglobalThis.__test={STYLE_PRICES,MYNSU,CHAIN_EXTRA,centsFor,quote,readLines,createSession,INTRO_END,PRICING_VERSION};',worker);
+const sw=worker.__test;
+const expected={"coin-keychain":58,"vertical-bar-keychain":60,"rectangle-keychain":62,"heart-keychain":64,"coin-pendant":79,"vertical-bar-pendant":82,disc:84,"rectangle-pendant":86,square:86,"vertical-bar":88,"heart-pendant":89,"horizontal-bar":90,heart:92,"name-necklace":94,"hebrew-name":96,"birthstone-bar":98,"name-birthstone":102};
+assert.equal(P.checkout.pricingVersion,sw.PRICING_VERSION);
+assert.equal(Date.parse(P.checkout.introEndsAt),sw.INTRO_END);
+assert.equal(JSON.stringify(P.styleFonts['name-necklace']),'[2,11]');
+assert.equal(P.checkout.giftCardPrice,74);
+assert.equal(P.checkout.giftCardSalesPaused,true);
+let count=0;
+function row(style,metal,chain,carat,qty=1) {
+  const font=style==='name-necklace'?'font-2':'font-1';
+  const gem=P.mynsu.pieces[style];
+  return {qty,style,metal,chainStyle:chain,chainLength:'18',font,name:'Claire',design:gem?'':P.styleFonts[style]?.length||style==='hebrew-name'?'':'picture',carat};
+}
+const items=[];
+for(const [style,price] of Object.entries(expected)){
+  for(const metal of ['gold-plated','rose-gold-plated','silver-plated',...(style.includes('keychain')?[]:['sterling-silver'])])for(const chain of ['cable','box','figaro','paperclip']){
+    let v=price+(metal==='sterling-silver'?20:0)+(!style.includes('keychain')&&['figaro','paperclip'].includes(chain)?16:0);
+    assert.equal(P.priceFor(style,metal,chain),v);
+    assert.equal(sw.centsFor(style,metal,chain),v*100);
+    const l=row(style,metal,chain,'');items.push(l);
+    assert.equal(P.discountUnit(v,25),v*.75);
+    assert.match(sale.priceLabel(v,false),/Jan 4 price/);
+    count++;
+  }
+}
+const gems={'mynsu-truelove':198,'mynsu-inseparabile':218,'mynsu-endear':188,'mynsu-heaven':208,'mynsu-lullaby':228,'mynsu-romantic-token':{1:118,2:144,3:198}};
+for(const [style,val] of Object.entries(gems)){
+  const metal=P.mynsu.pieces[style].metal;
+  for(const [carat,v] of Object.entries(typeof val==='object'?val:{'':val})){
+    assert.equal(P.priceFor(style,metal,'cable',carat),v);
+    assert.equal(sw.centsFor(style,metal,'cable',carat),v*100);
+    items.push(row(style,metal,'cable',carat));count++;
+  }
+}
+function compare(lines,code){
+  const raw=sw.readLines(lines).lines;
+  const q=sw.quote(raw,code,clock);
+  const c={lines:lines.map(l=>({qty:l.qty,options:l}))};
+  const b=ui.cartDeal(c,code);
+  assert.equal(b.amountCents,q.amount_cents);
+  assert.equal(b.code,q.code);
+  return q;
+}
+(async()=>{
+  for(const l of items){compare([l],'');compare([l],'gift25');}
+  for(let i=0;i<items.length;i+=7){let a=items[i],b={...items[items.length-1],qty:1},c={...items[0],qty:2};compare([a,b,c],'');compare([a,b,c],'GIFT25');}
+  const mix=[row('name-necklace','gold-plated','cable','',2),row('mynsu-truelove','sterling-silver','cable','')];
+  assert.equal(compare(mix,'').amount_cents,35780);
+  assert.equal(compare(mix,'GIFT25').amount_cents,28950);
+  const c=compare(mix,'GIFT25');
+  const body={lines:mix,code:'GIFT25',pricing_version:P.checkout.pricingVersion,expected_amount_cents:c.amount_cents};
+  const resp=await worker.handler.fetch(new Request('https://worker.example/checkout',{method:'POST',headers:{Origin:'https://lirunelle.com'},body:JSON.stringify(body)}),{STRIPE_KEY:'mock'});
+  assert.equal(resp.status,200);
+  assert.equal((await resp.json()).amount_cents,c.amount_cents);
+  assert.equal(stripeCalls.length,1);
+  await assert.rejects(sw.createSession({STRIPE_KEY:'mock'},{...body,expected_amount_cents:1}),/amount_mismatch/);
+  await assert.rejects(sw.createSession({STRIPE_KEY:'mock'},{...body,pricing_version:'old'}),/pricing_version/);
+  await assert.rejects(sw.createSession({STRIPE_KEY:'mock'},{...body,code:'REFERRAL'}),/promo_invalid/);
+  assert.equal(stripeCalls.length,1);
+  amountOverride=1;
+  await assert.rejects(sw.createSession({STRIPE_KEY:'mock'},body),/amount_mismatch/);
+  assert.equal(stripeCalls.length,3);assert.match(stripeCalls[2].url,/expire$/);
+  amountOverride=null;responseError=true;
+  await assert.rejects(sw.createSession({STRIPE_KEY:'mock'},body),/stripe:test_error/);responseError=false;
+  clock=deadline-1;assert.equal(P.introActive(),true);compare(mix,'GIFT25');
+  clock=deadline;assert.equal(P.introActive(),false);
+  assert.doesNotMatch(sale.priceLabel(94,false),/GIFT25/);
+  assert.equal(ui.cartDeal({lines:mix.map(l=>({qty:l.qty,options:l}))},'GIFT25').error,'promo_ended');
+  let callsBefore=stripeCalls.length;
+  await assert.rejects(sw.createSession({STRIPE_KEY:'mock'},body),/promo_ended/);
+  assert.equal(stripeCalls.length,callsBefore);
+  compare(mix,'');
+  console.log('PASS:',count,'style/metal/chain/carat price combinations, all individual quotes, mixed-cart quotes, exact date boundary, invalid code, mismatch, mocked Stripe failure and session expiry; gift card rights unchanged.');
+})().catch(e=>{console.error(e);process.exitCode=1;});

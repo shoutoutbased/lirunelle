@@ -144,7 +144,7 @@
       var P = window.PRICING;
       if (!P || !P.fromPrice) return "";
       var amount = P.fromPrice(style.id), sale = window.LirunelleSale;
-      if (style.gem) return (P.mynsu.pieces[style.id].carats ? "From $" : "$") + amount;
+      if (style.gem) return sale ? sale.priceLabel(amount, !!P.mynsu.pieces[style.id].carats) : (P.mynsu.pieces[style.id].carats ? "From $" : "$") + amount;
       return sale && P.stylePrices && P.stylePrices[style.id] ? sale.priceLabel(amount, true) : "From $" + amount;
     };
     document.querySelectorAll("[data-style-filter]").forEach(function (bar) {
@@ -564,10 +564,10 @@
     var checkoutCfg = (window.PRICING && window.PRICING.checkout) || {};
     var giftLink = /^https:\/\/buy\.stripe\.com\/[A-Za-z0-9_]+$/.test(checkoutCfg.giftCardLink || "") ? checkoutCfg.giftCardLink : "";
     document.querySelectorAll("[data-gift-buy]").forEach(function (a) {
-      if (giftLink) { a.href = giftLink; a.hidden = false; }
+      if (giftLink && !checkoutCfg.giftCardSalesPaused) { a.href = giftLink; a.hidden = false; } else { a.hidden = true; }
     });
-    document.querySelectorAll("[data-gift-soon]").forEach(function (p) { p.hidden = !!giftLink; });
-    if (checkoutCfg.giftCardPrice) document.querySelectorAll("[data-gift-price]").forEach(function (p) { p.textContent = "$" + checkoutCfg.giftCardPrice; });
+    document.querySelectorAll("[data-gift-soon]").forEach(function (p) { p.hidden = !!giftLink && !checkoutCfg.giftCardSalesPaused; });
+    if (checkoutCfg.giftCardPrice) document.querySelectorAll("[data-gift-price]").forEach(function (p) { p.textContent = "$" + checkoutCfg.giftCardPrice; p.hidden = !!checkoutCfg.giftCardSalesPaused; });
     var giftForm = document.querySelector("[data-gift-form]");
     if (giftForm) {
       var orderEmail = /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(checkoutCfg.orderEmail || "") ? checkoutCfg.orderEmail : "";
