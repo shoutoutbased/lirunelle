@@ -185,7 +185,7 @@
     var lines = [];
     c.lines.forEach(function (l) { var o = cleanOptions(l.options); lines.push({ qty: l.qty, style: o.style || "horizontal-bar", metal: o.metal, chainStyle: o.chainStyle, chainLength: o.chainLength, font: o.font, name: o.name, birthMonth: o.birthMonth, giftMessage: o.giftMessage, design: o.design }); });
     btn.setAttribute("aria-busy", "true"); btn.textContent = "Opening secure checkout…";
-    fetch(SERVER + "/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: lines, code: typedCode() }) })
+    fetch(SERVER + "/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: lines, code: typedCode(), ref: window.LirunelleCash ? window.LirunelleCash.ref() : "", wallet: window.LirunelleCash ? window.LirunelleCash.wallet() : "" }) })
       .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.url || d.url.indexOf("https://checkout.stripe.com/") !== 0) throw new Error(d.error || "checkout"); return d; }); })
       .then(function (d) {
         /* for the ad pixels: what this checkout is worth, read on the thanks page */

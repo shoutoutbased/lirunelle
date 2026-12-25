@@ -1,0 +1,8 @@
+.lc-card{display:flex;align-items:center;gap:1rem;margin:0 0 .8rem}
+.lc-eyebrow{margin:0;font:600 .72rem/1.2 Jost,system-ui,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#8e2f45}
+.lc-balance{margin:.1rem 0 0;font:700 2.2rem/1 "Bodoni Moda",Bodoni,Didot,serif}
+.lc-code{letter-spacing:.06em}
+.lc-share{display:flex;gap:.5rem}
+.lc-share input{flex:1;min-width:0;padding:.6rem .7rem;border:1px solid #d9cfc6;border-radius:6px;font-size:.85rem}
+.lc-cart{margin:.9rem 0 0}
+.lc-cart label img{vertical-align:-4px;margin-right:.25rem}
