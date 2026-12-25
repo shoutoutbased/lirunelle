@@ -27,7 +27,19 @@ const STYLE_NAMES = {
   "horizontal-bar": "Horizontal bar necklace", "heart": "Heart necklace", "name-necklace": "Name necklace", "hebrew-name": "Hebrew name necklace",
   "birthstone-bar": "Bar with birthstone", "name-birthstone": "Name necklace with birthstone"
 };
-const STYLES = Object.keys(STYLE_PRICES);
+/* MYNSU moissanite pieces (draft, Dec 25, 2026). Each comes in one metal on
+   an adjustable chain, with no name. Romantic Token is priced by stone size.
+   Priced to keep money at a partner cost of half MYNSU's retail; keep in step with
+   PRICING.mynsu in assets/pricing-config.js. GIFT25 and multi-buy skip them. */
+const MYNSU = {
+  "mynsu-truelove": { sku: "10464", name: "Truelove heart-cut necklace", metal: "sterling-silver", cents: 9900 },
+  "mynsu-inseparabile": { sku: "11947", name: "Inseparabile double heart necklace", metal: "sterling-silver", cents: 10900 },
+  "mynsu-endear": { sku: "10461", name: "Endear open heart necklace", metal: "sterling-silver", cents: 9400 },
+  "mynsu-heaven": { sku: "11961", name: "Heaven winged heart necklace", metal: "gold-plated", cents: 10400 },
+  "mynsu-lullaby": { sku: "10463", name: "Lullaby moon and heart necklace", metal: "sterling-silver", cents: 11400 },
+  "mynsu-romantic-token": { sku: "10027", name: "Romantic Token solitaire necklace", metal: "sterling-silver", carats: { "1": 5900, "2": 7200, "3": 9900 } }
+};
+const STYLES = Object.keys(STYLE_PRICES).concat(Object.keys(MYNSU));
 /* The fonts Jeweliful offers for each piece, by catalog number, read from
    each product's page in Jeweliful's catalog. Keep in step with styleFonts
    in assets/pricing-config.js. A name in any other font is refused, so it
@@ -65,7 +77,9 @@ const METAL_NAMES = { "gold-plated": "gold plated", "rose-gold-plated": "rose go
    more here. Keep in step with chainExtra in assets/pricing-config.js. */
 const CHAIN_EXTRA = { figaro: 1000, paperclip: 1000 };
 function chainExtra(style, chain) { return style.includes("keychain") ? 0 : (CHAIN_EXTRA[chain] || 0); }
-function centsFor(style, metal, chain) {
+function centsFor(style, metal, chain, carat) {
+  const m = MYNSU[style];
+  if (m) return metal !== m.metal ? 0 : m.carats ? (m.carats[carat] || 0) : m.cents;
   const p = STYLE_PRICES[style];
   if (!p) return 0;
   const base = metal === "sterling-silver" ? (p[1] || 0) : p[0];
@@ -82,6 +96,12 @@ function readLines(raw) {
     const style = STYLES.includes(l.style) ? l.style : null;
     const metal = METALS.includes(l.metal) ? l.metal : null;
     const name = clean(l.name, 12);
+    const gem = style && MYNSU[style];
+    if (gem) {
+      const carat = gem.carats ? String(l.carat || "") : "";
+      if (metal !== gem.metal || (gem.carats && !gem.carats[carat])) throw new Error("line");
+      return { qty, style, metal, name: "", chain: "cable", length: "16", font: "", month: "", gift: clean(l.giftMessage, 200), picture: false, carat, mynsu: true };
+    }
     if (!style || !metal || (!name && l.design !== "picture")) throw new Error("line");
     if (!centsFor(style, metal, "cable")) throw new Error("metal");
     const font = clean(l.font, 10).replace(/[^a-z0-9-]/gi, "");
@@ -103,6 +123,9 @@ function readLines(raw) {
 /* One discount: the bigger of the multi-buy discount (by piece count) and a
    typed code. Multi-buy codes can't be typed; they come from the count. */
 function pickCode(lines, pieces, typed) {
+  /* only the engraved pieces count; MYNSU pieces take no discount */
+  lines = lines.filter((l) => !l.mynsu);
+  pieces = lines.reduce((n, l) => n + l.qty, 0);
   const subtotal = lines.reduce((n, l) => n + l.qty * centsFor(l.style, l.metal, l.chain), 0);
   const save = (code) => (CODES[code] ? subtotal * CODES[code].percent / 100 : 0);
   const auto = pieces >= 3 ? "MULTI20" : pieces >= 2 ? "MULTI15" : "";
@@ -136,12 +159,14 @@ async function promotion(env, code) {
 
 /* The Jeweliful product to order, where it isn't obvious from the style. */
 function skuFor(l) {
+  if (l.mynsu) return "MYNSU " + MYNSU[l.style].sku + (l.carat ? " " + l.carat + "ct" : "");
   if (l.style === "hebrew-name") return "Jeweliful NN-CL-HEB";
   if (l.style === "name-necklace") return l.font === "font-11" ? "Jeweliful NN11" : "Jeweliful NN2";
   if (l.style === "name-birthstone") return "Jeweliful NNB-ENG-SC";
   return "";
 }
 function describe(l) {
+  if (l.mynsu) return [MYNSU[l.style].name, METAL_NAMES[l.metal], l.carat ? l.carat + " ct" : "", l.qty > 1 ? "x" + l.qty : "", skuFor(l), "order from MYNSU"].filter(Boolean).join(", ");
   return [l.name || "Picture", l.style.replace(/-/g, " "), l.metal.replace(/-/g, " "), l.chain + " " + l.length + "in", l.font && l.style !== "hebrew-name" ? "Jeweliful catalog font " + l.font.replace("font-", "") : "", l.month ? "month " + l.month : "", l.qty > 1 ? "x" + l.qty : "", skuFor(l)].filter(Boolean).join(", ");
 }
 
@@ -157,16 +182,25 @@ async function createSession(env, body) {
   const rows = {};
   lines.forEach((l) => {
     const extra = chainExtra(l.style, l.chain) ? l.chain : "";
-    const k = l.style + "|" + l.metal + "|" + extra;
-    rows[k] = rows[k] || { style: l.style, metal: l.metal, chain: extra, qty: 0 }; rows[k].qty += l.qty;
+    const k = l.style + "|" + l.metal + "|" + extra + "|" + (l.carat || "");
+    rows[k] = rows[k] || { style: l.style, metal: l.metal, chain: extra, carat: l.carat || "", mynsu: !!l.mynsu, qty: 0 }; rows[k].qty += l.qty;
   });
+  /* A Stripe discount would also take money off MYNSU pieces, so when the
+     cart mixes both, the discount is taken off the engraved pieces' own
+     prices instead, and named on their rows. */
+  const code = pickCode(lines, pieces, body.code);
+  const baked = code && lines.some((l) => l.mynsu) ? CODES[code].percent : 0;
   let i = 0;
   for (const r of Object.values(rows)) {
-    const cents = centsFor(r.style, r.metal, r.chain);
+    let cents = centsFor(r.style, r.metal, r.chain, r.carat);
     if (!cents) throw new Error("price");
+    if (baked && !r.mynsu) cents = Math.round(cents * (100 - baked) / 100);
+    const title = r.mynsu
+      ? MYNSU[r.style].name + ", " + METAL_NAMES[r.metal] + (r.carat ? ", " + r.carat + " ct moissanite" : ", moissanite")
+      : STYLE_NAMES[r.style] + ", " + METAL_NAMES[r.metal] + (r.chain ? ", " + r.chain + " chain" : "") + (baked ? " (" + code + ", " + baked + "% off)" : "");
     form.set(`line_items[${i}][price_data][currency]`, "usd");
     form.set(`line_items[${i}][price_data][unit_amount]`, String(cents));
-    form.set(`line_items[${i}][price_data][product_data][name]`, STYLE_NAMES[r.style] + ", " + METAL_NAMES[r.metal] + (r.chain ? ", " + r.chain + " chain" : ""));
+    form.set(`line_items[${i}][price_data][product_data][name]`, title);
     form.set(`line_items[${i}][quantity]`, String(r.qty));
     i++;
   }
@@ -181,10 +215,10 @@ async function createSession(env, body) {
   });
   form.set("metadata[pieces]", String(pieces));
   const summary = lines.map((l, k) => (k + 1) + ". " + describe(l)).join("\n");
-  form.set("custom_text[submit][message]", ("Engraving: " + summary).slice(0, 1200));
-  form.set("payment_intent_data[description]", ("Lirunelle order: " + lines.map((l) => l.name || "Picture").join(", ")).slice(0, 1000));
-  const code = pickCode(lines, pieces, body.code);
-  if (code) {
+  form.set("custom_text[submit][message]", ((lines.every((l) => l.mynsu) ? "Your order: " : "Engraving: ") + summary).slice(0, 1200));
+  form.set("payment_intent_data[description]", ("Lirunelle order: " + lines.map((l) => l.mynsu ? MYNSU[l.style].name : l.name || "Picture").join(", ")).slice(0, 1000));
+  if (baked) form.set("metadata[discount]", code + " on engraved pieces only");
+  else if (code) {
     const p = await promotion(env, code);
     if (CODES[code].typed && p.id) { form.set("discounts[0][promotion_code]", p.id); form.set("metadata[discount]", code); }
     else if (p.coupon) { form.set("discounts[0][coupon]", p.coupon); form.set("metadata[discount]", code); }

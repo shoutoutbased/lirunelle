@@ -67,7 +67,14 @@ var STYLES = {
   "name-necklace": { kind: "cutout", w: 30, h: 11, t: 1.2, maxW: 40, script: "latin", maxLetters: 11 },
   /* Jeweliful NNB-ENG-SC: a cut-out name with a ring at each end and a 6 mm
      birthstone set as a station on the left side of the chain */
-  "name-birthstone": { kind: "cutout", w: 30, h: 9, t: 1.2, maxW: 38, script: "latin", maxLetters: 10, chainStone: true }
+  "name-birthstone": { kind: "cutout", w: 30, h: 9, t: 1.2, maxW: 38, script: "latin", maxLetters: 10, chainStone: true },
+  /* MYNSU moissanite pieces (sizes are close, not exact; see buildGem) */
+  "mynsu-truelove": { kind: "gem", design: "truelove", w: 9, h: 12, t: 1.2 },
+  "mynsu-inseparabile": { kind: "gem", design: "inseparabile", w: 17, h: 15.4, t: 1.4 },
+  "mynsu-endear": { kind: "gem", design: "endear", w: 17, h: 15.4, t: 1.5 },
+  "mynsu-heaven": { kind: "gem", design: "heaven", w: 31, h: 12, t: 1.3 },
+  "mynsu-lullaby": { kind: "gem", design: "lullaby", w: 18.5, h: 21, t: 1.6, scale: 1.16 },
+  "mynsu-romantic-token": { kind: "gem", design: "romantic-token", w: 10, h: 13, t: 1.2 }
 };
 
 var reduceMotion = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -436,7 +443,7 @@ function sharpness(spec, asked) {
   return asked || (spec.kind === "bar" || spec.kind === "vbar" ? 2048 : coarse ? 1000 : 1400);
 }
 
-function structureKey(s) { var k = [s.style, s.chainStyle, s.chainLength, s.birthMonth]; if (specOf(s.style).kind === "cutout") k.push(s.name, s.font); return k.join("|"); }
+function structureKey(s) { var k = [s.style, s.chainStyle, s.chainLength, s.birthMonth, s.carat]; if (specOf(s.style).kind === "cutout") k.push(s.name, s.font); return k.join("|"); }
 function surfaceKey(s) { return [s.name, s.font, s.metal].join("|"); }
 
 
@@ -590,6 +597,7 @@ function buildPiece(state, quality) {
   group.add(body);
   var metal = new THREE.MeshPhysicalMaterial({ metalness: 1, roughness: 0.17, clearcoat: 0.35, clearcoatRoughness: 0.2 });
   if (spec.kind === "cutout") return buildCutout(state, spec, group, body, metal);
+  if (spec.kind === "gem") return buildGem(state, spec, group, body, metal);
   var face = new THREE.MeshPhysicalMaterial({ metalness: 1, roughness: 1, clearcoat: 0.25, clearcoatRoughness: 0.28, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   var shape, holes = [], holeY = 0;
   if (spec.kind === "bar") {
@@ -694,6 +702,206 @@ function finishSideCutout(state, spec, group, body, metal, made) {
   }
   var face = new THREE.MeshPhysicalMaterial({ metalness: 1 });
   group.userData = { metal: metal, face: face, spec: Object.assign({}, spec, { w: w }), key: structureKey(state), surface: "", quality: 0, frame: spec.chainStone ? { w: w + 30, h: spec.h + 36, cy: 7 } : { w: w + 14, h: spec.h + 18, cy: 1.5 }, cutout: true };
+  dressPiece(group, state);
+  return group;
+}
+
+/* ---------- moissanite pieces (MYNSU) ----------
+   Six sterling silver pendants set with moissanite, made by MYNSU. MYNSU's
+   pages give the stone sizes and weights but no drawings, so these shapes
+   are built to look close to MYNSU's photos, not to exact measurements.
+   Stone sizes are from Aden at MYNSU (Dec 25, 2026); metal sizes are set so
+   each piece weighs about what MYNSU lists (2.2 to 3.6 g). MYNSU's workshop
+   is confirming pendant dimensions.
+   - Truelove: an 8 mm heart-cut stone in six prongs (2 ct DEW).
+   - Inseparabile: an 8 mm heart-cut stone in three prongs over an open
+     heart lined with small stones; the chain meets both sides.
+   - Endear: an open heart lined with small stones, hung from one ring.
+   - Heaven: a 1 ct round stone in an open pave heart with a wing on each
+     side, gold-tone; the chain meets both upper curves.
+   - Lullaby: a crescent moon lined with small stones, holding a small heart.
+   - Romantic Token: one round stone in four prongs: 1 ct (6.5 mm),
+     2 ct (8 mm) or 3 ct (9 mm). */
+var CARAT_MM = { "1": 6.5, "2": 8, "3": 9 };
+
+function stoneMaterial() {
+  return new THREE.MeshPhysicalMaterial({
+    color: 0xffffff, metalness: 0.12, roughness: 0, clearcoat: 1, clearcoatRoughness: 0,
+    envMapIntensity: 1.9, flatShading: true, side: THREE.DoubleSide,
+    iridescence: 0.55, iridescenceIOR: 1.9, iridescenceThicknessRange: [180, 620]
+  });
+}
+
+/* A faceted stone cut to any outline (points round the girdle, in mm):
+   a flat table, star and girdle facets above, a pointed pavilion below. */
+function cutStone(outline, size) {
+  var v = [], n = outline.length, i, crown = size * 0.3, deep = -size * 0.48;
+  function tri(a, b, c) { v.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]); }
+  function at(p, k, z) { return [p.x * k, p.y * k, z]; }
+  for (i = 0; i < n; i++) {
+    var p = outline[i], q = outline[(i + 1) % n];
+    var mid = new THREE.Vector2((p.x + q.x) / 2, (p.y + q.y) / 2);
+    var t0 = at(p, 0.56, crown), t1 = at(q, 0.56, crown), star = at(mid, 0.84, crown * 0.55);
+    var g0 = at(p, 1, 0), g1 = at(q, 1, 0), low = at(mid, 0.5, deep * 0.55);
+    tri([0, 0, crown], t0, t1);
+    tri(t0, star, t1); tri(t0, g0, star); tri(star, g1, t1); tri(g0, g1, star);
+    tri(g0, low, g1); tri(g0, [0, 0, deep], low); tri(low, [0, 0, deep], g1);
+  }
+  var geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+function roundOutline(d, n) {
+  var pts = [], k;
+  for (k = 0; k < (n || 16); k++) { var a = k / (n || 16) * Math.PI * 2 + Math.PI / 2; pts.push(new THREE.Vector2(Math.cos(a) * d / 2, Math.sin(a) * d / 2)); }
+  return pts;
+}
+function heartOutline(w, h) { return heartShape(w, h).getSpacedPoints(24).slice(0, 24); }
+
+/* Claws: thin posts from behind the stone, each ending in a round tip over
+   its edge. at: points on the girdle. */
+function claws(group, metal, at, size, x, y, z) {
+  at.forEach(function (p) {
+    var dir = new THREE.Vector2(p.x, p.y).normalize();
+    var post = new THREE.Mesh(new THREE.CylinderGeometry(size * 0.05, size * 0.06, size * 0.36, 10), metal);
+    post.rotation.x = Math.PI / 2;
+    post.position.set(x + p.x * 0.99, y + p.y * 0.99, z - size * 0.06);
+    group.add(post);
+    var tip = new THREE.Mesh(new THREE.SphereGeometry(size * 0.075, 12, 8), metal);
+    tip.position.set(x + p.x * 0.95, y + p.y * 0.95, z + size * 0.1);
+    group.add(tip);
+  });
+}
+/* The stone, its open basket behind and its claws. */
+function setStone(group, metal, stone, outline, size, x, y, z, clawAt, turn) {
+  var holder = new THREE.Group();
+  holder.position.set(x, y, z);
+  holder.rotation.z = turn || 0;
+  var gem = new THREE.Mesh(cutStone(outline, size), stone);
+  holder.add(gem);
+  var cup = new THREE.Mesh(new THREE.CylinderGeometry(size * 0.36, size * 0.16, size * 0.42, 24, 1, true), metal);
+  cup.rotation.x = Math.PI / 2;
+  cup.position.z = -size * 0.36;
+  holder.add(cup);
+  var rim = new THREE.Mesh(new THREE.TorusGeometry(size * 0.36, size * 0.035, 8, 32), metal);
+  rim.position.z = -size * 0.2;
+  holder.add(rim);
+  claws(holder, metal, clawAt, size, 0, 0, 0);
+  group.add(holder);
+  return holder;
+}
+function pick(list, idx) { return idx.map(function (i) { return list[i % list.length]; }); }
+
+/* An open outline lined with small stones: a polished band with a row of
+   tiny round stones along its middle. */
+function paveBand(group, metal, stone, outer, inner, line, t, gemR) {
+  var shape = outer;
+  shape.holes.push(new THREE.Path(inner.getPoints(60).reverse()));
+  group.add(new THREE.Mesh(plateBody(shape, t), metal));
+  var pts = line, geo = cutStone(roundOutline(gemR * 2, 8), gemR * 2);
+  var mesh = new THREE.InstancedMesh(geo, stone, pts.length), m = new THREE.Matrix4();
+  pts.forEach(function (p, k) { m.makeTranslation(p.x, p.y, t / 2 + 0.02); mesh.setMatrixAt(k, m); });
+  mesh.instanceMatrix.needsUpdate = true;
+  group.add(mesh);
+  /* a fine bead of metal between the stones, as on a pave setting */
+  pts.forEach(function (p, k) {
+    if (k % 2) return;
+    var bead = new THREE.Mesh(new THREE.SphereGeometry(gemR * 0.28, 8, 6), metal);
+    bead.position.set(p.x, p.y + gemR * 0.95, t / 2 + 0.05);
+    group.add(bead);
+  });
+}
+function openHeart(group, metal, stone, w, h, band, t, gemR) {
+  var count = Math.max(18, Math.round((w + h) * 1.9 / (gemR * 2.3)));
+  var line = heartShape(w - band, h - band * 1.05).getSpacedPoints(count).slice(0, count);
+  paveBand(group, metal, stone, heartShape(w, h), heartShape(w - band * 2, h - band * 2.1), line, t, gemR);
+}
+
+/* A small loop on top of a stone piece for the chain ring. */
+function bailTab(body, metal, y, t) {
+  var tab = roundedRect(2.3, 3.2, 1.15);
+  addHole(tab, 0, 0.45, 0.6);
+  var m = new THREE.Mesh(plateBody(tab, t), metal);
+  m.position.set(0, y, -0.4);
+  body.add(m);
+  return y + 0.45;
+}
+
+/* An angel wing: a long top edge and three soft feathers underneath. */
+function wingShape(side) {
+  var s = new THREE.Shape(), k = side;
+  s.moveTo(0, 0.6);
+  s.bezierCurveTo(2.5 * k, 3.6, 6.5 * k, 5.4, 10.5 * k, 5.2);
+  s.bezierCurveTo(9.8 * k, 3.9, 9.4 * k, 3.4, 8.6 * k, 2.9);
+  s.bezierCurveTo(8.9 * k, 2.1, 8.4 * k, 1.3, 7.2 * k, 1.1);
+  s.bezierCurveTo(7.2 * k, 0.1, 6.2 * k, -0.7, 4.9 * k, -0.6);
+  s.bezierCurveTo(4.6 * k, -1.6, 3.2 * k, -2.2, 1.9 * k, -1.6);
+  s.bezierCurveTo(1.0 * k, -1.2, 0.3 * k, -0.6, 0, 0.6);
+  return s;
+}
+function crescentShape(R, r, off) {
+  var x = (R * R - r * r + off * off) / (2 * off), y = Math.sqrt(R * R - x * x);
+  var a0 = Math.atan2(y, x), b0 = Math.atan2(y, x - off), s = new THREE.Shape(), k, n = 60;
+  for (k = 0; k <= n; k++) { var a = a0 + (Math.PI * 2 - 2 * a0) * k / n; var px = Math.cos(a) * R, py = Math.sin(a) * R; if (k) s.lineTo(px, py); else s.moveTo(px, py); }
+  for (k = 0; k <= n; k++) { var b = -b0 - (Math.PI * 2 - 2 * b0) * k / n; s.lineTo(off + Math.cos(b) * r, Math.sin(b) * r); }
+  return s;
+}
+
+function buildGem(state, spec, group, body, metal) {
+  var stone = stoneMaterial(), t = spec.t, d = spec.design, holes = [], top = 0;
+  if (d === "truelove") {
+    var hw = 8, ho = heartOutline(hw, hw);
+    setStone(body, metal, stone, ho, hw, 0, 0, 0.5, pick(ho, [0, 4, 8, 12, 16, 20]));
+    top = bailTab(body, metal, hw / 2 + 0.9, 1);
+  } else if (d === "romantic-token") {
+    var size = CARAT_MM[state.carat] || 8, ro = roundOutline(size, 16);
+    setStone(body, metal, stone, ro, size, 0, 0, 0.5, pick(ro, [2, 6, 10, 14]));
+    top = bailTab(body, metal, size / 2 + 0.9, 1);
+  } else if (d === "endear") {
+    openHeart(body, metal, stone, spec.w, spec.h, 2.0, t, 0.6);
+    top = spec.h * 0.32;
+    centreHang(group, state, metal, top - 0.4, top + 1.2, false);
+  } else if (d === "inseparabile") {
+    openHeart(body, metal, stone, spec.w, spec.h, 1.8, t, 0.55);
+    var so = heartOutline(8, 8);
+    setStone(body, metal, stone, so, 8, 2.9, -2.7, t / 2 + 1.1, pick(so, [0, 8, 16]), -0.28);
+    holes = [{ x: -spec.w * 0.36, y: spec.h * 0.3, side: -1 }, { x: spec.w * 0.36, y: spec.h * 0.3, side: 1 }];
+  } else if (d === "heaven") {
+    openHeart(body, metal, stone, 12, 11, 1.5, t, 0.48);
+    [-1, 1].forEach(function (side) {
+      var wing = new THREE.Mesh(plateBody(wingShape(side), 1.1), metal);
+      wing.position.set(side * 5.4, 0.6, -0.15);
+      body.add(wing);
+    });
+    var co = roundOutline(6.5, 16);
+    setStone(body, metal, stone, co, 6.5, 0, -0.6, t / 2 + 0.6, pick(co, [2, 6, 10, 14]));
+    holes = [{ x: -15.3, y: 5.6, side: -1 }, { x: 15.3, y: 5.6, side: 1 }];
+  } else if (d === "lullaby") {
+    var moonG = new THREE.Group(), outer = body;
+    moonG.scale.setScalar(spec.scale || 1);
+    body.add(moonG);
+    body = moonG;
+    var moon = crescentShape(8, 6.4, 3.2);
+    body.add(new THREE.Mesh(plateBody(moon, t), metal));
+    var mid = [], k;
+    for (k = 0; k < 21; k++) { var a = 1.3 + (Math.PI * 2 - 2.6) * k / 20; mid.push(new THREE.Vector2(Math.cos(a) * 7.15, Math.sin(a) * 7.15)); }
+    var g = cutStone(roundOutline(1.2, 8), 1.2), inst = new THREE.InstancedMesh(g, stone, mid.length), mm = new THREE.Matrix4();
+    mid.forEach(function (p, i) { mm.makeTranslation(p.x, p.y, t / 2 + 0.02); inst.setMatrixAt(i, mm); });
+    inst.instanceMatrix.needsUpdate = true;
+    body.add(inst);
+    var little = new THREE.Group();
+    openHeart(little, metal, stone, 6, 5.5, 1.3, t, 0.42);
+    little.position.set(2.3, -2.6, 0.25);
+    little.rotation.z = 0.32;
+    body.add(little);
+    body = outer;
+    top = bailTab(body, metal, 8.6 * (spec.scale || 1), 1);
+  }
+  if (holes.length) sideHang(group, state, metal, holes);
+  else if (d !== "endear") centreHang(group, state, metal, top, top + 1.0, false);
+  var face = new THREE.MeshPhysicalMaterial({ metalness: 1 });
+  group.userData = { metal: metal, face: face, spec: spec, key: structureKey(state), surface: "", quality: 0, frame: { w: spec.w + 14, h: spec.h + 18, cy: 3.6 }, cutout: true };
   dressPiece(group, state);
   return group;
 }
