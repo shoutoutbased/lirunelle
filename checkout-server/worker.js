@@ -28,6 +28,23 @@ const STYLE_NAMES = {
   "birthstone-bar": "Bar with birthstone", "name-birthstone": "Name necklace with birthstone"
 };
 const STYLES = Object.keys(STYLE_PRICES);
+/* The fonts Jeweliful offers for each piece, by catalog number, read from
+   each product's page in Jeweliful's catalog. Keep in step with styleFonts
+   in assets/pricing-config.js. A name in any other font is refused, so it
+   can't reach an order. Engrave Lab pendants and keychains have no
+   confirmed fonts yet: picture orders only. Hebrew names have no font. */
+const SCRIPT_FONTS = [];
+for (let n = 1; n <= 60; n++) if ((n < 48 || n > 54) && n !== 5 && n !== 56 && n !== 60) SCRIPT_FONTS.push(n);
+const STYLE_FONTS = {
+  "horizontal-bar": SCRIPT_FONTS, "vertical-bar": SCRIPT_FONTS, "disc": SCRIPT_FONTS, "square": SCRIPT_FONTS,
+  "heart": SCRIPT_FONTS, "birthstone-bar": SCRIPT_FONTS, "name-birthstone": SCRIPT_FONTS,
+  "name-necklace": [2, 11]
+};
+function fontAllowed(style, font) {
+  if (style === "hebrew-name") return true;
+  const m = /^font-(\d+)$/.exec(font || "");
+  return !!m && (STYLE_FONTS[style] || []).includes(Number(m[1]));
+}
 const METALS = ["gold-plated", "rose-gold-plated", "silver-plated", "sterling-silver"];
 const CHAINS = ["cable", "box", "figaro", "paperclip"];
 const LENGTHS = ["14", "16", "18", "20", "22", "24"];
@@ -67,11 +84,13 @@ function readLines(raw) {
     const name = clean(l.name, 12);
     if (!style || !metal || (!name && l.design !== "picture")) throw new Error("line");
     if (!centsFor(style, metal, "cable")) throw new Error("metal");
+    const font = clean(l.font, 10).replace(/[^a-z0-9-]/gi, "");
+    if (l.design !== "picture" && !fontAllowed(style, font)) throw new Error("font");
     return {
       qty, style, metal, name,
       chain: CHAINS.includes(l.chainStyle) ? l.chainStyle : "cable",
       length: LENGTHS.includes(String(l.chainLength)) ? String(l.chainLength) : "18",
-      font: clean(l.font, 10).replace(/[^a-z0-9-]/gi, ""),
+      font: l.design === "picture" ? "" : font,
       month: /^(1[0-2]|[1-9])$/.test(String(l.birthMonth || "")) ? String(l.birthMonth) : "",
       gift: clean(l.giftMessage, 200),
       picture: l.design === "picture"

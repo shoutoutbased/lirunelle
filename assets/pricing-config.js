@@ -23,12 +23,29 @@ window.PRICING = {
   },
   /* Extra for chains that cost more at Jeweliful (+$10 there). Keychains have no chain. */
   chainExtra: { figaro: 10, paperclip: 10 },
-  /* Styles Jeweliful makes in only some fonts (catalog numbers). */
-  styleFonts: {
-    "name-necklace": [2, 11],
-    /* NNB-ENG-SC offers 50 of the 53 catalog fonts; catalog font 5 is one it leaves out */
-    "name-birthstone": [1,2,3,4,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,55,56,57,58,59,60]
-  },
+  /* The fonts Jeweliful offers for each piece, by catalog number, read from
+     each product's own page in Jeweliful's catalog (Dec 24, 2026). A piece
+     shows only these, and the checkout server refuses any other.
+     - Script set: every NN-...-ENG-SC piece (bars, disc, square, heart,
+       bar with birthstone, name with birthstone) lists the same 50 fonts,
+       all of the 53 except catalog fonts 5, 56 and 60.
+     - Name necklace: NN2 is cut in font 2 only, NN11 in font 11 only.
+     - Engrave Lab pendants and keychains (DY): their fonts aren't confirmed
+       yet (Jeweliful's designer needs 3D graphics to open), so they show
+       none and names on them are paused. Picture engraving still works.
+     - Hebrew name: no font step (Jeweliful's Hebrew lettering).
+     A piece missing from this list shows no fonts. */
+  styleFonts: (function () {
+    var script = [];
+    for (var n = 1; n <= 60; n++) if ((n < 48 || n > 54) && n !== 5 && n !== 56 && n !== 60) script.push(n);
+    return {
+      "horizontal-bar": script, "vertical-bar": script, "disc": script, "square": script,
+      "heart": script, "birthstone-bar": script, "name-birthstone": script,
+      "name-necklace": [2, 11],
+      "coin-pendant": [], "vertical-bar-pendant": [], "rectangle-pendant": [], "heart-pendant": [],
+      "coin-keychain": [], "vertical-bar-keychain": [], "rectangle-keychain": [], "heart-keychain": []
+    };
+  })(),
   /* Each style's price: [plated, 925 sterling]. null = not made in sterling. */
   stylePrices: {
     "coin-keychain":         [36, null],
@@ -118,3 +135,5 @@ window.PRICING.hasSterling = function (style) {
   var p = window.PRICING.stylePrices[style];
   return !p || p[1] != null;
 };
+/* The fonts a piece may use. Unlisted pieces get none. */
+window.PRICING.fontsFor = function (style) { return (window.PRICING.styleFonts || {})[style] || []; };

@@ -52,6 +52,13 @@ function start() {
     if (answers.style === "hebrew-name") return list.concat(["metal", "chainStyle", "chainLength", "giftMessage", "review"]);
     return list.concat(["metal", "font", "chainStyle", "chainLength", "giftMessage", "review"]);
   }
+  /* a font only stays chosen if Jeweliful makes this piece in it */
+  function keepAllowedFont() {
+    if (answers.style === "hebrew-name" || !pricing.fontsFor) return;
+    var ok = pricing.fontsFor(answers.style), n = parseInt((answers.font || "").slice(5), 10);
+    if (ok.indexOf(n) >= 0) return;
+    if (ok.length) answers.font = "font-" + ok[0]; else delete answers.font;
+  }
   function nameLimit() { return answers.style === "name-necklace" || !answers.style ? 11 : 10; }
   function hebrewNameReady() {
     return !!(window.LirunelleHebrew && window.LirunelleHebrew.letters(answers.name));
@@ -182,18 +189,19 @@ function start() {
     });
     if (key === "chainLength") Object.keys(LENGTH_FALL).forEach(function (l) { box.appendChild(option(l, l + " inches", LENGTH_FALL[l], neckline(+l))); });
     if (key === "font") {
-      var list = allFonts || FONT_NUMBERS.slice(0, 8).indexOf(parseInt((answers.font || "font-1").slice(5), 10)) < 0 ? FONT_NUMBERS : FONT_NUMBERS.slice(0, 8);
-      /* some styles come in only a few of Jeweliful's fonts */
-      var only = (pricing.styleFonts || {})[answers.style];
-      if (only) list = only;
+      /* only the fonts Jeweliful offers for this exact piece */
+      var allowed = pricing.fontsFor ? pricing.fontsFor(answers.style) : [];
+      var chosen = parseInt((answers.font || "").slice(5), 10);
+      var list = allFonts || allowed.length <= 8 || allowed.slice(0, 8).indexOf(chosen) < 0 && allowed.indexOf(chosen) >= 0 ? allowed : allowed.slice(0, 8);
+      if (!allowed.length) box.appendChild(el("p", "maker-note", "Names on this piece are paused while we confirm which fonts it can be engraved in. You can still send a picture to engrave."));
       list.forEach(function (n) {
         var b = option("font-" + n, answers.name, "", null, "pick-font");
         b.setAttribute("aria-label", "Font " + n);
         b.querySelector(".pick-label").style.fontFamily = '"Jeweliful ' + n + '", serif';
         box.appendChild(b);
       });
-      if (!only && list.length < FONT_NUMBERS.length) {
-        var more = el("button", "maker-more", "See all " + FONT_NUMBERS.length + " letterings");
+      if (list.length < allowed.length) {
+        var more = el("button", "maker-more", "See all " + allowed.length + " letterings");
         more.type = "button"; more.setAttribute("data-more", "");
         box.appendChild(more);
       }
@@ -385,6 +393,7 @@ function start() {
       if (key === "style" && value === "hebrew-name") answers.font = "font-1";
       if (key === "style" && value === "name-necklace" && ["font-2", "font-11"].indexOf(answers.font) < 0) answers.font = "font-2";
       answers[key] = value;
+      if (key === "style") keepAllowedFont();
       if (key === "style" && value !== "name-necklace" && answers.name && answers.name.length > 10) answers.name = answers.name.slice(0, 10);
       if (key === "style" && value === "hebrew-name") {
         if (!answers.hebrewName && window.LirunelleHebrew) answers.hebrewName = window.LirunelleHebrew.transliterate(answers.englishName || answers.name);
@@ -414,7 +423,7 @@ function start() {
     if (go) { resume = step; open(go.getAttribute("data-go")); return; }
     var swap = e.target.closest("[data-swap]");
     if (swap) {
-      answers.style = swap.getAttribute("data-swap"); delete answers.birthMonth;
+      answers.style = swap.getAttribute("data-swap"); delete answers.birthMonth; keepAllowedFont();
       if (answers.style === "hebrew-name") {
         answers.font = "font-1";
         if (!answers.hebrewName && window.LirunelleHebrew) answers.hebrewName = window.LirunelleHebrew.transliterate(answers.englishName || answers.name);

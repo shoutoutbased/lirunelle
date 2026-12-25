@@ -194,8 +194,14 @@
         if (window.LirunellePixels) window.LirunellePixels.track("InitiateCheckout", sub - deal.save);
         location.href = d.url;
       })
-      .catch(function () {
+      .catch(function (err) {
         btn.removeAttribute("aria-busy"); btn.textContent = "Checkout";
+        /* a piece in a font Jeweliful doesn't make it in */
+        if (err && err.message === "font") {
+          var nf = document.querySelector("[data-checkout-note]");
+          if (nf) nf.textContent = "One piece in your cart has a font that style isn't made in. Please remove it and design it again.";
+          return;
+        }
         /* Payment links only exist for the old tier prices. With none set,
            stay on the checkout server and ask the shopper to try again. */
         if (!cart().lines.every(function (l) { return !!linkFor(l.options); })) {
