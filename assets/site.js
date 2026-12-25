@@ -512,7 +512,8 @@
           if (!hebrewPiece) setValue("name", input.value.trim());
           syncPreview();
         });
-        if (window.LirunelleHebrew && window.LirunelleHebrew.attachTranslator) {
+        /* the Hebrew spelling box only belongs on the Hebrew name necklace */
+        if (hebrewPiece && window.LirunelleHebrew && window.LirunelleHebrew.attachTranslator) {
           window.LirunelleHebrew.attachTranslator(input, {
             after: count || input,
             onChange: function (hebrew, typed) { storeEngraveName(hebrew, typed); syncPreview(); }
