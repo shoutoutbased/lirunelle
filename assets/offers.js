@@ -352,7 +352,7 @@
       var lineName = (P.styleNames && P.styleNames[lineStyle]) || P.products.engraved.name;
       var opts = optionLabels(line.options).map(function (row) { return "<li>" + esc(row) + "</li>"; }).join("");
       rows.push('<div class="cart-item"><div class="ph ph-photo"><img src="' + (lineStyle === "horizontal-bar" ? "assets/catalog/horizontal-bar.jpg" : "assets/covers/" + esc(lineStyle) + ".webp") + '" alt="" onerror="this.style.visibility=\'hidden\'"></div><div>' +
-        '<h3 style="margin:0"><a href="product-engraved.html?style=' + esc(lineStyle) + '" style="color:var(--ink)">' + esc(lineName) + '</a></h3>' +
+        '<h3 style="margin:0"><a href="' + (mynsuPiece(lineStyle) ? "index.html?piece=" + esc(lineStyle) + "#create" : "product-engraved.html?style=" + esc(lineStyle)) + '" style="color:var(--ink)">' + esc(lineName) + '</a></h3>' +
         '<ul class="cart-options">' + opts + '</ul>' +
         '<p class="price" style="margin:.35rem 0 0">' + money(linePrice(line.options)).replace(".00", "") + ' <span class="price-status">' + esc(P.statusLabel) + '</span></p>' +
         '<div class="cart-line-actions"><div class="qty"><button type="button" data-line="' + index + '" data-d="-1" aria-label="Decrease quantity">−</button><span>' + line.qty + '</span><button type="button" data-line="' + index + '" data-d="1" aria-label="Increase quantity">+</button></div>' +
