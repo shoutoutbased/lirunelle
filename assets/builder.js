@@ -300,7 +300,10 @@ function start() {
         maker.querySelector('[data-option="' + k + '"]').value = k === "birthMonth" && answers.style !== "birthstone-bar" && answers.style !== "name-birthstone" ? "" : (answers[k] || "");
       });
       var buy = el("div", "maker-buy");
-      buy.appendChild(el("p", "maker-price", "$" + (pricing.priceFor ? pricing.priceFor(answers.style, answers.metal, answers.chainStyle) : pricing.products.engraved.price)));
+      var amount = pricing.priceFor ? pricing.priceFor(answers.style, answers.metal, answers.chainStyle) : pricing.products.engraved.price;
+      var price = el("p", "maker-price", "$" + amount);
+      if (window.LirunelleSale) price.innerHTML = window.LirunelleSale.priceLabel(amount, false);
+      buy.appendChild(price);
       buy.appendChild(el("p", "maker-ship", "Free US shipping"));
       var add = el("button", "btn btn-primary", "Add to cart"); add.type = "button"; add.setAttribute("data-add-to-cart", "engraved");
       buy.appendChild(add);

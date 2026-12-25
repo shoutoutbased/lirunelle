@@ -129,7 +129,9 @@
     if (!FILTERS.some(function (f) { return f[0] === showWanted; })) showWanted = "";
     var priceText = function (style) {
       var P = window.PRICING;
-      return P && P.fromPrice ? "From $" + P.fromPrice(style.id) : "";
+      if (!P || !P.fromPrice) return "";
+      var amount = P.fromPrice(style.id), sale = window.LirunelleSale;
+      return sale && P.stylePrices && P.stylePrices[style.id] ? sale.priceLabel(amount, true) : "From $" + amount;
     };
     document.querySelectorAll("[data-style-filter]").forEach(function (bar) {
       bar.innerHTML = FILTERS.map(function (f) {
@@ -434,7 +436,10 @@
         var pe = document.querySelector("[data-bar-price]"), PP = window.PRICING;
         if (pe && PP && PP.stylePrices && PP.stylePrices[piece]) {
           var chosen = valueOf("metal");
-          pe.textContent = chosen ? "$" + PP.priceFor(piece, chosen, valueOf("chainStyle")) : "From $" + PP.fromPrice(piece);
+          var amount = chosen ? PP.priceFor(piece, chosen, valueOf("chainStyle")) : PP.fromPrice(piece);
+          var sale = window.LirunelleSale;
+          if (sale) pe.innerHTML = sale.priceLabel(amount, !chosen);
+          else pe.textContent = (chosen ? "$" : "From $") + amount;
         }
         var viewer = document.querySelector("[data-necklace-viewer]");
         if (!viewer) return;
