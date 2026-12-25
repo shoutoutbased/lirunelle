@@ -42,9 +42,9 @@ function start() {
     { value: "mynsu-endear", label: "Endear", note: "An open heart lined with stones" },
     { value: "mynsu-heaven", label: "Heaven", note: "A round stone in a winged heart, gold tone" },
     { value: "mynsu-lullaby", label: "Lullaby", note: "A crescent moon holding a little heart" },
-    { value: "mynsu-romantic-token", label: "Romantic Token", note: "One round stone, 1, 2 or 3 carats" }] };
+    { value: "mynsu-romantic-token", label: "Romantic Token", note: "One round stone, 1, 2 or 3 ct equivalent" }] };
   function isMynsu(style) { return !!(MYNSU && pricing.isMynsu && pricing.isMynsu(style)); }
-  var CARATS = [["1", "1 carat", "A 6.5 mm stone"], ["2", "2 carats", "An 8 mm stone"], ["3", "3 carats", "A 9 mm stone"]];
+  var CARATS = [["1", "1 ct equivalent", "Approx. 6.5 mm stone"], ["2", "2 ct equivalent", "Approx. 8 mm stone"], ["3", "3 ct equivalent", "Approx. 9 mm stone"]];
   var NOUN = { "rectangle-pendant": "rectangle", "coin-pendant": "coin", "disc": "disc", "hebrew-name": "name necklace", "name-necklace": "name necklace", "name-birthstone": "name necklace" };
   var HEBREW_DEMO = "\u05e9\u05d9\u05e8\u05d4";
   var METALS = [["gold-plated", "Gold plated", "gold"], ["rose-gold-plated", "Rose gold plated", "rose"], ["silver-plated", "Silver plated", "silver"], ["sterling-silver", "925 sterling silver", "sterling"]];
@@ -333,9 +333,18 @@ function start() {
       buy.appendChild(price);
       buy.appendChild(el("p", "maker-ship", "Free US shipping"));
       if (gem) {
-        var vd = MYNSU.valentine || {}, early = vd.until && Date.now() < Date.parse(vd.until);
-        buy.appendChild(el("p", "maker-ship", MYNSU.shipping + " " + (early ? vd.before : vd.after || "")));
-        buy.appendChild(el("p", "maker-ship", "Adjustable chain, 16 to 17.7 inches. Not part of GIFT25 or multi-buy savings."));
+        buy.appendChild(el("p", "maker-ship", MYNSU.shipping));
+        buy.appendChild(el("p", "maker-ship", "Ready-to-ship lab-created moissanite (not diamond); GRA certificate for the main stone, not accent stones."));
+        buy.appendChild(el("p", "maker-ship", "Adjustable chain, 16 to 17.7 inches. No name, font or chain customization. Not part of GIFT25 or multi-buy savings."));
+        if (answers.style === "mynsu-romantic-token") {
+          buy.appendChild(el("p", "maker-ship", "Collection photo shows the 2 ct equivalent reference; actual stone size varies by your selection. The 3D preview is illustrative."));
+        }
+      } else {
+        buy.appendChild(el("p", "maker-ship", "Made to order. Estimated US delivery: 7–12 business days from order."));
+      }
+      var vd = (pricing.mynsu || {}).valentine || {}, now = Date.now();
+      if (vd.end && now < Date.parse(vd.end)) {
+        buy.appendChild(el("p", "maker-ship", now < Date.parse(vd.until) ? vd.before : vd.after));
       }
       var add = el("button", "btn btn-primary", "Add to cart"); add.type = "button"; add.setAttribute("data-add-to-cart", "engraved");
       buy.appendChild(add);

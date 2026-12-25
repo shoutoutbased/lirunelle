@@ -160,10 +160,9 @@ window.PRICING.fontsFor = function (style) { return (window.PRICING.styleFonts |
    ============================================================ */
 window.PRICING.mynsu = {
   live: true,
-  /* last day to order for Valentine's delivery: MYNSU doesn't ship during
-     China's Spring Festival holiday, Feb 5-13, 2027 */
-  valentine: { until: "2027-01-28T05:00:00Z", before: "Order by Jan 27 for Valentine's Day delivery.", after: "Arrives after Valentine's Day." },
-  shipping: "Ships within 3 business days, then 5 to 8 business days to you.",
+  /* Suggested seasonal order-by date; holiday and transit delays can still occur. */
+  valentine: { until: "2027-01-25T05:00:00Z", end: "2027-02-15T05:00:00Z", before: "For the best chance of Valentine’s Day delivery, order by January 24. Arrival is not guaranteed.", after: "New orders may arrive after Valentine’s Day." },
+  shipping: "Estimated US delivery: 10–15 business days from order. Holidays and customs can add time.",
   pieces: {
     "mynsu-truelove":       { sku: "10464", name: "Truelove heart-cut necklace", metal: "sterling-silver", metalLabel: "925 sterling silver", price: 99 },
     "mynsu-inseparabile":   { sku: "11947", name: "Inseparabile double heart necklace", metal: "sterling-silver", metalLabel: "925 sterling silver", price: 109 },
