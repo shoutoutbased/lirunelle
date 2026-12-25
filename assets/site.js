@@ -133,6 +133,13 @@
     if (mynsuOn) FILTERS.splice(3, 0, ["moissanite", "Moissanite"]);
     var showWanted = query.get("show") || "";
     if (!FILTERS.some(function (f) { return f[0] === showWanted; })) showWanted = "";
+    document.querySelectorAll("[data-collection-delivery]").forEach(function (note) {
+      if (!mynsuOn || sectionWanted === "men") return;
+      var M = window.PRICING.mynsu, vd = M.valentine || {}, now = Date.now();
+      note.textContent = (showWanted === "moissanite" ? M.shipping : "Made-to-order jewelry: estimated US delivery 7–12 business days. Moissanite: estimated US delivery 10–15 business days.") +
+        (vd.end && now < Date.parse(vd.end) ? " " + (now < Date.parse(vd.until) ? vd.before : vd.after) : "");
+      note.hidden = false;
+    });
     var priceText = function (style) {
       var P = window.PRICING;
       if (!P || !P.fromPrice) return "";
@@ -163,7 +170,7 @@
         var src = chosenPhoto ? chosenPhoto.replace("assets/styled/", "assets/styled/sm/") : style.cover;
         var cls = chosenPhoto ? "style-card is-photo" : "style-card";
         /* moissanite pieces open in the home page designer, piece chosen */
-        if (style.gem) return '<a class="' + cls + '" href="index.html?piece=' + style.id + '#create"><img src="' + src + '" width="800" height="800" loading="lazy" alt="' + style.name + '"><div class="card-body"><h3>' + style.name + '</h3><p class="price">' + priceText(style) + "</p></div></a>";
+        if (style.gem) return '<a class="' + cls + '" href="index.html?piece=' + style.id + '#create"><img src="' + src + '" width="800" height="800" loading="lazy" alt="' + style.name + (style.id === "mynsu-romantic-token" ? ", 2 ct equivalent example" : "") + '"><div class="card-body"><h3>' + style.name + '</h3><p class="small muted">Ready-to-ship · Lab-created moissanite</p>' + (style.id === "mynsu-romantic-token" ? '<p class="small muted">2 ct equivalent shown</p>' : "") + '<p class="price">' + priceText(style) + "</p></div></a>";
         return '<a class="' + cls + '" href="' + page + "?style=" + style.id + '"><img src="' + src + '" width="800" height="800" loading="lazy" alt="' + style.name + (chosenPhoto ? ", shown with an example name" : "") + '"><div class="card-body"><h3>' + style.name + '</h3><p class="price">' + priceText(style) + "</p></div></a>";
       }).join("");
     });
