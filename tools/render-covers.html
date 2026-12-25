@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Cover render (draft tool)</title>
+<style>body{margin:0;background:#f6f1ea;font:14px sans-serif}.grid{display:grid;grid-template-columns:repeat(4,300px);gap:6px;padding:6px}.cell{position:relative;width:300px;height:300px;background:#f3ece3}.cell canvas{position:absolute;inset:0;width:100%;height:100%}.cell p{position:absolute;left:6px;bottom:2px;margin:0;color:#888;font-size:11px}</style>
+<script type="importmap">{"imports":{"three":"../assets/vendor/three.module.js"}}</script>
+</head><body><div class="grid" id="g"></div>
+<script type="module">
+import { createStage } from "../assets/necklace-3d.js?v=mynsu1";
+var list = [["mynsu-truelove","sterling-silver"],["mynsu-inseparabile","sterling-silver"],["mynsu-endear","sterling-silver"],["mynsu-heaven","gold-plated"],["mynsu-lullaby","sterling-silver"],["mynsu-romantic-token","sterling-silver","1"],["mynsu-romantic-token","sterling-silver","2"],["mynsu-romantic-token","sterling-silver","3"]];
+var g = document.getElementById("g");
+list.forEach(function (r) {
+  var c = document.createElement("div"); c.className = "cell"; c.innerHTML = "<canvas></canvas><p>" + r.join(" ") + "</p>"; g.appendChild(c);
+  var s = createStage(c, { state: { style: r[0], metal: r[1], carat: r[2] || "2", chainStyle: "cable", chainLength: "16", name: "", font: "font-1", birthMonth: "7" }, mode: "pose", still: true });
+  if (!s) c.querySelector("p").textContent += " (no 3D)";
+});
+</script></body></html>
