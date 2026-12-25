@@ -145,11 +145,13 @@ window.PRICING.fontsFor = function (style) { return (window.PRICING.styleFonts |
 /* ============================================================
    MYNSU MOISSANITE PIECES (draft, Dec 25, 2026)
    Six 925 sterling silver pendants set with moissanite, made and shipped
-   by MYNSU (partner dropshipping). Not on sale yet: they show only on a
-   page opened with ?preview=moissanite, until Josh has a MYNSU partner
-   account and the real partner prices are put in below.
-   - Prices are ESTIMATES from MYNSU's retail on Dec 25 (partner price
-     taken as half of retail, plus $9.99 shipping and 10% import charges).
+   by MYNSU (partner dropshipping). On sale from Dec 25 at Josh's word
+   ("go live with whatever we can go live with"). Aden at MYNSU confirmed
+   on Dec 25 that all six are in stock and there's no minimum advertised
+   price. live: false hides them again (then ?preview=moissanite shows them).
+   - Prices are set so each sale still keeps money if MYNSU's partner price
+     is a full half of its Dec 25 retail, plus $9.99 shipping and 10%
+     import charges. Revisit once the partner price list is visible.
    - Each piece is made in one metal on an adjustable 16-17.7 in chain, so
      the site offers no metal, chain, name or font choice. Romantic Token
      is the only piece with a choice: its stone size.
@@ -157,7 +159,7 @@ window.PRICING.fontsFor = function (style) { return (window.PRICING.styleFonts |
    The checkout server (checkout-server/worker.js) holds the same table.
    ============================================================ */
 window.PRICING.mynsu = {
-  live: false,
+  live: true,
   /* last day to order for Valentine's delivery: MYNSU doesn't ship during
      China's Spring Festival holiday, Feb 5-13, 2027 */
   valentine: { until: "2027-01-28T05:00:00Z", before: "Order by Jan 27 for Valentine's Day delivery.", after: "Arrives after Valentine's Day." },

@@ -70,10 +70,10 @@ var STYLES = {
   "name-birthstone": { kind: "cutout", w: 30, h: 9, t: 1.2, maxW: 38, script: "latin", maxLetters: 10, chainStone: true },
   /* MYNSU moissanite pieces (sizes are close, not exact; see buildGem) */
   "mynsu-truelove": { kind: "gem", design: "truelove", w: 9, h: 12, t: 1.2 },
-  "mynsu-inseparabile": { kind: "gem", design: "inseparabile", w: 15, h: 13.6, t: 1.3 },
-  "mynsu-endear": { kind: "gem", design: "endear", w: 14, h: 12.7, t: 1.3 },
+  "mynsu-inseparabile": { kind: "gem", design: "inseparabile", w: 17, h: 15.4, t: 1.4 },
+  "mynsu-endear": { kind: "gem", design: "endear", w: 17, h: 15.4, t: 1.5 },
   "mynsu-heaven": { kind: "gem", design: "heaven", w: 31, h: 12, t: 1.3 },
-  "mynsu-lullaby": { kind: "gem", design: "lullaby", w: 16, h: 18, t: 1.4 },
+  "mynsu-lullaby": { kind: "gem", design: "lullaby", w: 18.5, h: 21, t: 1.6, scale: 1.16 },
   "mynsu-romantic-token": { kind: "gem", design: "romantic-token", w: 10, h: 13, t: 1.2 }
 };
 
@@ -709,7 +709,10 @@ function finishSideCutout(state, spec, group, body, metal, made) {
 /* ---------- moissanite pieces (MYNSU) ----------
    Six sterling silver pendants set with moissanite, made by MYNSU. MYNSU's
    pages give the stone sizes and weights but no drawings, so these shapes
-   are built to look close to MYNSU's photos, not to exact measurements:
+   are built to look close to MYNSU's photos, not to exact measurements.
+   Stone sizes are from Aden at MYNSU (Dec 25, 2026); metal sizes are set so
+   each piece weighs about what MYNSU lists (2.2 to 3.6 g). MYNSU's workshop
+   is confirming pendant dimensions.
    - Truelove: an 8 mm heart-cut stone in six prongs (2 ct DEW).
    - Inseparabile: an 8 mm heart-cut stone in three prongs over an open
      heart lined with small stones; the chain meets both sides.
@@ -856,13 +859,13 @@ function buildGem(state, spec, group, body, metal) {
     setStone(body, metal, stone, ro, size, 0, 0, 0.5, pick(ro, [2, 6, 10, 14]));
     top = bailTab(body, metal, size / 2 + 0.9, 1);
   } else if (d === "endear") {
-    openHeart(body, metal, stone, spec.w, spec.h, 1.7, t, 0.55);
+    openHeart(body, metal, stone, spec.w, spec.h, 2.0, t, 0.6);
     top = spec.h * 0.32;
     centreHang(group, state, metal, top - 0.4, top + 1.2, false);
   } else if (d === "inseparabile") {
-    openHeart(body, metal, stone, spec.w, spec.h, 1.6, t, 0.5);
+    openHeart(body, metal, stone, spec.w, spec.h, 1.8, t, 0.55);
     var so = heartOutline(8, 8);
-    setStone(body, metal, stone, so, 8, 2.6, -2.4, t / 2 + 1.1, pick(so, [0, 8, 16]), -0.28);
+    setStone(body, metal, stone, so, 8, 2.9, -2.7, t / 2 + 1.1, pick(so, [0, 8, 16]), -0.28);
     holes = [{ x: -spec.w * 0.36, y: spec.h * 0.3, side: -1 }, { x: spec.w * 0.36, y: spec.h * 0.3, side: 1 }];
   } else if (d === "heaven") {
     openHeart(body, metal, stone, 12, 11, 1.5, t, 0.48);
@@ -875,6 +878,10 @@ function buildGem(state, spec, group, body, metal) {
     setStone(body, metal, stone, co, 6.5, 0, -0.6, t / 2 + 0.6, pick(co, [2, 6, 10, 14]));
     holes = [{ x: -15.3, y: 5.6, side: -1 }, { x: 15.3, y: 5.6, side: 1 }];
   } else if (d === "lullaby") {
+    var moonG = new THREE.Group(), outer = body;
+    moonG.scale.setScalar(spec.scale || 1);
+    body.add(moonG);
+    body = moonG;
     var moon = crescentShape(8, 6.4, 3.2);
     body.add(new THREE.Mesh(plateBody(moon, t), metal));
     var mid = [], k;
@@ -888,7 +895,8 @@ function buildGem(state, spec, group, body, metal) {
     little.position.set(2.3, -2.6, 0.25);
     little.rotation.z = 0.32;
     body.add(little);
-    top = bailTab(body, metal, 8.6, 1);
+    body = outer;
+    top = bailTab(body, metal, 8.6 * (spec.scale || 1), 1);
   }
   if (holes.length) sideHang(group, state, metal, holes);
   else if (d !== "endear") centreHang(group, state, metal, top, top + 1.0, false);

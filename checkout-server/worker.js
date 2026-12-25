@@ -29,7 +29,7 @@ const STYLE_NAMES = {
 };
 /* MYNSU moissanite pieces (draft, Dec 25, 2026). Each comes in one metal on
    an adjustable chain, with no name. Romantic Token is priced by stone size.
-   ESTIMATED prices until Josh has MYNSU partner prices; keep in step with
+   Priced to keep money at a partner cost of half MYNSU's retail; keep in step with
    PRICING.mynsu in assets/pricing-config.js. GIFT25 and multi-buy skip them. */
 const MYNSU = {
   "mynsu-truelove": { sku: "10464", name: "Truelove heart-cut necklace", metal: "sterling-silver", cents: 9900 },
