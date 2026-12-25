@@ -1,7 +1,7 @@
 /* The home page necklace builder: one question leads to the next, and the
    3D necklace changes with every answer. Nothing is chosen for the shopper;
    until a question is answered the necklace simply shows an example. */
-import { createStage, ensureFont, showFallback, FONT_NUMBERS, LENGTH_FALL } from "./necklace-3d.js?v=8";
+import { createStage, ensureFont, showFallback, FONT_NUMBERS, LENGTH_FALL } from "./necklace-3d.js?v=8-stones";
 
 var maker = document.querySelector("[data-maker]");
 if (maker) start();

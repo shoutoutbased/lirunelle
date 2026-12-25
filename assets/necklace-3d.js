@@ -732,20 +732,31 @@ function stoneMaterial() {
   });
 }
 
-/* A faceted stone cut to any outline (points round the girdle, in mm):
-   a flat table, star and girdle facets above, a pointed pavilion below. */
+/* A faceted stone cut to any outline, like a brilliant: an eight-sided
+   table, eight star facets, eight kite-shaped main facets and sixteen upper
+   girdle facets above, with eight main pavilion facets below. outline holds
+   16 points round the girdle (in mm), starting at a main point; even points
+   are the main points, odd points sit between them. Few, broad facets read
+   as sparkle; many thin ones read as lines across the stone. */
 function cutStone(outline, size) {
-  var v = [], n = outline.length, i, crown = size * 0.3, deep = -size * 0.48;
+  var v = [], n = outline.length / 2, i, crown = size * 0.16, deep = -size * 0.43;
+  var mid = new THREE.Vector2();
+  outline.forEach(function (p) { mid.add(p); });
+  mid.multiplyScalar(1 / outline.length);
   function tri(a, b, c) { v.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]); }
-  function at(p, k, z) { return [p.x * k, p.y * k, z]; }
+  function at(p, k, z) { return [mid.x + (p.x - mid.x) * k, mid.y + (p.y - mid.y) * k, z]; }
+  var top = [mid.x, mid.y, crown], cul = [mid.x, mid.y, deep];
   for (i = 0; i < n; i++) {
-    var p = outline[i], q = outline[(i + 1) % n];
-    var mid = new THREE.Vector2((p.x + q.x) / 2, (p.y + q.y) / 2);
-    var t0 = at(p, 0.56, crown), t1 = at(q, 0.56, crown), star = at(mid, 0.84, crown * 0.55);
-    var g0 = at(p, 1, 0), g1 = at(q, 1, 0), low = at(mid, 0.5, deep * 0.55);
-    tri([0, 0, crown], t0, t1);
-    tri(t0, star, t1); tri(t0, g0, star); tri(star, g1, t1); tri(g0, g1, star);
-    tri(g0, low, g1); tri(g0, [0, 0, deep], low); tri(low, [0, 0, deep], g1);
+    var g0 = outline[2 * i], gm = outline[2 * i + 1], g1 = outline[(2 * i + 2) % outline.length];
+    var t0 = at(g0, 0.56, crown), t1 = at(g1, 0.56, crown);
+    var star = at(gm, 0.72, crown * 0.62);
+    var G0 = at(g0, 1, 0), GM = at(gm, 1, 0), G1 = at(g1, 1, 0);
+    tri(top, t0, t1);                 /* table */
+    tri(t0, star, t1);                /* star facet */
+    tri(t0, G0, star);                /* half of a kite (main facet) */
+    tri(star, G1, t1);                /* other half of the next kite */
+    tri(G0, GM, star); tri(GM, G1, star); /* upper girdle facets */
+    tri(G0, cul, GM); tri(GM, cul, G1);   /* pavilion */
   }
   var geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
@@ -754,10 +765,10 @@ function cutStone(outline, size) {
 }
 function roundOutline(d, n) {
   var pts = [], k;
-  for (k = 0; k < (n || 16); k++) { var a = k / (n || 16) * Math.PI * 2 + Math.PI / 2; pts.push(new THREE.Vector2(Math.cos(a) * d / 2, Math.sin(a) * d / 2)); }
+  for (k = 0; k < (n || 16); k++) { var a = k / (n || 16) * Math.PI * 2 + Math.PI / 2 + Math.PI / (n || 16); pts.push(new THREE.Vector2(Math.cos(a) * d / 2, Math.sin(a) * d / 2)); }
   return pts;
 }
-function heartOutline(w, h) { return heartShape(w, h).getSpacedPoints(24).slice(0, 24); }
+function heartOutline(w, h) { return heartShape(w, h).getSpacedPoints(16).slice(0, 16); }
 
 /* Claws: thin posts from behind the stone, each ending in a round tip over
    its edge. at: points on the girdle. */
@@ -852,7 +863,7 @@ function buildGem(state, spec, group, body, metal) {
   var stone = stoneMaterial(), t = spec.t, d = spec.design, holes = [], top = 0;
   if (d === "truelove") {
     var hw = 8, ho = heartOutline(hw, hw);
-    setStone(body, metal, stone, ho, hw, 0, 0, 0.5, pick(ho, [0, 4, 8, 12, 16, 20]));
+    setStone(body, metal, stone, ho, hw, 0, 0, 0.5, pick(ho, [0, 3, 5, 8, 11, 13]));
     top = bailTab(body, metal, hw / 2 + 0.9, 1);
   } else if (d === "romantic-token") {
     var size = CARAT_MM[state.carat] || 8, ro = roundOutline(size, 16);
@@ -865,7 +876,7 @@ function buildGem(state, spec, group, body, metal) {
   } else if (d === "inseparabile") {
     openHeart(body, metal, stone, spec.w, spec.h, 1.8, t, 0.55);
     var so = heartOutline(8, 8);
-    setStone(body, metal, stone, so, 8, 2.9, -2.7, t / 2 + 1.1, pick(so, [0, 8, 16]), -0.28);
+    setStone(body, metal, stone, so, 8, 2.9, -2.7, t / 2 + 1.1, pick(so, [0, 5, 11]), -0.28);
     holes = [{ x: -spec.w * 0.36, y: spec.h * 0.3, side: -1 }, { x: spec.w * 0.36, y: spec.h * 0.3, side: 1 }];
   } else if (d === "heaven") {
     openHeart(body, metal, stone, 12, 11, 1.5, t, 0.48);
