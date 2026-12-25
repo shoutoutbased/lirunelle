@@ -24,10 +24,18 @@
   var prop = '<span class="proposed-tag">proposed</span>';
 
   function defaultOptions() {
-    return { name: "", font: "font-1", metal: "gold-plated", chainStyle: "cable", chainLength: "18", giftMessage: "", style: "horizontal-bar", birthMonth: "", design: "" };
+    return { name: "", font: "font-1", metal: "gold-plated", chainStyle: "cable", chainLength: "18", giftMessage: "", style: "horizontal-bar", birthMonth: "", design: "", carat: "" };
   }
+  /* MYNSU moissanite pieces: one metal, one adjustable chain, no name */
+  function mynsuPiece(style) { return P.isMynsu && P.isMynsu(style) ? P.mynsu.pieces[style] : null; }
   function cleanOptions(raw) {
     var d = defaultOptions(), o = raw || {};
+    var gem = mynsuPiece(o.style);
+    if (gem) return {
+      name: "", font: "", metal: gem.metal, chainStyle: "cable", chainLength: "16",
+      giftMessage: String(o.giftMessage || "").trim(), style: o.style, birthMonth: "", design: "",
+      carat: gem.carats ? (gem.carats[String(o.carat)] ? String(o.carat) : "2") : ""
+    };
     var name = String(o.name || "").trim().slice(0, o.style === "name-necklace" ? 11 : 10);
     var design = o.design === "picture" ? "picture" : "";
     var font = /^font-(?:[1-9]|[1-3][0-9]|4[0-7]|5[5-9]|60)$/.test(o.font) ? o.font : d.font;
@@ -43,12 +51,13 @@
       giftMessage: String(o.giftMessage || "").trim(),
       style: o.style || d.style,
       birthMonth: o.birthMonth || "",
-      design: design
+      design: design,
+      carat: ""
     };
   }
   function optionKey(o) {
     o = cleanOptions(o);
-    return [o.name, o.font, o.metal, o.chainStyle, o.chainLength, o.giftMessage, o.style, o.birthMonth, o.design].join("\u0001");
+    return [o.name, o.font, o.metal, o.chainStyle, o.chainLength, o.giftMessage, o.style, o.birthMonth, o.design, o.carat].join("\u0001");
   }
   function readProductOptions() {
     var box = document.querySelector("[data-product-options]");
@@ -66,11 +75,21 @@
       giftMessage: String(val("giftMessage") || "").trim(),
       style: val("style") || "horizontal-bar",
       birthMonth: val("birthMonth"),
-      design: val("design")
+      design: val("design"),
+      carat: val("carat")
     };
   }
   function optionLabels(o) {
     o = cleanOptions(o);
+    var gem = mynsuPiece(o.style);
+    if (gem) {
+      var gr = [];
+      if (o.carat) gr.push("Stone: " + o.carat + " ct moissanite");
+      gr.push("Metal: " + gem.metalLabel);
+      gr.push("Chain: adjustable, 16 to 17.7 inches");
+      if (o.giftMessage) gr.push("Gift message: " + o.giftMessage);
+      return gr;
+    }
     var metal = { "gold-plated": "Gold plated", "rose-gold-plated": "Rose gold plated", "silver-plated": "Silver plated", "sterling-silver": "925 sterling silver" };
     var style = { cable: "Cable", box: "Box", figaro: "Figaro", paperclip: "Paperclip" };
     var rows = [
@@ -89,11 +108,14 @@
   /* One Stripe payment link per price tier (plated, plated with stone,
      sterling, sterling with stone). */
   function linkFor(o) {
+    if (mynsuPiece(o.style)) return "";
     var tier = P.tierFor ? P.tierFor(o.style || "horizontal-bar", o.metal) : "plated";
     var l = (CO.links || {})[tier] || "";
     return LINK_RE.test(l) ? l : "";
   }
-  function linePrice(o) { return P.priceFor ? P.priceFor(o.style || "horizontal-bar", o.metal, o.chainStyle) : P.products.engraved.price; }
+  function linePrice(o) { return P.priceFor ? P.priceFor(o.style || "horizontal-bar", o.metal, o.chainStyle, o.carat) : P.products.engraved.price; }
+  /* GIFT25 and multi-buy count only the engraved pieces, not MYNSU's */
+  function dealLine(l) { return !mynsuPiece(cleanOptions(l.options).style); }
   var stripeLink = Object.keys(CO.links || {}).some(function (k) { return LINK_RE.test(CO.links[k] || ""); }) ? "set" : "";
   /* Stripe keeps a reference of up to 200 letters, digits, dashes and
      underscores with the payment, so the order's choices travel with it. */
@@ -117,6 +139,7 @@
       clean(o.chainLength), "F" + clean(String(o.font).replace("font-", "")), refName(o.name)
     ];
     if (o.birthMonth) parts.push("M" + clean(o.birthMonth));
+    if (o.carat) parts.push("C" + clean(o.carat));
     if (o.design === "picture") parts.push("PICTURE");
     return parts.join("_").slice(0, 200);
   }
@@ -139,6 +162,7 @@
     return c && amount >= c.min ? Math.round(amount * c.percent) / 100 : 0;
   }
   function lineDeal(line) {
+    if (!dealLine(line)) return { code: "", save: 0, kind: "" };
     var amount = line.qty * linePrice(line.options);
     var auto = null;
     (CO.multiBuy || []).forEach(function (t) { if (!auto && line.qty >= t.qty && saving(t.code, amount) > 0) auto = t.code; });
@@ -165,9 +189,11 @@
   /* With the checkout server, multi-buy counts every piece in the cart. */
   function useServer() { return !!SERVER && !serverDown; }
   function cartDeal(c) {
-    var sub = c.lines.reduce(function (n, l) { return n + l.qty * linePrice(l.options); }, 0);
+    var counted = c.lines.filter(dealLine);
+    var sub = counted.reduce(function (n, l) { return n + l.qty * linePrice(l.options); }, 0);
+    var pieces = counted.reduce(function (n, l) { return n + l.qty; }, 0);
     var auto = null;
-    (CO.multiBuy || []).forEach(function (t) { if (!auto && c.engraved >= t.qty && saving(t.code, sub) > 0) auto = t.code; });
+    (CO.multiBuy || []).forEach(function (t) { if (!auto && pieces >= t.qty && saving(t.code, sub) > 0) auto = t.code; });
     var typed = typedCode(), autoSave = auto ? saving(auto, sub) : 0;
     if (typed && CODES[typed] && CODES[typed].auto) typed = "";
     if (typed && CODES[typed]) {
@@ -183,7 +209,7 @@
     var c = cart();
     if (!c.lines.length) return;
     var lines = [];
-    c.lines.forEach(function (l) { var o = cleanOptions(l.options); lines.push({ qty: l.qty, style: o.style || "horizontal-bar", metal: o.metal, chainStyle: o.chainStyle, chainLength: o.chainLength, font: o.font, name: o.name, birthMonth: o.birthMonth, giftMessage: o.giftMessage, design: o.design }); });
+    c.lines.forEach(function (l) { var o = cleanOptions(l.options); lines.push({ qty: l.qty, style: o.style || "horizontal-bar", metal: o.metal, chainStyle: o.chainStyle, chainLength: o.chainLength, font: o.font, name: o.name, birthMonth: o.birthMonth, giftMessage: o.giftMessage, design: o.design, carat: o.carat }); });
     btn.setAttribute("aria-busy", "true"); btn.textContent = "Opening secure checkout…";
     fetch(SERVER + "/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: lines, code: typedCode(), ref: window.LirunelleCash ? window.LirunelleCash.ref() : "", wallet: window.LirunelleCash ? window.LirunelleCash.wallet() : "" }) })
       .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.url || d.url.indexOf("https://checkout.stripe.com/") !== 0) throw new Error(d.error || "checkout"); return d; }); })
@@ -326,7 +352,7 @@
       var lineName = (P.styleNames && P.styleNames[lineStyle]) || P.products.engraved.name;
       var opts = optionLabels(line.options).map(function (row) { return "<li>" + esc(row) + "</li>"; }).join("");
       rows.push('<div class="cart-item"><div class="ph ph-photo"><img src="' + (lineStyle === "horizontal-bar" ? "assets/catalog/horizontal-bar.jpg" : "assets/covers/" + esc(lineStyle) + ".webp") + '" alt="" onerror="this.style.visibility=\'hidden\'"></div><div>' +
-        '<h3 style="margin:0"><a href="product-engraved.html?style=' + esc(lineStyle) + '" style="color:var(--ink)">' + esc(lineName) + '</a></h3>' +
+        '<h3 style="margin:0"><a href="' + (mynsuPiece(lineStyle) ? "index.html?piece=" + esc(lineStyle) + "#create" : "product-engraved.html?style=" + esc(lineStyle)) + '" style="color:var(--ink)">' + esc(lineName) + '</a></h3>' +
         '<ul class="cart-options">' + opts + '</ul>' +
         '<p class="price" style="margin:.35rem 0 0">' + money(linePrice(line.options)).replace(".00", "") + ' <span class="price-status">' + esc(P.statusLabel) + '</span></p>' +
         '<div class="cart-line-actions"><div class="qty"><button type="button" data-line="' + index + '" data-d="-1" aria-label="Decrease quantity">−</button><span>' + line.qty + '</span><button type="button" data-line="' + index + '" data-d="1" aria-label="Increase quantity">+</button></div>' +
@@ -526,8 +552,9 @@
       if (k !== "engraved") return;
       if (c.engraved >= 9) { location.href = "cart.html"; return; }
       var opts = readProductOptions();
-      if (!opts.metal || !opts.chainStyle || !opts.chainLength || !opts.font) return;
-      if (!opts.name && opts.design !== "picture") return;
+      var gemPiece = mynsuPiece(opts.style);
+      if (!gemPiece && (!opts.metal || !opts.chainStyle || !opts.chainLength || !opts.font)) return;
+      if (!gemPiece && !opts.name && opts.design !== "picture") return;
       if ((P.pricedStyles || ["horizontal-bar"]).indexOf(opts.style || "horizontal-bar") < 0) return;
       opts = cleanOptions(opts);
       var key = optionKey(opts);

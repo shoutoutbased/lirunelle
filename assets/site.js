@@ -120,17 +120,24 @@
       { id: "vertical-bar-pendant", name: "Vertical bar pendant", cover: "assets/covers/vertical-bar-pendant.webp", photo: "assets/styled/vertical-bar-pendant.jpg", shape: "bars", type: "necklaces" },
       { id: "vertical-bar-keychain", name: "Vertical bar keychain", cover: "assets/covers/vertical-bar-keychain.webp", photo: "assets/styled/vertical-bar-keychain.jpg", shape: "bars", type: "keychains" }
     ];
+    /* MYNSU moissanite pieces: only while previewing (see PRICING.mynsu) */
+    var mynsuOn = !!(window.PRICING && window.PRICING.mynsuOn && window.PRICING.mynsuOn());
+    if (mynsuOn) Object.keys(window.PRICING.mynsu.pieces).reverse().forEach(function (id) {
+      styleCatalog.unshift({ id: id, name: window.PRICING.mynsu.pieces[id].name, cover: "assets/covers/" + id + ".webp", photo: "", shape: "moissanite", type: "necklaces", gem: true });
+    });
     var query = new URLSearchParams(location.search);
     var sectionWanted = query.get("for");
     /* One grid, grouped by shape, with a simple filter: necklaces, keychains
        and each shape. */
     var FILTERS = [["", "All"], ["necklaces", "Necklaces"], ["keychains", "Keychains"], ["hearts", "Hearts"], ["circles", "Circles"], ["squares", "Squares"], ["bars", "Bars"]];
+    if (mynsuOn) FILTERS.splice(3, 0, ["moissanite", "Moissanite"]);
     var showWanted = query.get("show") || "";
     if (!FILTERS.some(function (f) { return f[0] === showWanted; })) showWanted = "";
     var priceText = function (style) {
       var P = window.PRICING;
       if (!P || !P.fromPrice) return "";
       var amount = P.fromPrice(style.id), sale = window.LirunelleSale;
+      if (style.gem) return (P.mynsu.pieces[style.id].carats ? "From $" : "$") + amount;
       return sale && P.stylePrices && P.stylePrices[style.id] ? sale.priceLabel(amount, true) : "From $" + amount;
     };
     document.querySelectorAll("[data-style-filter]").forEach(function (bar) {
@@ -147,6 +154,7 @@
       var page = section === "men" ? "product-engraved-men.html" : "product-engraved.html";
       var demo = section === "men" ? "Marcus" : "Claire";
       grid.innerHTML = styleCatalog.filter(function (style) {
+        if (style.gem && section === "men") return false;
         return !showWanted || style.type === showWanted || style.shape === showWanted;
       }).map(function (style) {
         var useMen = section === "men";
@@ -154,6 +162,8 @@
         var chosenPhoto = useMen ? "assets/styled/men/" + style.id + ".jpg" : style.photo;
         var src = chosenPhoto ? chosenPhoto.replace("assets/styled/", "assets/styled/sm/") : style.cover;
         var cls = chosenPhoto ? "style-card is-photo" : "style-card";
+        /* moissanite pieces open in the home page designer, piece chosen */
+        if (style.gem) return '<a class="style-card" href="index.html?piece=' + style.id + '#create"><img src="' + style.cover + '" width="800" height="800" loading="lazy" alt="' + style.name + '"><div class="card-body"><h3>' + style.name + '</h3><p class="price">' + priceText(style) + "</p></div></a>";
         return '<a class="' + cls + '" href="' + page + "?style=" + style.id + '"><img src="' + src + '" width="800" height="800" loading="lazy" alt="' + style.name + (chosenPhoto ? ", shown with an example name" : "") + '"><div class="card-body"><h3>' + style.name + '</h3><p class="price">' + priceText(style) + "</p></div></a>";
       }).join("");
     });

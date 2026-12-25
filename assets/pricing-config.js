@@ -141,3 +141,64 @@ window.PRICING.hasSterling = function (style) {
 };
 /* The fonts a piece may use. Unlisted pieces get none. */
 window.PRICING.fontsFor = function (style) { return (window.PRICING.styleFonts || {})[style] || []; };
+
+/* ============================================================
+   MYNSU MOISSANITE PIECES (draft, Dec 25, 2026)
+   Six 925 sterling silver pendants set with moissanite, made and shipped
+   by MYNSU (partner dropshipping). On sale from Dec 25 at Josh's word
+   ("go live with whatever we can go live with"). Aden at MYNSU confirmed
+   on Dec 25 that all six are in stock and there's no minimum advertised
+   price. live: false hides them again (then ?preview=moissanite shows them).
+   - Prices are set so each sale keeps at least $20 (Josh's floor, Dec 25) if MYNSU's partner price
+     is a full half of its Dec 25 retail, plus $9.99 shipping and 10%
+     import charges. Revisit once the partner price list is visible.
+   - Each piece is made in one metal on an adjustable 16-17.7 in chain, so
+     the site offers no metal, chain, name or font choice. Romantic Token
+     is the only piece with a choice: its stone size.
+   - GIFT25 and multi-buy skip these pieces (the margin can't carry them).
+   The checkout server (checkout-server/worker.js) holds the same table.
+   ============================================================ */
+window.PRICING.mynsu = {
+  live: true,
+  /* last day to order for Valentine's delivery: MYNSU doesn't ship during
+     China's Spring Festival holiday, Feb 5-13, 2027 */
+  valentine: { until: "2027-01-28T05:00:00Z", before: "Order by Jan 27 for Valentine's Day delivery.", after: "Arrives after Valentine's Day." },
+  shipping: "Ships within 3 business days, then 5 to 8 business days to you.",
+  pieces: {
+    "mynsu-truelove":       { sku: "10464", name: "Truelove heart-cut necklace", metal: "sterling-silver", metalLabel: "925 sterling silver", price: 99 },
+    "mynsu-inseparabile":   { sku: "11947", name: "Inseparabile double heart necklace", metal: "sterling-silver", metalLabel: "925 sterling silver", price: 109 },
+    "mynsu-endear":         { sku: "10461", name: "Endear open heart necklace", metal: "sterling-silver", metalLabel: "925 sterling silver", price: 94 },
+    "mynsu-heaven":         { sku: "11961", name: "Heaven winged heart necklace", metal: "gold-plated", metalLabel: "Gold-tone 925 sterling silver", price: 104 },
+    "mynsu-lullaby":        { sku: "10463", name: "Lullaby moon and heart necklace", metal: "sterling-silver", metalLabel: "925 sterling silver", price: 114 },
+    "mynsu-romantic-token": { sku: "10027", name: "Romantic Token solitaire necklace", metal: "sterling-silver", metalLabel: "925 sterling silver", carats: { "1": 59, "2": 72, "3": 99 } }
+  }
+};
+(function (P) {
+  var M = P.mynsu;
+  P.isMynsu = function (style) { return !!M.pieces[style]; };
+  /* preview: the flag is kept for the visit, so the cart can show the pieces too */
+  P.mynsuOn = function () {
+    if (M.live) return true;
+    try {
+      if (/[?&]preview=moissanite\b/.test(location.search)) sessionStorage.setItem("lirunelle_preview_moissanite", "1");
+      return sessionStorage.getItem("lirunelle_preview_moissanite") === "1";
+    } catch (e) { return /[?&]preview=moissanite\b/.test(location.search); }
+  };
+  var basePrice = P.priceFor;
+  P.priceFor = function (style, metal, chain, carat) {
+    var m = M.pieces[style];
+    if (!m) return basePrice(style, metal, chain);
+    return m.carats ? (m.carats[carat] || m.carats["2"]) : m.price;
+  };
+  var baseFrom = P.fromPrice;
+  P.fromPrice = function (style) {
+    var m = M.pieces[style];
+    if (!m) return baseFrom(style);
+    return m.carats ? Math.min.apply(null, Object.keys(m.carats).map(function (k) { return m.carats[k]; })) : m.price;
+  };
+  Object.keys(M.pieces).forEach(function (k) {
+    P.styleNames[k] = M.pieces[k].name;
+    P.styleFonts[k] = [];
+    if (P.mynsuOn()) P.pricedStyles.push(k);
+  });
+})(window.PRICING);
