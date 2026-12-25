@@ -69,16 +69,48 @@ const MAX_PIECES = 9;
    Changing FRIEND makes a new Stripe coupon id, so codes already shared keep
    what they promised. Amounts in cents unless marked percent. */
 const CASH = {
-  on: false,
-  friend: { type: "percent", value: 25 },
+  on: true,
+  /* the friend's first order: $10 off an order of $54 or more */
+  friend: { type: "amount", value: 1000, min: 5400 },
   referCash: 1000,
   backPercent: 0,
-  /* Cash never takes an order below this much paid per piece, so a small
-     piece with a code and Cash still covers its cost (Jeweliful $20.90
-     landed plus Stripe's fee). Raise it for pieces that cost more. */
-  floorPerPiece: 2900,
   idleDays: 365
 };
+/* Every sale keeps at least this much after Jeweliful's cost and Stripe's
+   fee (Josh, Dec 25: "at least $20 per sale"). Cash, the friend discount and
+   the Valentine's sale are cut down to keep it; GIFT25 and multi-buy are
+   left as they are unless FLOOR_ALL is true. */
+const PROFIT_FLOOR = 2000;
+const FLOOR_ALL = false;
+/* Valentine's sale: SALE.percent off each piece priced SALE.minPrice or more,
+   no code needed, until SALE.ends (Jan 28, 11:59 PM Eastern, Jeweliful's
+   last day for Valentine's orders). Keep in step with assets/sale-banner.js. */
+const SALE = { on: true, name: "Valentine's sale", percent: 15, minPrice: 5200, ends: Date.parse("2027-01-29T04:59:00Z") };
+/* What Jeweliful charges us, in cents: the piece, a birthstone, sterling,
+   the dearer chains, and shipping ($6 for the first piece, $3 each after). */
+function costCents(lines) {
+  let n = 0, c = 0;
+  lines.forEach((l) => {
+    let one = 1490;
+    if (l.style === "birthstone-bar" || l.style === "name-birthstone") one += 200;
+    if (l.metal === "sterling-silver") one += 500;
+    if (!l.style.includes("keychain")) one += l.chain === "box" ? 300 : (CHAIN_EXTRA[l.chain] || 0);
+    c += one * l.qty; n += l.qty;
+  });
+  return c + (n ? 600 + 300 * (n - 1) : 0);
+}
+/* The most an order can be discounted and still keep PROFIT_FLOOR. */
+function maxOff(lines, subtotal) {
+  const mustPay = Math.ceil((costCents(lines) + 30 + PROFIT_FLOOR) / 0.971);
+  return Math.max(0, subtotal - mustPay);
+}
+function saleCents(lines) {
+  if (!SALE.on || Date.now() > SALE.ends) return 0;
+  return Math.round(lines.reduce((n, l) => {
+    const c = centsFor(l.style, l.metal, l.chain);
+    return n + (c >= SALE.minPrice ? l.qty * c * SALE.percent / 100 : 0);
+  }, 0));
+}
 
 function cors(origin) {
   const ok = ALLOWED_ORIGINS.includes(origin) ? origin : SITE;
@@ -140,6 +172,7 @@ function friendCouponId() {
 }
 function friendCents(subtotal) {
   const o = CASH.friend;
+  if (subtotal < (o.min || 0)) return 0;
   return Math.round(o.type === "percent" ? subtotal * o.value / 100 : Math.min(o.value, subtotal));
 }
 async function ensureFriendCoupon(env) {
@@ -232,6 +265,7 @@ async function claim(env, sessionId) {
     const f = new URLSearchParams();
     f.set("coupon", await ensureFriendCoupon(env));
     f.set("code", first + "-" + randomCode(4));
+    if (CASH.friend.min) { f.set("restrictions[minimum_amount]", String(CASH.friend.min)); f.set("restrictions[minimum_amount_currency]", "usd"); }
     f.set("restrictions[first_time_transaction]", "true");
     f.set("metadata[program]", "lirunelle_cash");
     f.set("metadata[customer]", cu.id);
@@ -353,47 +387,58 @@ async function createSession(env, body) {
   let code = pickCode(lines, pieces, body.code);
   const subtotal = lines.reduce((n, l) => n + l.qty * centsFor(l.style, l.metal, l.chain), 0);
   let off = code && CODES[code] ? Math.round(subtotal * CODES[code].percent / 100) : 0, label = code;
-  let customer = null, spend = 0, share = null;
+  const room = maxOff(lines, subtotal);
+  let customer = null, spend = 0, share = null, kind = code ? "code" : "";
+  /* the Valentine's sale, cut to keep the profit floor */
+  const sale = Math.min(saleCents(lines), room);
+  if (sale > off) { off = sale; label = SALE.name; code = ""; kind = "sale"; }
   if (CASH.on) {
-    /* a friend's share code, from the link or typed: the one code when it saves the most */
-    /* Lirunelle Cash from the shopper's wallet, on top of the one code */
+    /* Lirunelle Cash from the shopper's wallet, on top of the one discount */
     customer = body.wallet ? await walletCustomer(env, body.wallet).catch(() => null) : null;
     /* a wallet means an earlier order, so no friend's first-order discount */
     share = customer ? null : await shareCode(env, body.ref || body.code).catch(() => null);
     if (share) {
       form.set("metadata[referral]", share.code);
-      if (friendCents(subtotal) >= off) { off = friendCents(subtotal); label = "FRIEND " + share.code; code = ""; }
+      const fr = Math.min(friendCents(subtotal), room);
+      if (fr > 0 && fr >= off) { off = fr; label = "FRIEND " + share.code; code = ""; kind = fr === friendCents(subtotal) ? "friend" : "friend-cut"; }
     }
     if (customer) {
       await release(env, customer.id).catch(() => null);
       customer = await stripe(env, "GET", "customers/" + customer.id);
-      spend = Math.min(cashOf(customer), Math.max(0, subtotal - off - CASH.floorPerPiece * pieces));
+      const left = (kind === "code" && !FLOOR_ALL) ? Math.max(0, maxOff(lines, subtotal) - off) : Math.max(0, room - off);
+      spend = Math.min(cashOf(customer), left);
     }
   }
+  if (FLOOR_ALL && kind === "code" && off > room) { off = room; kind = "code-cut"; }
   if (customer) form.set("customer", customer.id); else if (CASH.on) form.set("customer_creation", "always");
-  if (share && label !== code && !spend) {
+  if (kind === "friend" && !spend) {
     /* the share code itself, so Stripe checks it is a first order */
     form.set("discounts[0][promotion_code]", share.id);
     form.set("metadata[discount]", label);
     const session = await stripe(env, "POST", "checkout/sessions", form);
     return { url: session.url, code: share.code };
   }
-  if (spend > 0) {
-    /* Checkout takes one discount, so the code and the Cash go in as one
-       amount made for this checkout only */
+  if (spend > 0 || kind === "sale" || kind === "friend-cut" || kind === "code-cut") {
+    /* Checkout takes one discount, so it goes in as one amount made for
+       this checkout only */
     const total = off + spend;
     const f = new URLSearchParams();
     f.set("amount_off", String(total)); f.set("currency", "usd"); f.set("duration", "once"); f.set("max_redemptions", "1");
     f.set("redeem_by", String(Math.floor(Date.now() / 1000) + 3600));
     f.set("name", [label, spend ? "$" + (spend / 100).toFixed(2) + " Lirunelle Cash" : ""].filter(Boolean).join(" + ").slice(0, 40));
     f.set("metadata[program]", "lirunelle_cash");
-    const coupon = await stripe(env, "POST", "coupons", f);
-    form.set("discounts[0][coupon]", coupon.id);
-    form.set("metadata[discount]", label || "");
-    if (spend) { form.set("metadata[lc_spent]", String(spend)); form.set("expires_at", String(Math.floor(Date.now() / 1000) + 1800)); }
-    const session = await stripe(env, "POST", "checkout/sessions", form);
-    if (spend) await move(env, customer.id, spend, "Lirunelle Cash spent on order", "hold-" + session.id);
-    return { url: session.url, code: label || "", cash: spend };
+    let coupon = null;
+    try { coupon = await stripe(env, "POST", "coupons", f); } catch (e) { coupon = null; }
+    if (coupon) {
+      form.set("discounts[0][coupon]", coupon.id);
+      form.set("metadata[discount]", label || "");
+      if (spend) { form.set("metadata[lc_spent]", String(spend)); form.set("expires_at", String(Math.floor(Date.now() / 1000) + 1800)); }
+      const session = await stripe(env, "POST", "checkout/sessions", form);
+      if (spend) await move(env, customer.id, spend, "Lirunelle Cash spent on order", "hold-" + session.id);
+      return { url: session.url, code: label || "", cash: spend };
+    }
+    /* the key can't make coupons: open checkout with the plain code instead */
+    code = pickCode(lines, pieces, body.code);
   }
   if (code) {
     const p = await promotion(env, code);

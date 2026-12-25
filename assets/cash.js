@@ -2,8 +2,8 @@
    and the checkout server's CASH.on too. Words for the amounts live here;
    the amounts themselves are set in checkout-server/worker.js. */
 window.LIRUNELLE_CASH = {
-  on: false,
-  friendText: "25% off their first order",
+  on: true,
+  friendText: "$10 off their first order of $54 or more",
   referText: "$10 in Lirunelle Cash",
   backText: ""              /* e.g. "5% back in Lirunelle Cash on every order" */
 };
