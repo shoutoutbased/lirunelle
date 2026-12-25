@@ -43,9 +43,11 @@ function start() {
   var answers = {}, step = "", busy = false, allFonts = false, stage = null, resume = "";
 
   function noun() { return NOUN[answers.style] || (SHAPES[answers.shape] || SHAPES.bar).noun; }
-  /* What is asked depends on what came before. The name is always first. */
+  /* What is asked depends on what came before. The style comes first
+     (shape, then the kind), then the name, so the name step already knows
+     the piece: its letter limit and, for Hebrew, the Hebrew spelling. */
   function path() {
-    var list = ["name", "shape", "style"];
+    var list = ["shape", "style", "name"];
     if (answers.style === "birthstone-bar" || answers.style === "name-birthstone") list.push("birthMonth");
     /* comes on a cable chain only */
     if (answers.style === "name-birthstone") return list.concat(["metal", "font", "chainLength", "giftMessage", "review"]);
@@ -381,8 +383,8 @@ function start() {
   }
 
   maker.addEventListener("click", function (e) {
-    if (e.target.closest("[data-maker-start]")) { open("name"); return; }
-    if (!step && e.target.closest("[data-maker-stage]") && !(stage && stage.wasDragged())) { open("name"); return; }
+    if (e.target.closest("[data-maker-start]")) { open("shape"); return; }
+    if (!step && e.target.closest("[data-maker-stage]") && !(stage && stage.wasDragged())) { open("shape"); return; }
     if (busy) return;
     var pick = e.target.closest("[data-pick]");
     if (pick) {

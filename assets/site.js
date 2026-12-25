@@ -512,7 +512,8 @@
           if (!hebrewPiece) setValue("name", input.value.trim());
           syncPreview();
         });
-        if (window.LirunelleHebrew && window.LirunelleHebrew.attachTranslator) {
+        /* the Hebrew spelling box only belongs on the Hebrew name necklace */
+        if (hebrewPiece && window.LirunelleHebrew && window.LirunelleHebrew.attachTranslator) {
           window.LirunelleHebrew.attachTranslator(input, {
             after: count || input,
             onChange: function (hebrew, typed) { storeEngraveName(hebrew, typed); syncPreview(); }
@@ -544,6 +545,7 @@
       if (giftLink) { a.href = giftLink; a.hidden = false; }
     });
     document.querySelectorAll("[data-gift-soon]").forEach(function (p) { p.hidden = !!giftLink; });
+    if (checkoutCfg.giftCardPrice) document.querySelectorAll("[data-gift-price]").forEach(function (p) { p.textContent = "$" + checkoutCfg.giftCardPrice; });
     var giftForm = document.querySelector("[data-gift-form]");
     if (giftForm) {
       var orderEmail = /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(checkoutCfg.orderEmail || "") ? checkoutCfg.orderEmail : "";
