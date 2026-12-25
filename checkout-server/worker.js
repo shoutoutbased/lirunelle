@@ -9,6 +9,7 @@
      STRIPE_KEY   secret: a Stripe restricted key (never in this file)
    The old PRICE_* variables are no longer used and can be left or removed.
 */
+import { sanitizeAttribution } from "../assets/attribution-rules.js";
 const SITE = "https://lirunelle.com";
 const ALLOWED_ORIGINS = [SITE, "https://www.lirunelle.com"];
 /* Each style's price in cents: [plated, 925 sterling]. null = not made in
@@ -58,7 +59,17 @@ function cors(origin) {
   return { "Access-Control-Allow-Origin": ok, "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type", "Vary": "Origin" };
 }
 function json(body, status, origin) {
-  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...cors(origin) } });
+  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...cors(origin) } });
+}
+function hex(bytes) { return Array.from(bytes, x => x.toString(16).padStart(2, "0")).join(""); }
+async function hashProof(value) {
+  return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))));
+}
+function equalProof(left, right) {
+  if (typeof left !== "string" || typeof right !== "string" || left.length !== right.length) return false;
+  let diff = 0;
+  for (let i = 0; i < left.length; i++) diff |= left.charCodeAt(i) ^ right.charCodeAt(i);
+  return diff === 0;
 }
 const METAL_NAMES = { "gold-plated": "gold plated", "rose-gold-plated": "rose gold plated", "silver-plated": "silver plated", "sterling-silver": "925 sterling silver" };
 /* Figaro and paperclip chains cost $10 more at Jeweliful, so they cost $10
@@ -147,6 +158,7 @@ function describe(l) {
 
 async function createSession(env, body) {
   const { lines, pieces } = readLines(body.lines);
+  const receiptProof = hex(crypto.getRandomValues(new Uint8Array(32)));
   const form = new URLSearchParams();
   form.set("mode", "payment");
   form.set("success_url", SITE + "/thanks.html?session_id={CHECKOUT_SESSION_ID}");
@@ -180,6 +192,14 @@ async function createSession(env, body) {
     if (l.gift) form.set(`metadata[gift_note_${k + 1}]`, l.gift.slice(0, 480));
   });
   form.set("metadata[pieces]", String(pieces));
+  // Only the hash enters Stripe. The raw receipt proof stays in the buyer's tab.
+  form.set("metadata[receipt_v]", "1");
+  form.set("metadata[receipt_proof_hash]", await hashProof(receiptProof));
+  const attribution = sanitizeAttribution(body.attribution);
+  if (attribution) for (const [key, value] of Object.entries(attribution)) {
+    form.set(`metadata[marketing_${key}]`, value);
+    form.set(`payment_intent_data[metadata][marketing_${key}]`, value);
+  }
   const summary = lines.map((l, k) => (k + 1) + ". " + describe(l)).join("\n");
   form.set("custom_text[submit][message]", ("Engraving: " + summary).slice(0, 1200));
   form.set("payment_intent_data[description]", ("Lirunelle order: " + lines.map((l) => l.name || "Picture").join(", ")).slice(0, 1000));
@@ -190,22 +210,34 @@ async function createSession(env, body) {
     else if (p.coupon) { form.set("discounts[0][coupon]", p.coupon); form.set("metadata[discount]", code); }
   }
   const session = await stripe(env, "POST", "checkout/sessions", form);
-  return { url: session.url, code: code || "" };
+  return { url: session.url, code: code || "", session_id: session.id, receipt_proof: receiptProof };
 }
 
+async function purchaseStatus(env, body) {
+  const sessionId = body.session_id, proof = body.proof;
+  if (typeof sessionId !== "string" || !/^cs_(?:live|test)_[A-Za-z0-9_-]{10,200}$/.test(sessionId) ||
+      typeof proof !== "string" || !/^[a-f0-9]{64}$/.test(proof)) return { status: "invalid" };
+  const session = await stripe(env, "GET", "checkout/sessions/" + encodeURIComponent(sessionId));
+  if (session.id !== sessionId || session.metadata?.receipt_v !== "1" ||
+      !equalProof(session.metadata?.receipt_proof_hash, await hashProof(proof))) return { status: "invalid" };
+  if (session.mode !== "payment" || session.status !== "complete" || session.payment_status !== "paid") return { status: "pending" };
+  if (session.currency !== "usd" || !Number.isSafeInteger(session.amount_total) || session.amount_total <= 0) return { status: "pending" };
+  // Never expose the Session or PaymentIntent object, metadata or customer data.
+  return { status: "paid", amount_cents: session.amount_total, currency: "USD" };
+}
 export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin") || "";
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(origin) });
     const url = new URL(request.url);
     if (url.pathname === "/health") return json({ ok: true, key: !!env.STRIPE_KEY, prices: true, pricing: "per-style" }, 200, origin);
-    if (url.pathname !== "/checkout" || request.method !== "POST") return json({ error: "not_found" }, 404, origin);
+    if (!["/checkout", "/purchase-status"].includes(url.pathname) || request.method !== "POST") return json({ error: "not_found" }, 404, origin);
     if (!ALLOWED_ORIGINS.includes(origin)) return json({ error: "origin" }, 403, origin);
     if (!env.STRIPE_KEY) return json({ error: "not_set_up" }, 503, origin);
     let body;
     try { body = await request.json(); } catch (e) { return json({ error: "bad_json" }, 400, origin); }
     try {
-      return json(await createSession(env, body || {}), 200, origin);
+      return json(await (url.pathname === "/purchase-status" ? purchaseStatus(env, body || {}) : createSession(env, body || {})), 200, origin);
     } catch (e) {
       const m = String(e && e.message || "error");
       return json({ error: m.startsWith("stripe:") ? "stripe" : m }, m.startsWith("stripe:") ? 502 : 400, origin);

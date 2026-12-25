@@ -185,12 +185,13 @@
     var lines = [];
     c.lines.forEach(function (l) { var o = cleanOptions(l.options); lines.push({ qty: l.qty, style: o.style || "horizontal-bar", metal: o.metal, chainStyle: o.chainStyle, chainLength: o.chainLength, font: o.font, name: o.name, birthMonth: o.birthMonth, giftMessage: o.giftMessage, design: o.design }); });
     btn.setAttribute("aria-busy", "true"); btn.textContent = "Opening secure checkout…";
-    fetch(SERVER + "/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: lines, code: typedCode() }) })
+    fetch(SERVER + "/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: lines, code: typedCode(), attribution: window.LirunelleAttribution ? window.LirunelleAttribution.checkoutAttribution() : null }) })
       .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.url || d.url.indexOf("https://checkout.stripe.com/") !== 0) throw new Error(d.error || "checkout"); return d; }); })
       .then(function (d) {
-        /* for the ad pixels: what this checkout is worth, read on the thanks page */
+        /* Keep the short-lived receipt proof in this tab, not the URL. */
+        if (window.LirunelleAttribution) window.LirunelleAttribution.rememberReceipt(d.session_id, d.receipt_proof);
+        /* For optional InitiateCheckout tracking; never used as purchase truth. */
         var deal = cartDeal(c), sub = c.lines.reduce(function (n, l) { return n + l.qty * linePrice(l.options); }, 0);
-        try { localStorage.setItem("lirunelle_last_total", String(Math.max(0, sub - deal.save))); } catch (e) {}
         if (window.LirunellePixels) window.LirunellePixels.track("InitiateCheckout", sub - deal.save);
         location.href = d.url;
       })
