@@ -128,3 +128,49 @@ test("browser saves only a same-tab allowlisted campaign, preserves direct navig
     delete globalThis.sessionStorage; delete globalThis.location; delete globalThis.window;
   }
 });
+
+test("current ad campaign labels survive browser capture, both Stripe metadata fields and a verified paid checkout", async () => {
+  const campaigns = ["builder_design","daytime_grwm","gift_vlog","florence_christmas"];
+  const ss = storage();
+  globalThis.sessionStorage = ss;
+  globalThis.window = {};
+  let posted, actualAmount;
+  globalThis.fetch = async (url, opts) => {
+    if (String(url).includes("promotion_codes?")) return ok({ data: [{ id: "promo_mock", coupon: "coupon_mock" }] });
+    if (String(url).endsWith("checkout/sessions") && opts.method === "POST") {
+      posted = new URLSearchParams(opts.body);
+      const subtotal = Number(posted.get("line_items[0][price_data][unit_amount]"));
+      actualAmount = posted.has("discounts[0][promotion_code]") ? subtotal - Math.round(subtotal * 0.25) : subtotal;
+      return ok({ id: SID, url: "https://checkout.stripe.com/c/pay/mock", amount_total: actualAmount, currency: "usd" });
+    }
+    if (String(url).endsWith("checkout/sessions/" + SID)) {
+      return ok({
+        id: SID,
+        metadata: { receipt_v: "1", receipt_proof_hash: posted.get("metadata[receipt_proof_hash]"), marketing_campaign: posted.get("metadata[marketing_campaign]") },
+        mode: "payment", status: "complete", payment_status: "paid", currency: "usd", amount_total: actualAmount
+      });
+    }
+    throw Error("unexpected mock Stripe request");
+  };
+  try {
+    for (const campaign of campaigns) {
+      globalThis.location = { search: "?utm_source=tiktok&utm_medium=paid_social&utm_campaign=" + campaign + "&utm_content=customer@example.com&ttclid=private" };
+      await import("../../assets/checkout-attribution.js?campaign=" + campaign);
+      const captured = window.LirunelleAttribution.checkoutAttribution();
+      assert.deepEqual(captured, { source: "tiktok", medium: "paid_social", campaign });
+      assert.equal(ss.getItem("lirunelle_campaign_v1").includes("customer@example.com"), false);
+      assert.equal(ss.getItem("lirunelle_campaign_v1").includes("ttclid"), false);
+      const [status, created] = await responseBody("/checkout", { ...CART, attribution: captured });
+      assert.equal(status, 200, campaign);
+      assert.equal(posted.get("metadata[marketing_campaign]"), campaign, campaign);
+      assert.equal(posted.get("payment_intent_data[metadata][marketing_campaign]"), campaign, campaign);
+      assert.equal(posted.has("metadata[marketing_content]"), false);
+      assert.equal(posted.has("payment_intent_data[metadata][marketing_content]"), false);
+      assert.deepEqual((await responseBody("/purchase-status", { session_id: SID, proof: created.receipt_proof }))[1],
+        { status: "paid", amount_cents: actualAmount, currency: "USD" }, campaign);
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+    delete globalThis.sessionStorage; delete globalThis.location; delete globalThis.window;
+  }
+});

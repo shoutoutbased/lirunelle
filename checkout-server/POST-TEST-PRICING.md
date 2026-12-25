@@ -16,7 +16,11 @@ applies and the cart shows the exact amount.
 1. Confirm the current promotion is over and approve the new prices for the
    next campaign. Allow a fair transition for shoppers who already saw or
    were promised GIFT25, including already-open Stripe sessions.
-2. Verify supplier pricing and margin targets privately; review the proposed
+2. Verify actual landed cost per SKU against a specific fulfilled supplier-order
+   benchmark privately. Model item, shipping, branding, payment fees, returns,
+   and acquisition cost without assuming welcome or packaging subsidies repeat.
+   Validate the break-even CAC on each advertised item before committing spend;
+   do not extrapolate one supplier order to different styles. Review the proposed
    table in assets/pricing-config.js and checkout-server/worker.js. All 17
    styles are synchronized; cable/box remain included, figaro/paperclip still
    cost $10 more, keychains stay plated only, and supplier-confirmed fonts and
