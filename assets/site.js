@@ -354,10 +354,17 @@
         birthMonth: { "1": "January", "2": "February", "3": "March", "4": "April", "5": "May", "6": "June", "7": "July", "8": "August", "9": "September", "10": "October", "11": "November", "12": "December" }
       };
       var titles = { metal: "Metal", birthMonth: "Birth month", chainStyle: "Chain style", chainLength: "Chain length", font: "Font", name: "Name", giftMessage: "Gift message" };
-      var fontNumbers = [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,55,56,57,58,59,60];
-      var onlyFonts = window.PRICING && window.PRICING.styleFonts && window.PRICING.styleFonts[piece];
-      if (onlyFonts) fontNumbers = onlyFonts;
+      /* only the fonts Jeweliful offers for this exact piece */
+      var fontNumbers = window.PRICING && window.PRICING.fontsFor ? window.PRICING.fontsFor(piece) : [];
       var fontBox = stepper.querySelector("[data-font-choices]");
+      /* no confirmed fonts: names are paused, so say so before any steps */
+      if (!fontNumbers.length && piece !== "hebrew-name") {
+        var pausedNote = document.createElement("p");
+        pausedNote.className = "choice-note";
+        pausedNote.innerHTML = 'Names on this piece are paused while we confirm which fonts it can be engraved in. You can still <a href="upload.html">send a picture to engrave</a>.';
+        stepper.hidden = true;
+        stepper.parentNode.insertBefore(pausedNote, stepper);
+      }
       var demoName = document.body.getAttribute("data-demo-name") || "Claire";
       if (fontBox && !fontBox.children.length) {
         fontNumbers.forEach(function (n) {
@@ -552,8 +559,10 @@
         var f = new FormData(giftForm);
         var font = String(f.get("font") || "").replace(/[^0-9]/g, "");
         var n = parseInt(font, 10);
-        if (!(n >= 1 && n <= 47) && !(n >= 55 && n <= 60)) {
-          if (giftNote) giftNote.textContent = "Choose a font number from 1 to 47 or 55 to 60.";
+        /* gift styles are all made in the same 50 fonts */
+        var giftFonts = window.PRICING && window.PRICING.fontsFor ? window.PRICING.fontsFor("disc") : [];
+        if (giftFonts.indexOf(n) < 0) {
+          if (giftNote) giftNote.textContent = "That font isn't made for these styles. Choose 1 to 4, 6 to 47, 55, or 57 to 59.";
           return;
         }
         var lines = [
