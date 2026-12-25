@@ -2,24 +2,25 @@
    Turns the whole cart into ONE Stripe Checkout Session, so mixed pieces pay
    together. Each style has its own price, held here on the server (never
    taken from the browser) and sent to Stripe as the line's amount. One
-   discount at a time: the multi-buy discount (2 pieces 15%, 3 or more 20%,
-   any mix) or GIFT25, whichever saves more.
+   discount at a time: proposed post-test multi-buy (2 pieces 10%, 3 or more
+   15%, any mix). This release must be coordinated with Stripe and Pages.
 
    Settings (Worker > Settings > Variables and Secrets):
      STRIPE_KEY   secret: a Stripe restricted key (never in this file)
    The old PRICE_* variables are no longer used and can be left or removed.
 */
 import { sanitizeAttribution } from "../assets/attribution-rules.js";
+const PRICING_VERSION = "post-holiday-v1";
 const SITE = "https://lirunelle.com";
 const ALLOWED_ORIGINS = [SITE, "https://www.lirunelle.com"];
 /* Each style's price in cents: [plated, 925 sterling]. null = not made in
    sterling. Keep in step with assets/pricing-config.js. */
 const STYLE_PRICES = {
-  "coin-keychain": [3600, null], "vertical-bar-keychain": [3700, null], "rectangle-keychain": [3800, null], "heart-keychain": [3900, null],
-  "coin-pendant": [4400, 5400], "vertical-bar-pendant": [4600, 5600], "disc": [4800, 5800], "rectangle-pendant": [4900, 5900],
-  "square": [4900, 5900], "vertical-bar": [5200, 6200], "heart-pendant": [5200, 6200], "horizontal-bar": [5400, 6400],
-  "heart": [5600, 6600], "name-necklace": [5800, 6800], "hebrew-name": [5900, 6900], "birthstone-bar": [6200, 7200],
-  "name-birthstone": [6400, 7400]
+  "coin-keychain": [3200, null], "vertical-bar-keychain": [3300, null], "rectangle-keychain": [3400, null], "heart-keychain": [3500, null],
+  "coin-pendant": [5500, 6900], "vertical-bar-pendant": [5500, 6900], "disc": [5500, 6900], "rectangle-pendant": [5600, 7200],
+  "square": [5600, 7200], "vertical-bar": [5600, 7400], "heart-pendant": [5700, 7400], "horizontal-bar": [5700, 7400],
+  "heart": [5800, 7600], "name-necklace": [5900, 7900], "hebrew-name": [6000, 7900], "birthstone-bar": [6000, 8400],
+  "name-birthstone": [6000, 8900]
 };
 const STYLE_NAMES = {
   "coin-keychain": "Coin keychain", "vertical-bar-keychain": "Vertical bar keychain", "rectangle-keychain": "Rectangle keychain",
@@ -51,7 +52,7 @@ const CHAINS = ["cable", "box", "figaro", "paperclip"];
 const LENGTHS = ["14", "16", "18", "20", "22", "24"];
 /* Codes the shop offers, with what each takes off and the order minimum in
    cents that Stripe also checks. Only these are accepted. */
-const CODES = { GIFT25: { percent: 25, typed: true }, MULTI15: { percent: 15 }, MULTI20: { percent: 20 } };
+const CODES = { MULTI10: { percent: 10 }, MULTI15: { percent: 15 } };
 const MAX_PIECES = 9;
 
 function cors(origin) {
@@ -111,16 +112,12 @@ function readLines(raw) {
   return { lines, pieces };
 }
 
-/* One discount: the bigger of the multi-buy discount (by piece count) and a
-   typed code. Multi-buy codes can't be typed; they come from the count. */
-function pickCode(lines, pieces, typed) {
-  const subtotal = lines.reduce((n, l) => n + l.qty * centsFor(l.style, l.metal, l.chain), 0);
-  const save = (code) => (CODES[code] ? subtotal * CODES[code].percent / 100 : 0);
-  const auto = pieces >= 3 ? "MULTI20" : pieces >= 2 ? "MULTI15" : "";
-  let best = auto;
-  const t = String(typed || "").toUpperCase();
-  if (CODES[t] && CODES[t].typed && save(t) > save(best)) best = t;
-  return best;
+/* A single automatic discount determined by the total piece count. */
+function pickCode(pieces, typed) {
+  // No manual code is promised in this pricing version; a stale/manual code
+  // must not be silently accepted at a customer-unexpected price.
+  if (String(typed || "").trim()) throw new Error("promo_ended");
+  return pieces >= 3 ? "MULTI15" : pieces >= 2 ? "MULTI10" : "";
 }
 
 async function stripe(env, method, path, form) {
@@ -140,9 +137,15 @@ async function promotion(env, code) {
   const q = new URLSearchParams({ code, active: "true", limit: "1" });
   const data = await stripe(env, "GET", "promotion_codes?" + q.toString());
   const p = data.data && data.data[0];
-  if (!p) return { id: "", coupon: "" };
+  if (!p) throw new Error("promotion_unavailable");
   const c = p.coupon || (p.promotion && p.promotion.coupon) || "";
-  return { id: p.id, coupon: typeof c === "string" ? c : (c && c.id) || "" };
+  const couponId = typeof c === "string" ? c : (c && c.id) || "";
+  if (!couponId) throw new Error("promotion_unavailable");
+  // Verify the actual Stripe coupon, not a label or client-supplied amount.
+  const actual = await stripe(env, "GET", "coupons/" + encodeURIComponent(couponId));
+  if (actual.id !== couponId || actual.valid !== true || actual.percent_off !== CODES[code].percent ||
+      (actual.applies_to?.products || []).length) throw new Error("promotion_unavailable");
+  return { id: p.id, coupon: couponId };
 }
 
 /* The Jeweliful product to order, where it isn't obvious from the style. */
@@ -157,6 +160,7 @@ function describe(l) {
 }
 
 async function createSession(env, body) {
+  if (body.pricing_version !== PRICING_VERSION) throw new Error("pricing_version");
   const { lines, pieces } = readLines(body.lines);
   const receiptProof = hex(crypto.getRandomValues(new Uint8Array(32)));
   const form = new URLSearchParams();
@@ -203,14 +207,17 @@ async function createSession(env, body) {
   const summary = lines.map((l, k) => (k + 1) + ". " + describe(l)).join("\n");
   form.set("custom_text[submit][message]", ("Engraving: " + summary).slice(0, 1200));
   form.set("payment_intent_data[description]", ("Lirunelle order: " + lines.map((l) => l.name || "Picture").join(", ")).slice(0, 1000));
-  const code = pickCode(lines, pieces, body.code);
+  const code = pickCode(pieces, body.code);
   if (code) {
     const p = await promotion(env, code);
-    if (CODES[code].typed && p.id) { form.set("discounts[0][promotion_code]", p.id); form.set("metadata[discount]", code); }
-    else if (p.coupon) { form.set("discounts[0][coupon]", p.coupon); form.set("metadata[discount]", code); }
+    form.set("discounts[0][coupon]", p.coupon); form.set("metadata[discount]", code);
   }
+  const subtotal = lines.reduce((n, l) => n + l.qty * centsFor(l.style, l.metal, l.chain), 0);
+  const expected = subtotal - Math.round(subtotal * (code ? CODES[code].percent : 0) / 100);
   const session = await stripe(env, "POST", "checkout/sessions", form);
-  return { url: session.url, code: code || "", session_id: session.id, receipt_proof: receiptProof };
+  if (session.amount_total !== expected || session.currency !== "usd") throw new Error("amount_mismatch");
+  return { url: session.url, code: code || "", session_id: session.id, receipt_proof: receiptProof,
+    amount_cents: session.amount_total, pricing_version: PRICING_VERSION };
 }
 
 async function purchaseStatus(env, body) {
@@ -230,7 +237,7 @@ export default {
     const origin = request.headers.get("Origin") || "";
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(origin) });
     const url = new URL(request.url);
-    if (url.pathname === "/health") return json({ ok: true, key: !!env.STRIPE_KEY, prices: true, pricing: "per-style" }, 200, origin);
+    if (url.pathname === "/health") return json({ ok: true, key: !!env.STRIPE_KEY, prices: true, pricing: "per-style", pricing_version: PRICING_VERSION }, 200, origin);
     if (!["/checkout", "/purchase-status"].includes(url.pathname) || request.method !== "POST") return json({ error: "not_found" }, 404, origin);
     if (!ALLOWED_ORIGINS.includes(origin)) return json({ error: "origin" }, 403, origin);
     if (!env.STRIPE_KEY) return json({ error: "not_set_up" }, 503, origin);

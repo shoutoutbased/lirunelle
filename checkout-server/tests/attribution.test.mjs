@@ -7,7 +7,7 @@ import { sanitizeAttribution } from "../../assets/attribution-rules.js";
 const SID = "cs_test_abc1234567890";
 const ENV = { STRIPE_KEY: "rk_test_mock" };
 const ORIGIN = "https://lirunelle.com";
-const CART = { lines: [{ qty: 1, style: "name-necklace", metal: "gold-plated", chainStyle: "cable", chainLength: "18", font: "font-2", name: "Alice" }], code: "GIFT25" };
+const CART = { lines: [{ qty: 1, style: "name-necklace", metal: "gold-plated", chainStyle: "cable", chainLength: "18", font: "font-2", name: "Alice" }], code: "", pricing_version: "post-holiday-v1" };
 const TAGS = { source: "tiktok", medium: "paid_social", campaign: "alice_signature", content: "alice_v1" };
 const request = (path, body, origin = ORIGIN) => new Request("https://worker.test" + path, { method: "POST", headers: { Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify(body) });
 const ok = x => Response.json(x);
@@ -22,12 +22,12 @@ test("campaign labels are explicit and arbitrary or identifying values are disca
   assert.equal(sanitizeAttribution({ source: "tiktok", medium: "unknown" }), null);
   assert.equal(sanitizeAttribution({ source: "unknown", medium: "cpc" }), null);
 });
-test("Worker checkout retains pricing and GIFT25, tags only allowlisted campaign fields, and verifies paid result without leaking customer details", async () => {
+test("Worker checkout retains proposed pricing, tags only allowlisted campaign fields, and verifies paid result without leaking customer details", async () => {
   let posted, paymentState = "unpaid", readCount = 0;
   globalThis.fetch = async (url, opts) => {
     if (String(url).includes("promotion_codes?")) return ok({ data: [{ id: "promo_mock", coupon: "coupon_mock" }] });
     if (String(url).endsWith("checkout/sessions") && opts.method === "POST") {
-      posted = new URLSearchParams(opts.body); return ok({ id: SID, url: "https://checkout.stripe.com/c/pay/mock" });
+      posted = new URLSearchParams(opts.body); return ok({ id: SID, url: "https://checkout.stripe.com/c/pay/mock", amount_total: 5900, currency: "usd" });
     }
     if (String(url).endsWith("checkout/sessions/" + SID)) {
       readCount++;
@@ -38,10 +38,10 @@ test("Worker checkout retains pricing and GIFT25, tags only allowlisted campaign
   try {
     const [status, created, cache] = await responseBody("/checkout", { ...CART, attribution: { ...TAGS, extra: "private@example.com" } });
     assert.equal(status, 200); assert.equal(cache, "no-store");
-    assert.equal(created.code, "GIFT25"); assert.equal(created.session_id, SID);
+    assert.equal(created.code, ""); assert.equal(created.session_id, SID);
     assert.match(created.receipt_proof, /^[a-f0-9]{64}$/);
-    assert.equal(posted.get("line_items[0][price_data][unit_amount]"), "5800");
-    assert.equal(posted.get("discounts[0][promotion_code]"), "promo_mock");
+    assert.equal(posted.get("line_items[0][price_data][unit_amount]"), "5900");
+    assert.equal(posted.has("discounts[0][promotion_code]"), false);
     for (const [key, val] of Object.entries(TAGS)) {
       assert.equal(posted.get(`metadata[marketing_${key}]`), val);
       assert.equal(posted.get(`payment_intent_data[metadata][marketing_${key}]`), val);
