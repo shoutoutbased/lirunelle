@@ -1,0 +1,6 @@
+/* Visible, non-guaranteed delivery estimate before payment. */
+.delivery-estimate{border:1px solid var(--line,#d6cfc2);background:#fbf8f3;border-radius:12px;padding:.85rem 1rem;margin:.75rem 0;color:var(--ink,#1c1917);display:grid;gap:.32rem;line-height:1.35;font-size:.95rem}
+.delivery-estimate strong{font-size:1rem;font-weight:650}
+.delivery-estimate span{display:block;color:var(--muted,#625b53);font-size:.82rem}
+.delivery-estimate[hidden]{display:none!important}
+.maker-buy .delivery-estimate{flex-basis:100%;width:100%;margin:0}
