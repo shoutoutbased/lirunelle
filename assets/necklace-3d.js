@@ -508,9 +508,31 @@ function nameMask(spec, state) {
   var px = cx.getImageData(0, 0, c.width, c.height).data, top = 0, y, x, found = false;
   for (y = 0; y < c.height && !found; y++) for (x = 0; x < c.width; x += 2) if (px[(y * c.width + x) * 4] > 127) { top = y; found = true; break; }
   var barH = Math.max(6, Math.round(H * 0.06));
-  /* Hebrew letters join along their tops; English names along the baseline */
-  if (spec.script === "hebrew") cx.fillRect(pad + textW * 0.03, top + Math.round(barH * 0.35), textW * 0.94, barH);
-  else cx.fillRect(pad + textW * 0.02, base - Math.round(barH * 1.35), textW * 0.96, Math.round(barH * 0.75));
+  /* Hebrew letters join along their tops; English names along the baseline.
+     Only the gaps between letters are bridged, so no line crosses a letter
+     (the real piece has none): in each run of empty columns, and from there
+     to the nearest letter on each side. */
+  var y0 = spec.script === "hebrew" ? top + Math.round(barH * 0.35) : base - Math.round(barH * 1.35);
+  var y1 = y0 + (spec.script === "hebrew" ? barH : Math.round(barH * 0.75));
+  var W = c.width, ink = [], first = -1, last = -1;
+  function lit(xx, yy) { return px[(yy * W + xx) * 4] > 127; }
+  for (x = 0; x < W; x++) {
+    ink[x] = false;
+    for (y = 0; y < c.height; y++) if (lit(x, y)) { ink[x] = true; break; }
+    if (ink[x]) { if (first < 0) first = x; last = x; }
+  }
+  for (x = first + 1; x < last; x++) {
+    if (ink[x]) continue;
+    var x2 = x; while (x2 < last && !ink[x2]) x2++;
+    for (y = y0; y < y1; y++) {
+      var a = x, b = x2, k = 0;
+      while (a > first && !lit(a - 1, y) && k++ < 60) a--;
+      k = 0;
+      while (b < last && !lit(b, y) && k++ < 60) b++;
+      cx.fillRect(a, y, b - a, 1);
+    }
+    x = x2;
+  }
   return { canvas: c, ctx: cx, w: c.width, h: c.height, top: top, textH: base - top };
 }
 
