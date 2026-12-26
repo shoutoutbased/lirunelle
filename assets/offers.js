@@ -223,14 +223,14 @@
     var lines = [];
     c.lines.forEach(function (l) { var o = cleanOptions(l.options); lines.push({ qty: l.qty, style: o.style || "horizontal-bar", metal: o.metal, chainStyle: o.chainStyle, chainLength: o.chainLength, font: o.font, name: o.name, firstInitial: o.firstInitial, secondInitial: o.secondInitial, birthMonth: o.birthMonth, giftMessage: o.giftMessage, design: o.design, carat: o.carat }); });
     btn.setAttribute("aria-busy", "true"); btn.textContent = "Opening secure checkout…";
-    fetch(SERVER + "/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: lines, code: code, pricing_version: CO.pricingVersion, expected_amount_cents: deal.amountCents }) })
+    fetch(SERVER + "/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: lines, code: code, pricing_version: CO.pricingVersion, expected_amount_cents: deal.amountCents, attribution: window.LirunelleAttribution ? window.LirunelleAttribution.checkoutAttribution() : null }) })
       .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.url || d.url.indexOf("https://checkout.stripe.com/") !== 0) throw new Error(d.error || "checkout"); return d; }); })
       .then(function (d) {
         // Never redirect if the server quote/version differs from what was displayed.
         var latest = cartDeal(cart());
         if (d.pricing_version !== CO.pricingVersion || d.amount_cents !== deal.amountCents || d.code !== deal.code || latest.error || latest.amountCents !== deal.amountCents || latest.code !== deal.code) throw new Error("amount_mismatch");
         var sub = c.lines.reduce(function (n, l) { return n + l.qty * linePrice(l.options); }, 0);
-        try { localStorage.setItem("lirunelle_last_total", String(Math.max(0, sub - deal.save))); } catch (e) {}
+        if (window.LirunelleAttribution) window.LirunelleAttribution.rememberReceipt(d.session_id, d.receipt_proof);
         if (window.LirunellePixels) window.LirunellePixels.track("InitiateCheckout", sub - deal.save);
         location.href = d.url;
       })
