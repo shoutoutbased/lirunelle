@@ -42,6 +42,7 @@ assert.equal(sale.remainingAt(deadline + 10000).seconds,0);
 assert.equal(JSON.stringify(P.styleFonts['name-necklace']),'[2,11]');
 assert.equal(P.checkout.giftCardPrice,74);
 assert.equal(P.checkout.giftCardSalesPaused,true);
+assert.equal(P.checkout.giftCardLink,'');
 assert.equal(P.mynsuOn(),false); assert.equal(sw.MYNSU_LIVE,false);
 web.location.search='?preview=moissanite'; assert.equal(P.mynsuOn(),false);
 assert(!P.pricedStyles.some(s=>s.startsWith('mynsu-')));

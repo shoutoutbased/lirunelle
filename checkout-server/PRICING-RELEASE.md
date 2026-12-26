@@ -3,7 +3,7 @@
 - Draft price table and automatic GIFT25 offer with a proposed synchronized January 3, 2027 11:59 PM ET cutoff. Reapprove the actual price table and cutoff before release; do not deploy after the cutoff without a revised date agreed by owner. The top deadline label and cart countdown render only after /health confirms the exact matching deployed deadline/version and uses a single UTC timestamp (Jan 4 at 05:00 UTC, the midnight following Jan 3 ET), with no per-customer reset. Existing valid Stripe checkout sessions started before cutoff honor their quoted amounts.
 - GIFT25 applies automatically to approved personalized jewelry while active. Gift cards excluded; existing redemptions honored. One offer per order. MYNSU is fully paused, including public preview and direct Worker checkout. Source and assets are preserved.
 - Frontend and checkout Worker share pricing_version 2027-intro-v3-countdown. Both reject mismatched quotes. No old payment links are used. Old browsers fail closed once the Worker is updated; a new frontend against old Worker also refuses the redirect.
-- New gift card sales hidden while merchant confirms a sustainable future offer. Original $74 payment link is unchanged; existing gift cards retain original redemption rights and redemption form. Existing externally shared direct Stripe links still require merchant-side review; this change has not deactivated the Stripe link.
+- New gift card sales closed in live storefront; the specific $74 Stripe payment link was deactivated. Existing gift card redemption and original rights remain available; never re-enable new card sales as part of pricing release.
 
 ## Verification before release
 
