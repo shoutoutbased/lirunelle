@@ -14,3 +14,5 @@
 5. At cutoff check the banner and sale prices disappeared, stale code rejected and standard-price checkout accepted. Keep code known to the site for user-facing expired-code explanation; do not extend deadline automatically. The non-stacking personalized multi-buy offer remains.
 
 No pricing changes to external channels, and no new Stripe promotions, payments or expenditures created by this PR.
+
+Winter editorial cover and explicit builder Next controls are reconciled from production; expiry restores the original idle preview and hides the sale-specific cover. No claim of an end time appears unless live Worker confirms exact deadline/version.
