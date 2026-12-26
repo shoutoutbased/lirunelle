@@ -385,10 +385,13 @@ function start() {
           buy.appendChild(el("p", "maker-ship", "Collection photo shows the 2 ct equivalent reference; actual stone size varies by your selection. The 3D preview is illustrative."));
         }
       } else {
-        buy.appendChild(el("p", "maker-ship", "Made to order. Estimated US delivery: 7–12 business days from order."));
+        var delivery = el("div", "delivery-estimate", "Estimated US delivery: 7–12 business days from order. Arrival is not guaranteed.");
+        delivery.setAttribute("data-delivery-estimate", "");
+        if (window.LirunelleDelivery) window.LirunelleDelivery.render(delivery);
+        buy.appendChild(delivery);
       }
       var vd = (pricing.mynsu || {}).valentine || {}, now = Date.now();
-      if (vd.end && now < Date.parse(vd.end)) {
+      if (gem && vd.end && now < Date.parse(vd.end)) {
         buy.appendChild(el("p", "maker-ship", now < Date.parse(vd.until) ? vd.before : vd.after));
       }
       var add = el("button", "btn btn-primary", "Add to cart"); add.type = "button"; add.setAttribute("data-add-to-cart", "engraved");

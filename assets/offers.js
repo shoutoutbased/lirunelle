@@ -401,6 +401,8 @@
     var slot = document.querySelector("[data-cart-offer]");
     if (!slot) return;
     var r = compute(), s = st();
+    var delivery = document.querySelector("[data-delivery-estimate]");
+    if (delivery) { delivery.hidden = !r.c.lines.length; if (!delivery.hidden && window.LirunelleDelivery) window.LirunelleDelivery.render(delivery); }
     slot.querySelector("[data-cart-subtotal]").textContent = money(r.sub);
     var hint = document.querySelector(".promo-hint");
     if (hint) hint.textContent = P.saleVerified && P.introActive() ? "Sale savings are included in your total. Only one offer applies." : P.saleVerified ? "Buy 2 personalized pieces for 15% off those pieces, or 3+ for 20% off. One offer per order." : "Checking the current checkout offer.";

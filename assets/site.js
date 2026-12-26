@@ -478,6 +478,8 @@
         var buy = document.querySelector("[data-buy-row]");
         var pricedPiece = isPriced(document.body.getAttribute("data-style") || "horizontal-bar");
         if (buy) buy.hidden = !finished || !pricedPiece;
+        var delivery = document.querySelector("[data-delivery-estimate]");
+        if (delivery) { delivery.hidden = !finished || !pricedPiece; if (!delivery.hidden && window.LirunelleDelivery) window.LirunelleDelivery.render(delivery); }
         var unpriced = document.querySelector("[data-unpriced-note]");
         if (unpriced) unpriced.hidden = !finished || pricedPiece;
         stepper.querySelectorAll("[data-choice]").forEach(function (btn) {
