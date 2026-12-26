@@ -29,7 +29,7 @@
     var e=estimate(now), vd=(window.PRICING&&window.PRICING.mynsu&&window.PRICING.mynsu.valentine)||{};
     var strong=document.createElement("strong"), small=document.createElement("span");
     strong.textContent="Estimated US delivery: "+e.label;
-    small.textContent="Made to order · 7–12 business days from order; weekends and US federal holidays excluded. Arrival is not guaranteed.";
+    small.textContent="Made to order · 7–12 business days, excluding weekends and US federal holidays. Production and carrier timing may vary.";
     node.textContent="";node.appendChild(strong);node.appendChild(small);
     if(vd.end&&now<Date.parse(vd.end)){var seasonal=document.createElement("span");seasonal.textContent=now<Date.parse(vd.until)?vd.before:vd.after;node.appendChild(seasonal);}
   }
