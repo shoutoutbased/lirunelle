@@ -44,6 +44,7 @@ function start() {
     { value: "mynsu-lullaby", label: "Lullaby", note: "A crescent moon holding a little heart" },
     { value: "mynsu-romantic-token", label: "Romantic Token", note: "One round stone, 1, 2 or 3 ct equivalent" }] };
   function isMynsu(style) { return !!(MYNSU && pricing.isMynsu && pricing.isMynsu(style)); }
+  function pausedGem(a) { return !MYNSU && !!(a && (a.shape === "moissanite" || (pricing.isMynsu && pricing.isMynsu(a.style)))); }
   var CARATS = [["1", "1 ct equivalent", "Approx. 6.5 mm stone"], ["2", "2 ct equivalent", "Approx. 8 mm stone"], ["3", "3 ct equivalent", "Approx. 9 mm stone"]];
   var NOUN = { "rectangle-pendant": "rectangle", "coin-pendant": "coin", "disc": "disc", "hebrew-name": "name necklace", "name-necklace": "name necklace", "name-birthstone": "name necklace" };
   var HEBREW_DEMO = "\u05e9\u05d9\u05e8\u05d4";
@@ -285,7 +286,8 @@ function start() {
       go.disabled = !nameReady();
       /* Current offers, shown early. Matches the cart: the multi-buy saving is
          applied there by itself, and only one discount applies at a time. */
-      f.appendChild(el("p", "maker-offer", "25% off with code GIFT25. Or buy " + (pricing.checkout && pricing.checkout.serverUrl ? "any 2 pieces" : "2 of the same piece") + " and save 15%, or 3 or more and save 20%, applied in the cart. One discount at a time."));
+      var shopSale = pricing.checkout && pricing.checkout.automaticSaleCode, rule = shopSale && pricing.checkout.promoCodes[shopSale];
+      f.appendChild(el("p", "maker-offer", rule ? rule.percent + "% off, automatically applied in your cart. No code needed. One offer per order." : "Buy any 2 pieces and save 15%, or 3 or more and save 20%, applied in the cart."));
       return f;
     }
     if (key === "giftMessage") {
@@ -491,6 +493,7 @@ function start() {
   window.addEventListener("popstate", function (e) {
     var s = e.state || {};
     if (busy) return;
+    if (pausedGem(s.answers)) { answers = {}; drawLook(false); open("shape", "replace"); return; }
     if (!s.maker) { if (step) open("", "history"); return; }
     if (!answers.name) answers = Object.assign({}, s.answers);
     var to = path().indexOf(s.maker) >= 0 ? s.maker : "name";
@@ -503,14 +506,17 @@ function start() {
   /* ---------- begin ---------- */
 
   var saved = history.state && history.state.maker ? history.state : null;
+  if (saved && pausedGem(saved.answers)) saved = null;
   if (saved) answers = Object.assign({}, saved.answers);
   var startInBuilder = !saved && location.hash === "#create";
   /* from the styles page: a moissanite piece arrives already chosen */
   var wantPiece = new URLSearchParams(location.search).get("piece");
+  var unavailablePiece = pausedGem({ style: wantPiece });
+  if (unavailablePiece) { saved = null; answers = {}; startInBuilder = true; }
   if (startInBuilder && isMynsu(wantPiece)) {
     answers = { shape: "moissanite", style: wantPiece, metal: MYNSU.pieces[wantPiece].metal, chainStyle: "cable", chainLength: "16" };
     if (!MYNSU.pieces[wantPiece].carats) wantPiece = "giftMessage"; else wantPiece = "carat";
-  } else wantPiece = "";
+  } else wantPiece = unavailablePiece ? "shape" : "";
   if (startInBuilder) step = wantPiece || "name";
   ensureFont(lookNow().font).then(function () {
     stage = createStage(stageBox, { state: lookNow(), mode: saved || startInBuilder ? "pose" : "show" });
@@ -518,6 +524,7 @@ function start() {
     if (saved) open(saved.maker, "history");
     else if (startInBuilder) open(wantPiece || "name", "replace");
     else parade();
+    if (unavailablePiece) { var notice = el("p", "maker-offer", "That design is currently unavailable. Choose one of our personalized styles."); notice.setAttribute("role", "status"); panel.prepend(notice); }
     maker.classList.add("is-ready");
   });
 }
