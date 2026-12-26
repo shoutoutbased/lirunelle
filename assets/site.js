@@ -562,11 +562,12 @@
     // Gift card: buy buttons and the redeem form
     var checkoutCfg = (window.PRICING && window.PRICING.checkout) || {};
     var giftLink = /^https:\/\/buy\.stripe\.com\/[A-Za-z0-9_]+$/.test(checkoutCfg.giftCardLink || "") ? checkoutCfg.giftCardLink : "";
+    var giftSalesOpen = checkoutCfg.giftCardSalesPaused === false && !!giftLink;
     document.querySelectorAll("[data-gift-buy]").forEach(function (a) {
-      if (giftLink) { a.href = giftLink; a.hidden = false; }
+      if (giftSalesOpen) { a.href = giftLink; a.hidden = false; } else { a.removeAttribute("href"); a.hidden = true; }
     });
-    document.querySelectorAll("[data-gift-soon]").forEach(function (p) { p.hidden = !!giftLink; });
-    if (checkoutCfg.giftCardPrice) document.querySelectorAll("[data-gift-price]").forEach(function (p) { p.textContent = "$" + checkoutCfg.giftCardPrice; });
+    document.querySelectorAll("[data-gift-soon]").forEach(function (p) { p.hidden = true; });
+    document.querySelectorAll("[data-gift-price]").forEach(function (p) { p.hidden = !giftSalesOpen; if (giftSalesOpen) p.textContent = "$" + checkoutCfg.giftCardPrice; });
     var giftForm = document.querySelector("[data-gift-form]");
     if (giftForm) {
       var orderEmail = /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(checkoutCfg.orderEmail || "") ? checkoutCfg.orderEmail : "";

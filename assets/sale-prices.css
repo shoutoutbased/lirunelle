@@ -1,5 +1,5 @@
 /* An understated sale treatment that leaves the jewelry and builder in focus. */
-.sale-message{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;column-gap:.7rem;row-gap:.15rem;width:fit-content;max-width:100%;margin:.85rem auto 1.1rem;padding:.5rem .85rem;border:1px solid #b8d3c2;background:#eaf4ec;color:#254b39;font-size:.9rem;line-height:1.45;text-align:center;border-radius:8px}
+.sale-message{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;column-gap:.7rem;row-gap:.15rem;width:fit-content;max-width:100%;margin:.85rem auto 1.1rem;padding:.5rem .85rem;border:1px solid #d6cfc2;background:#f0e7d9;color:#1c1917;font-size:.9rem;line-height:1.45;text-align:center;border-radius:8px}
 .sale-message[hidden]{display:none}
 .sale-message strong{font-weight:600}
 .sale-message-detail{font-size:.85rem}
@@ -9,7 +9,7 @@
 .collection-sale{margin:.85rem 0 1rem}
 .cart-sale{margin:.35rem 0 .8rem;font-size:.85rem}
 .sale-now,.sale-regular{display:block}
-.sale-now{color:#254b39;font-weight:600;letter-spacing:0;font-variant-numeric:tabular-nums;line-height:1.35}
+.sale-now{color:#1c1917;font-weight:600;letter-spacing:0;font-variant-numeric:tabular-nums;line-height:1.35}
 .sale-with{font-weight:500;font-size:.78em;white-space:nowrap}
 .sale-regular{color:var(--muted);font-size:.75em;font-weight:400;line-height:1.5;letter-spacing:0}
 .product-info .sale-now{font-size:1.24em}
@@ -21,11 +21,44 @@
 .maker-review .maker-buy .btn{flex:1 1 100%}
 @media(max-width:380px){.sale-message{font-size:.84rem;padding:.45rem .6rem}.sale-message-detail{font-size:.8rem}.sale-with{font-size:.72em}}
 
-/* Single sitewide flash-sale announcement, above navigation. */
-.site-sale-banner{background:#254b39;color:#fff;font-size:.8rem;line-height:1.35;text-align:center;padding:.48rem .75rem}
+/* Lirunelle's own ink + champagne winter announcement. */
+.site-sale-banner{background:var(--ink,#1c1917);color:var(--ivory,#f7f4ef);font-size:.78rem;line-height:1.25;text-align:center;padding:.5rem .65rem .55rem}
 .site-sale-banner[hidden]{display:none}
-.site-sale-banner a{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.15rem .65rem;color:inherit;text-decoration:none}
-.site-sale-banner strong{font-weight:650;letter-spacing:.04em}
-.site-sale-banner span{font-size:.78rem}
+.site-sale-banner a{display:grid;justify-items:center;gap:.2rem;color:inherit;text-decoration:none}
+.site-sale-banner strong{font-weight:650;letter-spacing:.095em}
+.site-sale-banner span{font-size:.76rem;color:#f2e2c6}
 .site-sale-banner a:focus-visible{outline:2px solid #fff;outline-offset:1px}
-@media(max-width:380px){.site-sale-banner a{gap:.1rem .4rem}.site-sale-banner{padding:.38rem .5rem;font-size:.75rem}.site-sale-banner span{font-size:.72rem}}
+@media(max-width:380px){.site-sale-banner{padding:.42rem .45rem;font-size:.72rem}.site-sale-banner span{font-size:.7rem}}
+/* Winter editorial is only the idle builder cover. The 3D stage remains
+   mounted/measurable and is restored when the existing Create control opens. */
+.winter-editorial[hidden],.maker.is-building .winter-editorial{display:none!important}
+.maker.winter-sale-active:not(.is-building){display:block;min-height:0;padding:0;background:#e4d5c0}
+.maker.winter-sale-active:not(.is-building) .maker-title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.maker.winter-sale-active:not(.is-building) .maker-stage{display:block;position:relative;width:100%;max-width:none;height:clamp(29rem,calc(100svh - 8.5rem),42rem);min-height:0}
+.maker.winter-sale-active:not(.is-building) .maker-stage canvas{opacity:0!important}
+.maker.winter-sale-active:not(.is-building) .maker-stage::after{display:none}
+.winter-editorial{position:absolute;inset:0;isolation:isolate;overflow:hidden}
+.winter-editorial>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 49%;z-index:-2}
+.winter-editorial::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(32,22,13,.68),rgba(32,22,13,.18) 30%,transparent 50%,transparent 67%,rgba(32,22,13,.58));pointer-events:none}
+.winter-editorial-copy{position:absolute;top:clamp(1.7rem,5vh,3.1rem);left:1.15rem;right:1.15rem;text-align:center;color:#fffdf8}
+.winter-kicker{margin:0 0 .55rem;font-size:.67rem;font-weight:600;letter-spacing:.18em;text-transform:uppercase}
+.winter-editorial-copy h2{font-family:var(--serif,Georgia,serif);font-weight:400;font-size:clamp(3.3rem,13vw,5rem);line-height:.94;letter-spacing:-.035em;margin:.35rem 0 .65rem;color:inherit}
+.winter-editorial-copy h2 em{font-weight:400}
+.winter-discount{margin:0;font-size:clamp(.95rem,3.8vw,1.15rem);font-weight:600;letter-spacing:.055em;text-transform:uppercase}
+.winter-detail{margin:.35rem 0 0;font-size:.84rem;letter-spacing:.03em}
+.maker.winter-sale-active:not(.is-building) .maker-invite{position:absolute;z-index:2;left:1.1rem;right:1.1rem;bottom:1.3rem;padding:0;display:grid;justify-items:center}
+.maker.winter-sale-active:not(.is-building) .maker-look{display:none}
+.maker.winter-sale-active:not(.is-building) .maker-start{background:#fffdf8;color:#211a13;border:1px solid #fffdf8;max-width:27rem;width:100%;padding:1rem 1.45rem;min-height:3.4rem;letter-spacing:.035em}
+.maker.winter-sale-active:not(.is-building) .maker-start:focus-visible{outline-color:#fffdf8}
+@media(min-width:900px){
+ .maker.winter-sale-active:not(.is-building) .maker-stage{height:clamp(32rem,calc(100svh - 8rem),43rem)}
+ .winter-editorial{background:linear-gradient(120deg,#f7f4ef,#e4d5c0)}
+ .winter-editorial>img{left:auto;width:53%;object-position:center 48%}
+ .winter-editorial::after{background:linear-gradient(90deg,#f7f4ef 0%,#eadfce 44%,rgba(234,223,206,0) 62%)}
+ .winter-editorial-copy{top:20%;left:max(4rem,8vw);right:auto;width:42%;text-align:left;color:var(--ink,#1c1917)}
+ .winter-editorial-copy h2{font-size:clamp(4.5rem,6.8vw,7rem)}
+ .winter-discount{font-size:1.15rem}.winter-detail{font-size:1rem}
+ .maker.winter-sale-active:not(.is-building) .maker-invite{left:max(4rem,8vw);right:auto;width:38%;bottom:15%;justify-items:start}
+ .maker.winter-sale-active:not(.is-building) .maker-start{background:var(--ink,#1c1917);color:var(--ivory,#f7f4ef);border-color:var(--ink,#1c1917);width:auto;min-width:15.5rem}
+ .maker.winter-sale-active:not(.is-building) .maker-start:focus-visible{outline-color:var(--ink,#1c1917)}
+}
