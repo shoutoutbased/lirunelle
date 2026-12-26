@@ -143,7 +143,7 @@
       var P = window.PRICING;
       if (!P || !P.fromPrice) return "";
       var amount = P.fromPrice(style.id), sale = window.LirunelleSale;
-      if (style.gem) return (P.mynsu.pieces[style.id].carats ? "From $" : "$") + amount;
+      if (style.gem) return sale ? sale.priceLabel(amount, !!P.mynsu.pieces[style.id].carats) : (P.mynsu.pieces[style.id].carats ? "From $" : "$") + amount;
       return sale && P.stylePrices && P.stylePrices[style.id] ? sale.priceLabel(amount, true) : "From $" + amount;
     };
     document.querySelectorAll("[data-style-filter]").forEach(function (bar) {

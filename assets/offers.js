@@ -114,7 +114,7 @@
     return LINK_RE.test(l) ? l : "";
   }
   function linePrice(o) { return P.priceFor ? P.priceFor(o.style || "horizontal-bar", o.metal, o.chainStyle, o.carat) : P.products.engraved.price; }
-  /* GIFT25 and multi-buy count only the engraved pieces, not MYNSU's */
+  /* Multi-buy counts engraved pieces only; GIFT25 covers all jewelry. */
   function dealLine(l) { return !mynsuPiece(cleanOptions(l.options).style); }
   var stripeLink = Object.keys(CO.links || {}).some(function (k) { return LINK_RE.test(CO.links[k] || ""); }) ? "set" : "";
   /* Stripe keeps a reference of up to 200 letters, digits, dashes and
@@ -161,20 +161,12 @@
     var c = CODES[code];
     return c && amount >= c.min ? Math.round(amount * c.percent) / 100 : 0;
   }
-  function automaticCode() {
-    var code = CO.automaticSaleCode, rule = CODES[code];
-    return rule && !rule.auto && rule.min === 0 && rule.percent > 0 ? code : "";
-  }
-  function effectiveCode(amount) {
-    var typed = typedCode(), auto = automaticCode();
-    return typed && CODES[typed] && !CODES[typed].auto && saving(typed, amount) > saving(auto, amount) ? typed : auto || typed;
-  }
   function lineDeal(line) {
     if (!dealLine(line)) return { code: "", save: 0, kind: "" };
     var amount = line.qty * linePrice(line.options);
     var auto = null;
     (CO.multiBuy || []).forEach(function (t) { if (!auto && line.qty >= t.qty && saving(t.code, amount) > 0) auto = t.code; });
-    var typed = effectiveCode(amount);
+    var typed = P.introActive() ? CO.automaticSaleCode : "";
     var autoSave = auto ? saving(auto, amount) : 0;
     if (typed && CODES[typed]) {
       var typedSave = saving(typed, amount);
@@ -194,42 +186,53 @@
   }
   var serverDown = false;
   var SERVER = /^https:\/\/[a-z0-9.-]+(\/[A-Za-z0-9._\/-]*)?$/i.test(CO.serverUrl || "") ? CO.serverUrl.replace(/\/$/, "") : "";
-  /* With the checkout server, multi-buy counts every piece in the cart. */
   function useServer() { return !!SERVER && !serverDown; }
-  function cartDeal(c) {
-    var counted = c.lines.filter(dealLine);
-    var sub = counted.reduce(function (n, l) { return n + l.qty * linePrice(l.options); }, 0);
-    var pieces = counted.reduce(function (n, l) { return n + l.qty; }, 0);
-    var auto = null;
-    (CO.multiBuy || []).forEach(function (t) { if (!auto && pieces >= t.qty && saving(t.code, sub) > 0) auto = t.code; });
-    var typed = effectiveCode(sub), autoSave = auto ? saving(auto, sub) : 0;
-    if (typed && CODES[typed] && CODES[typed].auto) typed = "";
-    if (typed && CODES[typed]) {
-      var ts = saving(typed, sub);
-      if (ts >= autoSave && ts > 0) return { code: typed, save: ts, kind: "typed", beat: auto };
-      if (auto) return { code: auto, save: autoSave, kind: "multi", beat: typed };
-      return { code: typed, save: 0, kind: "short" };
+  /* Compare exact per-unit discounts, using the same rounding as the Worker. */
+  function cartDeal(c, typed) {
+    if (typed === undefined) typed = typedCode();
+    typed = String(typed || "").trim().toUpperCase();
+    var count = c.lines.filter(dealLine).reduce(function(n,l){return n+l.qty;},0);
+    var total = c.lines.reduce(function(n,l){return n+l.qty*Math.round(linePrice(l.options)*100);},0);
+    function save(code) {
+      if (!CODES[code]) return 0;
+      return c.lines.reduce(function(n,l){
+        if (code !== "GIFT25" && !dealLine(l)) return n;
+        var price = linePrice(l.options);
+        return n + l.qty * (Math.round(price * 100) - Math.round(P.discountUnit(price, CODES[code].percent) * 100));
+      },0);
     }
-    if (typed) return auto ? { code: auto, save: autoSave, kind: "multi", unknown: typed } : { code: "", save: 0, kind: "unknown" };
-    return auto ? { code: auto, save: autoSave, kind: "multi" } : { code: "", save: 0, kind: "" };
+    var auto = count >= 3 ? "MULTI20" : count >= 2 ? "MULTI15" : "";
+    var autoSave = save(auto);
+    var saleCode = P.introActive() ? CO.automaticSaleCode : "", saleSave = save(saleCode);
+    if (saleCode && saleSave >= autoSave) return {code:saleCode,save:saleSave/100,kind:"automatic",amountCents:total-saleSave};
+    return {code:auto,save:autoSave/100,kind:auto?"multi":"",amountCents:total-autoSave};
   }
   function goServer(btn) {
     var c = cart();
     if (!c.lines.length) return;
+    var deal = cartDeal(c), code = deal.code === "GIFT25" ? "GIFT25" : "";
+    if (deal.error) { renderPromoNote([deal]); return; }
     var lines = [];
     c.lines.forEach(function (l) { var o = cleanOptions(l.options); lines.push({ qty: l.qty, style: o.style || "horizontal-bar", metal: o.metal, chainStyle: o.chainStyle, chainLength: o.chainLength, font: o.font, name: o.name, birthMonth: o.birthMonth, giftMessage: o.giftMessage, design: o.design, carat: o.carat }); });
     btn.setAttribute("aria-busy", "true"); btn.textContent = "Opening secure checkout…";
-    fetch(SERVER + "/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: lines, code: cartDeal(c).code }) })
+    fetch(SERVER + "/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: lines, code: code, pricing_version: CO.pricingVersion, expected_amount_cents: deal.amountCents }) })
       .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.url || d.url.indexOf("https://checkout.stripe.com/") !== 0) throw new Error(d.error || "checkout"); return d; }); })
       .then(function (d) {
-        /* for the ad pixels: what this checkout is worth, read on the thanks page */
-        var deal = cartDeal(c), sub = c.lines.reduce(function (n, l) { return n + l.qty * linePrice(l.options); }, 0);
+        // Never redirect if the server quote/version differs from what was displayed.
+        var latest = cartDeal(cart());
+        if (d.pricing_version !== CO.pricingVersion || d.amount_cents !== deal.amountCents || d.code !== deal.code || latest.error || latest.amountCents !== deal.amountCents || latest.code !== deal.code) throw new Error("amount_mismatch");
+        var sub = c.lines.reduce(function (n, l) { return n + l.qty * linePrice(l.options); }, 0);
         try { localStorage.setItem("lirunelle_last_total", String(Math.max(0, sub - deal.save))); } catch (e) {}
         if (window.LirunellePixels) window.LirunellePixels.track("InitiateCheckout", sub - deal.save);
         location.href = d.url;
       })
       .catch(function (err) {
         btn.removeAttribute("aria-busy"); btn.textContent = "Checkout";
+        if (err && ["pricing_version","amount_mismatch","promo_ended","promo_invalid"].indexOf(err.message) >= 0) {
+          var priceNote = document.querySelector("[data-checkout-note]");
+          if (priceNote) priceNote.textContent = err.message === "promo_ended" ? "GIFT25 has ended. Clear the code and review your new total before paying. No payment taken." : err.message === "promo_invalid" ? "This promo code is unavailable. Clear it and check your total. No payment taken." : "We couldn't confirm your price. Refresh the page and review your new total before payment. No payment taken.";
+          return;
+        }
         /* a piece in a font Jeweliful doesn't make it in */
         if (err && err.message === "font") {
           var nf = document.querySelector("[data-checkout-note]");
@@ -238,7 +241,7 @@
         }
         /* Payment links only exist for the old tier prices. With none set,
            stay on the checkout server and ask the shopper to try again. */
-        if (!cart().lines.every(function (l) { return !!linkFor(l.options); })) {
+        if (CO.pricingVersion || !cart().lines.every(function (l) { return !!linkFor(l.options); })) {
           var n0 = document.querySelector("[data-checkout-note]");
           if (n0) n0.textContent = "Checkout didn't open. Please try again in a moment.";
           return;
@@ -406,7 +409,7 @@
     var deals = useServer() ? [cartDeal(r.c)] : r.c.lines.map(lineDeal);
     var dealSave = deals.reduce(function (n, d) { return n + d.save; }, 0);
     names = [];
-    deals.forEach(function (d) { if (d.save > 0) { var label = d.code === automaticCode() ? "Automatic sale" : d.code; if (names.indexOf(label) < 0) names.push(label); } });
+    deals.forEach(function (d) { if (d.save > 0) { var label = d.kind === "automatic" ? "Automatic sale" : d.code; if (names.indexOf(label) < 0) names.push(label); } });
     var saved = dealSave;
     r.total = r.sub - dealSave;
     renderPromoNote(deals);
@@ -427,14 +430,14 @@
     var typed = typedCode(), text = "";
     var beat = deals.filter(function (d) { return d.beat === typed && d.kind === "multi"; })[0];
     var used = deals.filter(function (d) { return d.kind === "typed"; })[0];
-    if (automaticCode() && used && used.code === automaticCode()) {
-      text = typed && typed !== automaticCode() ? "This code does not improve your automatic savings. The better offer is applied." : "Your 25% sale savings are applied automatically. No code needed.";
-    }
+    if (deals.some(function(d){return d.kind === "automatic";})) text = "25% sale savings applied automatically. No code needed.";
+    else if (deals.some(function(d){return d.error === "promo_ended";})) text = "GIFT25 has ended. Clear the code to check out.";
+    else if (deals.some(function(d){return d.error === "promo_invalid";})) text = "That code is not available. Clear it to check out.";
     else if (!typed) text = "";
     else if (beat) text = beat.code + " saves more than " + typed + ", so we used it. Only one discount applies.";
     else if (used) text = typed + " applied. Only one discount applies, so multi-buy savings don't add to it.";
     else if (deals.some(function (d) { return d.kind === "short"; })) text = typed + " needs a bigger order, so it doesn't apply yet.";
-    else if (deals.some(function (d) { return d.kind === "unknown" || d.unknown; })) text = "Stripe will check " + typed + " when you pay.";
+    else if (deals.some(function (d) { return d.kind === "unknown" || d.unknown; })) text = "That code is not available."
     msg.textContent = text;
   }
   function mountPromoBox() {
@@ -454,7 +457,7 @@
     });
     var hint = document.createElement("p");
     hint.className = "small muted promo-hint";
-    hint.textContent = automaticCode() ? "Sale savings are already included in your total. Only one offer applies." : useServer() ? "Buy any 2 pieces and save 15%, or 3 or more and save 20%." : "Buy 2 of the same piece and save 15%, or 3 or more and save 20%."
+    hint.textContent = P.introActive() ? "Sale savings are already included in your total. Only one offer applies." : "Buy 2 personalized pieces for 15% off those pieces, or 3+ for 20% off. One offer per order." ;
     var total = document.querySelector("[data-cart-total]");
     if (total && total.parentNode) total.parentNode.parentNode.insertBefore(hint, total.parentNode.nextSibling);
   }
@@ -587,7 +590,9 @@
       if (window.LirunellePixels) window.LirunellePixels.track("AddToCart", linePrice(opts));
       location.href = "cart.html";
     });
+    var introState = P.introActive();
     setInterval(function () {
+      if (introState !== P.introActive()) { introState = P.introActive(); if (page === "cart.html") renderAll(); }
       var bt = document.querySelector("[data-bogo-timer]");
       if (bt) {
         var s = st();
