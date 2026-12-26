@@ -452,9 +452,9 @@
         var pe = document.querySelector("[data-bar-price]"), PP = window.PRICING;
         if (pe && PP && PP.stylePrices && PP.stylePrices[piece]) {
           var chosen = valueOf("metal");
-          var amount = chosen ? PP.priceFor(piece, chosen, valueOf("chainStyle")) : PP.fromPrice(piece);
+          var amount = PP.priceFor(piece, chosen || "gold-plated", valueOf("chainStyle"));
           var sale = window.LirunelleSale;
-          if (sale) pe.innerHTML = sale.priceLabel(amount, !chosen);
+          if (sale) pe.innerHTML = sale.priceLabel(amount, !chosen, !!chosen);
           else pe.textContent = (chosen ? "$" : "From $") + amount;
         }
         var viewer = document.querySelector("[data-necklace-viewer]");
