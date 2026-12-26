@@ -69,6 +69,16 @@ var STYLES = {
   /* Jeweliful NNB-ENG-SC: a cut-out name with a ring at each end and a 6 mm
      birthstone set as a station on the left side of the chain */
   "name-birthstone": { kind: "cutout", w: 30, h: 9, t: 1.2, maxW: 38, script: "latin", maxLetters: 10, chainStone: true },
+  /* Jeweliful fixed-design charms (Dec 26, 2026). Nothing is engraved.
+     - FX104 moon: a 21.5 x 11.5 mm crescent with a birthstone in a bezel.
+     - GW82 / GW48: the word cut from metal, a ring at each top corner, in
+       one of Jeweliful's 5 letterings (sizes from its style sheet). The 3D
+       letters are our closest fonts; the style pictures show the real cut.
+     - FX195 Leo: a 15 x 15 mm square with the constellation engraved. */
+  "moon-birthstone": { kind: "gem", design: "moon", w: 12.7, h: 21.5, t: 1.4 },
+  "soulmate": { kind: "cutout", w: 36, h: 10.6, t: 1.2, maxW: 43, script: "latin", word: "Soulmate", tabsTop: true },
+  "hope": { kind: "cutout", w: 27, h: 12.5, t: 1.2, maxW: 34, script: "latin", word: "Hope", tabsTop: true },
+  "leo-constellation": { kind: "square", w: 15, h: 15, r: 1.5, t: 1.3, art: "leo", text: [0, 0, 12, 12] },
   /* MYNSU moissanite pieces (sizes are close, not exact; see buildGem) */
   "mynsu-truelove": { kind: "gem", design: "truelove", w: 9, h: 12, t: 1.2 },
   "mynsu-inseparabile": { kind: "gem", design: "inseparabile", w: 17, h: 15.4, t: 1.4 },
@@ -200,7 +210,22 @@ function sizeText(ctx, label, family, maxW, maxH) {
   return ctx.measureText(label);
 }
 
+/* Leo, as engraved on Jeweliful's FX195: stars in mm from the centre */
+var LEO_STARS = [[0.19, 3.96], [1.79, 4.02], [-0.06, 1.4], [1.21, 0.51], [2.55, 0.77], [4.02, -0.06], [-1.02, -4.02], [-2.23, -2.55], [-2.43, -5.68]];
+var LEO_LINES = [[0, 1], [0, 2], [2, 3], [3, 4], [4, 5], [5, 6], [3, 7], [7, 8]];
+function drawLeo(ctx, W, H, scale) {
+  ctx.save();
+  ctx.translate(W / 2, H / 2);
+  ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 0.34 * scale; ctx.lineCap = "round";
+  ctx.beginPath();
+  LEO_LINES.forEach(function (l) { var a = LEO_STARS[l[0]], b = LEO_STARS[l[1]]; ctx.moveTo(a[0] * scale, -a[1] * scale); ctx.lineTo(b[0] * scale, -b[1] * scale); });
+  ctx.stroke();
+  LEO_STARS.forEach(function (p, i) { ctx.beginPath(); ctx.arc(p[0] * scale, -p[1] * scale, (i === 5 ? 0.78 : 0.52) * scale, 0, Math.PI * 2); ctx.fill(); });
+  ctx.restore();
+}
+
 function drawName(ctx, W, H, spec, state, scale) {
+  if (spec.art === "leo") return drawLeo(ctx, W, H, scale);
   var label = String(state.name || "").slice(0, 10);
   if (!label.trim()) return;
   var t = spec.text, family = '"Jeweliful ' + fontNumber(state.font) + '", serif';
@@ -487,7 +512,7 @@ function nameMask(spec, state) {
   var label = String(state.name || "").trim();
   /* the Hebrew piece is cut only in Hebrew letters, so it shows only those */
   if (spec.script === "hebrew") label = hebrewOnly(label);
-  label = label.slice(0, spec.maxLetters || 10) || (spec.script === "hebrew" ? "שירה" : "Claire");
+  label = spec.word || label.slice(0, spec.maxLetters || 10) || (spec.script === "hebrew" ? "שירה" : "Claire");
   var H = 220, pad = 30, c = canvasOf(8, 8), cx = c.getContext("2d", { willReadFrequently: true });
   var family = cutoutFamily(spec, state);
   cx.font = "700 " + H + "px " + family;
@@ -707,7 +732,7 @@ function buildCutout(state, spec, group, body, metal) {
    each holding one side of the chain through a ring. */
 function finishSideCutout(state, spec, group, body, metal, made) {
   var t = spec.t, w = Math.max(16, made.width);
-  var tabY = -spec.h * 0.78, tabX = w / 2 + 0.55;
+  var tabY = spec.tabsTop ? -spec.h * 0.16 : -spec.h * 0.78, tabX = w / 2 + 0.55;
   [-1, 1].forEach(function (side) {
     var tab = roundedRect(2.6, 2.6, 1.3);
     addHole(tab, 0, 0, 0.62);
@@ -913,6 +938,30 @@ function buildGem(state, spec, group, body, metal) {
     var co = roundOutline(6.5, 16);
     setStone(body, metal, stone, co, 6.5, 0, -0.6, t / 2 + 0.6, pick(co, [2, 6, 10, 14]));
     holes = [{ x: -15.3, y: 5.6, side: -1 }, { x: 15.3, y: 5.6, side: 1 }];
+  } else if (d === "moon") {
+    /* a thin crescent, open to the left, hung from its top tip, with the
+       birthstone in a bezel just below the ring */
+    var cres = new THREE.Group();
+    cres.add(new THREE.Mesh(plateBody(crescentShape(11.5, 11, 3.5), t), metal));
+    cres.rotation.z = Math.PI; cres.scale.x = 0.85;
+    body.add(cres);
+    var tipX = -3.36 * 0.85, tipY = 11.0;
+    var tint = new THREE.Color(MONTH_STONE[state.birthMonth] || MONTH_STONE["7"]);
+    var sx = 6.2 * 0.85 - 0.6, sy = 7.2;
+    var bezel = new THREE.Mesh(new THREE.TorusGeometry(1.75, 0.34, 14, 40), metal);
+    bezel.position.set(sx, sy, t / 2 + 0.15); body.add(bezel);
+    var cup = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 1.6, t + 0.6, 32), metal);
+    cup.rotation.x = Math.PI / 2; cup.position.set(sx, sy, 0.1); body.add(cup);
+    var gemStone = new THREE.Mesh(gemGeometry(1.6), new THREE.MeshPhysicalMaterial({
+      color: tint, emissive: tint, emissiveIntensity: 0.05, metalness: 0.5, roughness: 0.03, clearcoat: 1, clearcoatRoughness: 0, envMapIntensity: 1.1, flatShading: true
+    }));
+    gemStone.position.set(sx, sy, t / 2 + 0.2); body.add(gemStone);
+    var tab = roundedRect(2.3, 3.2, 1.15);
+    addHole(tab, 0, 0.45, 0.6);
+    var tabMesh = new THREE.Mesh(plateBody(tab, 1), metal);
+    tabMesh.position.set(tipX, tipY + 0.6, -0.3); body.add(tabMesh);
+    body.position.x = -tipX; body.position.y = -2;
+    top = tipY + 0.6 + 0.45 - 2;
   } else if (d === "lullaby") {
     var moonG = new THREE.Group(), outer = body;
     moonG.scale.setScalar(spec.scale || 1);

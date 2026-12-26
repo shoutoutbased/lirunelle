@@ -44,6 +44,21 @@ for (const metal of ["gold-plated","rose-gold-plated","silver-plated","sterling-
 for(const bad of [{firstInitial:"AB"},{secondInitial:""},{firstInitial:"1"},{secondInitial:"א"},{chainStyle:"figaro"},{chainLength:"15"},{font:"font-1"},{metal:"gold"},{design:"picture"}]) assert.throws(()=>sw.readLines([{...initials(),...bad}]),/initials/);
 clock=start;assert.equal(compare([initials(),row("name-necklace","gold-plated","cable")]).amount_cents,9000);
 clock=end;assert.equal(compare([initials("gold-plated","18",2),row("name-necklace","gold-plated","cable")]).amount_cents,18000); assert.equal(compare([initials(),row("name-necklace","gold-plated","cable",2)]).amount_cents,20280);
+/* fixed-design charms: same price in browser and Worker, out of the timed sales, and at least $20 kept on every sale */
+const charmBase={"moon-birthstone":66,"soulmate":62,"hope":62,"leo-constellation":62}, charmCost={"moon-birthstone":16.9,"soulmate":14.9,"hope":14.9,"leo-constellation":14.9};
+const charm=(style,metal="gold-plated",chain="cable",qty=1)=>({qty,style,metal,chainStyle:chain,chainLength:"18",font:"",name:"",birthMonth:style==="moon-birthstone"?"4":"",variant:style==="soulmate"||style==="hope"?"3":"",design:""});
+let charmChecks=0;
+for(const [style,base] of Object.entries(charmBase))for(const metal of ["gold-plated","rose-gold-plated","silver-plated","sterling-silver"])for(const chain of ["cable","box","figaro","paperclip"]){
+ const regular=base+(metal==="sterling-silver"?10:0)+(["figaro","paperclip"].includes(chain)?16:0);
+ assert.equal(P.priceFor(style,metal,chain),regular);assert.equal(sw.centsFor(style,metal,chain),regular*100);
+ for(const t of [start-1,start,end-1,end]){clock=t;const q=compare([charm(style,metal,chain)]);assert.equal(q.amount_cents,regular*100);assert.equal(q.code,"");charmChecks++;}
+ const cost=charmCost[style]+(metal==="sterling-silver"?5:0)+(["figaro","paperclip"].includes(chain)?10:0)+(chain==="box"?3:0)+6;
+ for(const pct of [0,15,20]){const paid=regular*(100-pct)/100;assert.ok(paid-cost-(paid*0.029+0.30)>=20,style+" "+metal+" "+chain+" "+pct+"% keeps $20");}
+}
+clock=end;assert.equal(compare([charm("hope"),charm("leo-constellation")]).code,"MULTI15");
+for(const bad of [{variant:""},{variant:"6"},{chainStyle:"rope"},{chainLength:"15"},{metal:"gold"},{design:"picture"}]) assert.throws(()=>sw.readLines([{...charm("soulmate"),...bad}]),/line/);
+assert.throws(()=>sw.readLines([{...charm("moon-birthstone"),birthMonth:""}]),/line/);
+assert.equal(sw.readLines([charm("leo-constellation")]).lines[0].variant,"");
 const mix=[row('name-necklace','sterling-silver','figaro',2),row('coin-keychain','gold-plated','cable')];
 const health=async(v)=>{let r=await worker.handler.fetch(new Request('https://worker.example/health'+(v?'?pricing_version='+v:'')),{STRIPE_KEY:'mock'});assert.equal(r.headers.get('Cache-Control'),'no-store');return r.json();};
 function body(q,v=sw.PRICING_VERSION){return{lines:mix,code:q.code==='MULTI20'?'':q.code,pricing_version:v,expected_amount_cents:q.amount_cents};}
@@ -80,5 +95,5 @@ async function countdown(h,t,valid){
  clock=end;let expired=await health(sw.PRICING_VERSION);assert.equal(expired.sale_code,'');assert.equal(expired.intro_active,false);assert.equal(expired.flash_ends_at,new Date(end).toISOString());
  assert.equal(compare(mix,'').code,'MULTI20');assert.equal(compare(mix,'').amount_cents,25440);previous=calls.length;await assert.rejects(session(current),/promo_ended/);assert.equal(calls.length,previous);
  assert.throws(()=>sw.readLines([row('mynsu-truelove','sterling-silver','cable')]),/unavailable/);
- console.log('PASS 24 initials variants × four boundaries, invalid initial/chain/font/metal/length rejection, excluded launch price and mixed cart; PASS',items.length,'style/metal/chain configurations × four time boundaries; mixed 50/40 basket, legacy transition, no stacking, server-confirmed timer, mismatch/expiry, mocked Stripe exact line amounts; live Stripe never called.');
+ console.log('PASS '+charmChecks+' charm configurations, $20 floor at 0/15/20%; PASS 24 initials variants × four boundaries, invalid initial/chain/font/metal/length rejection, excluded launch price and mixed cart; PASS',items.length,'style/metal/chain configurations × four time boundaries; mixed 50/40 basket, legacy transition, no stacking, server-confirmed timer, mismatch/expiry, mocked Stripe exact line amounts; live Stripe never called.');
 })().catch(e=>{console.error(e);process.exitCode=1});

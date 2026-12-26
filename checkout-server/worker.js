@@ -19,14 +19,16 @@ const STYLE_PRICES = {
   "coin-pendant": [7900, 9900], "vertical-bar-pendant": [8200, 10200], "disc": [8400, 10400], "rectangle-pendant": [8600, 10600],
   "square": [8600, 10600], "vertical-bar": [8800, 10800], "heart-pendant": [8900, 10900], "horizontal-bar": [9000, 11000],
   "heart": [9200, 11200], "name-necklace": [9400, 11400], "hebrew-name": [9600, 11600], "birthstone-bar": [9800, 11800],
-  "name-birthstone": [10200, 12200], "two-initial-disc": [4300, 5300]
+  "name-birthstone": [10200, 12200], "two-initial-disc": [4300, 5300],
+  "leo-constellation": [6200, 7200], "soulmate": [6200, 7200], "hope": [6200, 7200], "moon-birthstone": [6600, 7600]
 };
 const STYLE_NAMES = {
   "coin-keychain": "Coin keychain", "vertical-bar-keychain": "Vertical bar keychain", "rectangle-keychain": "Rectangle keychain",
   "heart-keychain": "Heart keychain", "coin-pendant": "Coin pendant", "vertical-bar-pendant": "Vertical bar pendant", "disc": "Disc necklace",
   "rectangle-pendant": "Rectangle pendant", "square": "Square necklace", "vertical-bar": "Vertical bar necklace", "heart-pendant": "Heart pendant",
   "horizontal-bar": "Horizontal bar necklace", "heart": "Heart necklace", "name-necklace": "Name necklace", "hebrew-name": "Hebrew name necklace",
-  "two-initial-disc": "Intertwined initials disc necklace", "birthstone-bar": "Bar with birthstone", "name-birthstone": "Name necklace with birthstone"
+  "two-initial-disc": "Intertwined initials disc necklace", "birthstone-bar": "Bar with birthstone", "name-birthstone": "Name necklace with birthstone",
+  "moon-birthstone": "Moon necklace with birthstone", "soulmate": "Soulmate necklace", "hope": "Hope necklace", "leo-constellation": "Leo constellation necklace"
 };
 /* MYNSU moissanite pieces (draft, Dec 25, 2026). Each comes in one metal on
    an adjustable chain, with no name. Romantic Token is priced by stone size.
@@ -41,6 +43,16 @@ const MYNSU = {
   "mynsu-romantic-token": { sku: "10027", name: "Romantic Token solitaire necklace", metal: "sterling-silver", carats: {"1":11800,"2":14400,"3":19800} }
 };
 const MYNSU_LIVE = false;
+/* Fixed-design charms from Jeweliful's catalog: nothing is engraved. The moon
+   takes a birth month, the word pieces one of Jeweliful's 5 lettering styles.
+   Keep in step with PRICING.charms in assets/pricing-config.js. They stay out
+   of the timed sales so every sale keeps at least $20. */
+const CHARMS = {
+  "moon-birthstone": { sku: "FX104", month: true },
+  "soulmate": { sku: "GW82", variants: 5 },
+  "hope": { sku: "GW48", variants: 5 },
+  "leo-constellation": { sku: "FX195" }
+};
 const STYLES = Object.keys(STYLE_PRICES).concat(MYNSU_LIVE ? Object.keys(MYNSU) : []);
 /* The fonts Jeweliful offers for each piece, by catalog number, read from
    each product's page in Jeweliful's catalog. Keep in step with styleFonts
@@ -83,6 +95,7 @@ function saleEndAt(now) {
 const CODES = { GIFT25: { percent: 25, typed: true }, FLASH50: { percent: 50, keychainPercent: 40, typed: true }, MULTI15: { percent: 15 }, MULTI20: { percent: 20 } };
 function discountPercent(style, code) {
   if (!code || !CODES[code] || style === "two-initial-disc") return 0;
+  if (CHARMS[style] && CODES[code].typed) return 0;
   if (code === "FLASH50") return style.startsWith("mynsu-") ? 0 : style.includes("keychain") ? CODES[code].keychainPercent : CODES[code].percent;
   return CODES[code].percent;
 }
@@ -126,6 +139,13 @@ function readLines(raw) {
       const carat = gem.carats ? String(l.carat || "") : "";
       if (metal !== gem.metal || (gem.carats && !gem.carats[carat])) throw new Error("line");
       return { qty, style, metal, name: "", chain: "cable", length: "16", font: "", month: "", gift: clean(l.giftMessage, 200), picture: false, carat, mynsu: true };
+    }
+    const charm = style && CHARMS[style];
+    if (charm) {
+      const month = String(l.birthMonth || ""), variant = String(l.variant || "");
+      if (!metal || !CHAINS.includes(l.chainStyle) || !LENGTHS.includes(String(l.chainLength)) || l.design ||
+          (charm.month && !/^(1[0-2]|[1-9])$/.test(month)) || (charm.variants && !/^[1-5]$/.test(variant))) throw new Error("line");
+      return { qty, style, metal, name: "", chain: l.chainStyle, length: String(l.chainLength), font: "", month: charm.month ? month : "", variant: charm.variants ? variant : "", gift: clean(l.giftMessage, 200), picture: false, charm: true };
     }
     if (style === "two-initial-disc") {
       if (!metal || l.chainStyle !== "cable" || !LENGTHS.includes(String(l.chainLength)) || l.font !== "font-7" || l.design || !/^[A-Za-z]$/.test(l.firstInitial || "") || !/^[A-Za-z]$/.test(l.secondInitial || "")) throw new Error("initials");
@@ -186,6 +206,7 @@ async function stripe(env, method, path, form) {
 function skuFor(l) {
   if (l.mynsu) return "MYNSU " + MYNSU[l.style].sku + (l.carat ? " " + l.carat + "ct" : "");
   if (l.style === "two-initial-disc") return "Jeweliful LI-DY10-D001159";
+  if (l.charm) return "Jeweliful " + CHARMS[l.style].sku + (l.variant ? " (Style " + l.variant + ")" : "");
   if (l.style === "hebrew-name") return "Jeweliful NN-CL-HEB";
   if (l.style === "name-necklace") return l.font === "font-11" ? "Jeweliful NN11" : "Jeweliful NN2";
   if (l.style === "name-birthstone") return "Jeweliful NNB-ENG-SC";
@@ -193,6 +214,7 @@ function skuFor(l) {
 }
 function describe(l) {
   if (l.mynsu) return [MYNSU[l.style].name, METAL_NAMES[l.metal], l.carat ? l.carat + " ct" : "", l.qty > 1 ? "x" + l.qty : "", skuFor(l), "order from MYNSU"].filter(Boolean).join(", ");
+  if (l.charm) return [STYLE_NAMES[l.style], l.variant ? "lettering style " + l.variant : "", METAL_NAMES[l.metal], l.chain + " " + l.length + "in", l.month ? "birth month " + l.month : "", l.qty > 1 ? "x" + l.qty : "", skuFor(l), "nothing engraved"].filter(Boolean).join(", ");
   if (l.style === "two-initial-disc") return ["First initial: " + l.firstInitial, "Second initial: " + l.secondInitial, "two-initial disc pendant", METAL_NAMES[l.metal], "cable " + l.length + "in", "Jeweliful catalog font 7", skuFor(l), l.qty > 1 ? "x" + l.qty : ""].filter(Boolean).join(", ");
   return [l.name || "Picture", l.style.replace(/-/g, " "), l.metal.replace(/-/g, " "), l.chain + " " + l.length + "in", l.font && l.style !== "hebrew-name" ? "Jeweliful catalog font " + l.font.replace("font-", "") : "", l.month ? "month " + l.month : "", l.qty > 1 ? "x" + l.qty : "", skuFor(l)].filter(Boolean).join(", ");
 }
@@ -245,8 +267,8 @@ async function createSession(env, body) {
   });
   form.set("metadata[pieces]", String(pieces));
   const summary = lines.map((l, k) => (k + 1) + ". " + describe(l)).join("\n");
-  form.set("custom_text[submit][message]", ((lines.every((l) => l.mynsu) ? "Your order: " : "Engraving: ") + summary).slice(0, 1200));
-  form.set("payment_intent_data[description]", ("Lirunelle order: " + lines.map((l) => l.mynsu ? MYNSU[l.style].name : l.name || "Picture").join(", ")).slice(0, 1000));
+  form.set("custom_text[submit][message]", ((lines.every((l) => l.mynsu || l.charm) ? "Your order: " : "Engraving: ") + summary).slice(0, 1200));
+  form.set("payment_intent_data[description]", ("Lirunelle order: " + lines.map((l) => l.mynsu ? MYNSU[l.style].name : l.charm ? STYLE_NAMES[l.style] : l.name || "Picture").join(", ")).slice(0, 1000));
   if (code) form.set("metadata[discount]", code + (code === "GIFT25" ? " introductory offer" : " on personalized pieces only"));
   form.set("metadata[pricing_version]", acceptedVersion);
   form.set("metadata[quoted_amount_cents]", String(q.amount_cents));
