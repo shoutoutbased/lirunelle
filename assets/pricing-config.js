@@ -38,7 +38,7 @@ window.PRICING = {
     return {
       "horizontal-bar": script, "vertical-bar": script, "disc": script, "square": script,
       "heart": script, "birthstone-bar": script, "name-birthstone": script,
-      "name-necklace": [2, 11],
+      "name-necklace": [2, 11], "two-initial-disc": [7],
       "coin-pendant": [], "vertical-bar-pendant": [], "rectangle-pendant": [], "heart-pendant": [],
       "coin-keychain": [], "vertical-bar-keychain": [], "rectangle-keychain": [], "heart-keychain": []
     };
@@ -61,7 +61,8 @@ window.PRICING = {
     "name-necklace":         [94, 114],
     "hebrew-name":           [96, 116],
     "birthstone-bar":        [98, 118],
-    "name-birthstone":       [102, 122]
+    "name-birthstone":       [102, 122],
+    "two-initial-disc":       [43, 53]
   },
   stoneStyles: ["birthstone-bar", "name-birthstone"],
   checkout: {
@@ -95,13 +96,14 @@ window.PRICING = {
   },
   /* Styles on sale. */
   pricedStyles: ["horizontal-bar", "vertical-bar", "disc", "square", "heart",
-    "birthstone-bar", "hebrew-name", "name-necklace", "name-birthstone",
+    "birthstone-bar", "hebrew-name", "name-necklace", "name-birthstone", "two-initial-disc",
     "heart-pendant", "coin-pendant", "rectangle-pendant", "vertical-bar-pendant",
     "heart-keychain", "coin-keychain", "rectangle-keychain", "vertical-bar-keychain"],
   styleNames: {
     "horizontal-bar": "Horizontal bar necklace",
     "vertical-bar": "Vertical bar necklace",
     "disc": "Disc necklace",
+    "two-initial-disc": "Intertwined initials disc necklace",
     "square": "Square necklace",
     "heart": "Heart necklace",
     "birthstone-bar": "Horizontal bar with birthstone",
@@ -125,7 +127,7 @@ window.PRICING.tierFor = function (style, metal) {
 };
 window.PRICING.priceFor = function (style, metal, chain) {
   var P = window.PRICING, p = P.stylePrices[style];
-  var extra = String(style).indexOf("keychain") < 0 ? ((P.chainExtra || {})[chain] || 0) : 0;
+  var extra = style !== "two-initial-disc" && String(style).indexOf("keychain") < 0 ? ((P.chainExtra || {})[chain] || 0) : 0;
   if (!p) return P.tiers[P.tierFor(style, metal)].price + extra;
   return (metal === "sterling-silver" && p[1] ? p[1] : p[0]) + extra;
 };
@@ -208,11 +210,11 @@ window.PRICING.saleEndAt = function (now) {
 window.PRICING.introActive = function (now) { return !!window.PRICING.saleCodeAt(now); };
 window.PRICING.discountPercent = function (style, code) {
   var P = window.PRICING, rule = P.checkout.promoCodes[code];
-  if (!rule) return 0;
+  if (!rule || style === "two-initial-disc") return 0;
   if (code === "FLASH50") return String(style).indexOf("mynsu-") === 0 ? 0 : String(style).indexOf("keychain") >= 0 ? rule.keychainPercent : rule.percent;
   return rule.percent;
 };
 window.PRICING.saleText = function (code) {
-  return code === "FLASH50" ? "50% off necklaces and pendants, 40% off keychains" : code === "GIFT25" ? "25% off personalized jewelry" : "";
+  return code === "FLASH50" ? "50% off selected necklaces and pendants, 40% off keychains" : code === "GIFT25" ? "25% off selected personalized jewelry" : "";
 };
 window.PRICING.discountUnit = function (amount, percent) { return Math.round(Math.round(amount * 100) * (100 - percent) / 100) / 100; };

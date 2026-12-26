@@ -1,7 +1,7 @@
 /* The home page necklace builder: one question leads to the next, and the
    3D necklace changes with every answer. Nothing is chosen for the shopper;
    until a question is answered the necklace simply shows an example. */
-import { createStage, ensureFont, showFallback, FONT_NUMBERS, LENGTH_FALL } from "./necklace-3d.js?v=9-frame";
+import { createStage, ensureFont, showFallback, FONT_NUMBERS, LENGTH_FALL } from "./necklace-3d.js?v=10-initials";
 
 var maker = document.querySelector("[data-maker]");
 if (maker) start();
@@ -25,6 +25,7 @@ function start() {
       { value: "birthstone-bar", label: "Across, with a birthstone", note: "A small crystal beside the name" }] },
     circle: { label: "Circle", noun: "circle", cover: "disc", ask: "What size of circle?", kinds: [
       { value: "disc", label: "Small disc", note: "16 mm across" },
+      { value: "two-initial-disc", label: "Two-initial disc", note: "Two overlapping serif initials · from $43 launch price" },
       { value: "coin-pendant", label: "Larger coin", note: "A bigger surface for the name" }] },
     square: { label: "Square", noun: "square", cover: "square", ask: "Even sides, or a little wider?", kinds: [
       { value: "square", label: "Square", note: "15 by 15 mm" },
@@ -64,6 +65,7 @@ function start() {
        offers a choice) and the gift note are asked */
     if (isMynsu(answers.style)) return ["shape", "style"].concat(MYNSU.pieces[answers.style].carats ? ["carat"] : []).concat(["giftMessage", "review"]);
     var list = ["shape", "style", "name"];
+    if (answers.style === "two-initial-disc") return list.concat(["metal", "chainLength", "giftMessage", "review"]);
     if (answers.style === "birthstone-bar" || answers.style === "name-birthstone") list.push("birthMonth");
     /* comes on a cable chain only */
     if (answers.style === "name-birthstone") return list.concat(["metal", "font", "chainLength", "giftMessage", "review"]);
@@ -92,6 +94,7 @@ function start() {
     if (key === "shape") return !!SHAPES[v];
     if (key === "style") return styleSelectable(v) && isPriced(v) && (isMynsu(v) || v === "hebrew-name" || !pricing.fontsFor || pricing.fontsFor(v).length > 0);
     if (key === "carat") return isMynsu(answers.style) && !!(MYNSU.pieces[answers.style].carats || {})[v];
+    if (key === "name" && answers.style === "two-initial-disc") return /^[A-Z]$/.test(answers.firstInitial || "") && /^[A-Z]$/.test(answers.secondInitial || "");
     if (key === "name") return !!(answers.name && answers.name.length <= nameLimit() && (answers.style !== "hebrew-name" || hebrewNameReady()));
     if (key === "birthMonth") return /^(1[0-2]|[1-9])$/.test(String(v || ""));
     if (key === "metal") return METALS.some(function (m) { return m[0] === v; }) && (v !== "sterling-silver" || !pricing.hasSterling || pricing.hasSterling(answers.style));
@@ -133,6 +136,7 @@ function start() {
     if (key === "metal") return isMynsu(answers.style) ? MYNSU.pieces[answers.style].metalLabel : labelOf(METALS, v);
     if (key === "chainStyle") return v ? labelOf(CHAINS, v) + " chain" : "";
     if (key === "chainLength") return v ? v + " inches" : "";
+    if (key === "name" && answers.style === "two-initial-disc") return [answers.firstInitial, answers.secondInitial].filter(Boolean).join(" · ");
     if (key === "font") return v ? "Font " + v.replace("font-", "") : "";
     if (key === "giftMessage") return v === undefined ? "" : (v ? "Gift note" : "No gift note");
     return v || "";
@@ -147,12 +151,12 @@ function start() {
       birthMonth: "Whose birth month is it?",
       carat: "How big should the stone be?",
       metal: "Which metal for your " + n + "?",
-      name: answers.style ? "What name goes on your " + n + "?" : "What name goes on your necklace?",
+      name: answers.style === "two-initial-disc" ? "Which two initials?" : answers.style ? "What name goes on your " + n + "?" : "What name goes on your necklace?",
       font: "How should " + (answers.name || "it") + " be written?",
       chainStyle: "Which chain should hold your " + n + "?",
       chainLength: "Where should your " + n + " sit?",
       giftMessage: "Is it a gift?",
-      review: isMynsu(answers.style) ? "Your " + kindOf(answers.style).label + " necklace." : (answers.name ? "Made for " + answers.name + "." : "Your necklace.")
+      review: answers.style === "two-initial-disc" ? "Your intertwined initials." : isMynsu(answers.style) ? "Your " + kindOf(answers.style).label + " necklace." : (answers.name ? "Made for " + answers.name + "." : "Your necklace.")
     }[key];
   }
 
@@ -167,8 +171,8 @@ function start() {
     if (isMynsu(style)) return { style: style, carat: answers.carat || "2", metal: MYNSU.pieces[style].metal, name: "", font: "font-1", chainStyle: "cable", chainLength: "16", birthMonth: "7" };
     return {
       style: style, birthMonth: answers.birthMonth || "7", metal: answers.metal || from.metal || "gold-plated",
-      name: (style === "hebrew-name" ? (answers.hebrewName || answers.name) : answers.name) || (style === "hebrew-name" ? HEBREW_DEMO : DEMO), font: style === "hebrew-name" ? "font-1" : (answers.font || from.font || "font-1"),
-      chainStyle: answers.chainStyle || from.chainStyle || "cable", chainLength: answers.chainLength || "18"
+      name: style === "two-initial-disc" ? (answers.firstInitial || "A") + (answers.secondInitial || "J") : (style === "hebrew-name" ? (answers.hebrewName || answers.name) : answers.name) || (style === "hebrew-name" ? HEBREW_DEMO : DEMO), font: style === "two-initial-disc" ? "font-7" : style === "hebrew-name" ? "font-1" : (answers.font || from.font || "font-1"),
+      chainStyle: style === "two-initial-disc" ? "cable" : answers.chainStyle || from.chainStyle || "cable", chainLength: answers.chainLength || "18"
     };
   }
   function drawLook(flourish) {
@@ -275,6 +279,16 @@ function start() {
         box.appendChild(more);
       }
     }
+    if (key === "name" && answers.style === "two-initial-disc") {
+      var form = el("form", "maker-form"), next = el("button", "btn btn-primary", "Next"); next.type = "submit";
+      [["firstInitial","First initial","A"], ["secondInitial","Second initial","J"]].forEach(function (field) {
+        var label = el("label", "", field[1]), input = el("input"); label.htmlFor = "maker-" + field[0]; input.id = label.htmlFor; input.type = "text"; input.maxLength = 1; input.autocomplete = "off"; input.autocapitalize = "characters"; input.placeholder = field[2]; input.value = answers[field[0]] || "";
+        input.addEventListener("input", function () { input.value = /^[A-Za-z]$/.test(input.value) ? input.value.toUpperCase() : ""; answers[field[0]] = input.value; next.disabled = !validAnswer("name"); remember(true); drawLook(false); });
+        form.appendChild(label); form.appendChild(input);
+      });
+      next.disabled = !validAnswer("name"); form.appendChild(el("p", "maker-note", "One English letter in each field. Fixed overlapping serif lettering. Launch price; excluded from other offers.")); form.appendChild(next);
+      form.addEventListener("submit", function (e) { e.preventDefault(); if (validAnswer("name")) { answers.name = answers.firstInitial + answers.secondInitial; forward(); } }); return form;
+    }
     if (key === "name") {
       var f = el("form", "maker-form"), id = "maker-name";
       var lab = el("label", "", "Up to 10 characters"); lab.htmlFor = id;
@@ -364,11 +378,12 @@ function start() {
     });
     if (isPriced(answers.style)) {
       var gem = isMynsu(answers.style);
-      ["style", "birthMonth", "metal", "name", "font", "chainStyle", "chainLength", "giftMessage", "carat"].forEach(function (k) {
+      ["style", "birthMonth", "metal", "name", "firstInitial", "secondInitial", "font", "chainStyle", "chainLength", "giftMessage", "carat"].forEach(function (k) {
         var input = maker.querySelector('[data-option="' + k + '"]');
         if (!input) return;
         if (gem) { input.value = k === "style" || k === "giftMessage" ? (answers[k] || "") : k === "carat" ? (MYNSU.pieces[answers.style].carats ? answers.carat || "2" : "") : k === "metal" ? MYNSU.pieces[answers.style].metal : k === "chainStyle" ? "cable" : k === "chainLength" ? "16" : ""; return; }
-        input.value = k === "birthMonth" && answers.style !== "birthstone-bar" && answers.style !== "name-birthstone" ? "" : k === "carat" ? "" : (answers[k] || "");
+        if (answers.style === "two-initial-disc") { input.value = k === "name" ? answers.firstInitial + answers.secondInitial : k === "font" ? "font-7" : k === "chainStyle" ? "cable" : k === "birthMonth" || k === "carat" ? "" : (answers[k] || ""); return; }
+        input.value = k === "firstInitial" || k === "secondInitial" ? "" : k === "birthMonth" && answers.style !== "birthstone-bar" && answers.style !== "name-birthstone" ? "" : k === "carat" ? "" : (answers[k] || "");
       });
       var buy = el("div", "maker-buy");
       var amount = pricing.priceFor ? pricing.priceFor(answers.style, answers.metal, answers.chainStyle, answers.carat) : pricing.products.engraved.price;
@@ -506,19 +521,20 @@ function start() {
       /* a new shape asks its own follow-up again; everything else is kept */
       if (key === "shape" && answers.shape !== value) { if (isMynsu(answers.style)) { delete answers.metal; delete answers.chainLength; delete answers.carat; } delete answers.style; delete answers.birthMonth; }
       if (key === "style" && value !== "birthstone-bar" && value !== "name-birthstone") delete answers.birthMonth;
-      if (key === "style" && value === "name-birthstone") answers.chainStyle = "cable";
+      if (key === "style" && (value === "name-birthstone" || value === "two-initial-disc")) answers.chainStyle = "cable";
+      if (key === "style" && value === "two-initial-disc") answers.font = "font-7";
       if (key === "style" && isMynsu(value)) { answers.metal = MYNSU.pieces[value].metal; answers.chainStyle = "cable"; answers.chainLength = "16"; if (!MYNSU.pieces[value].carats) delete answers.carat; }
       if (key === "style" && !isMynsu(value) && isMynsu(answers.style)) { delete answers.metal; delete answers.chainLength; delete answers.carat; }
       if (key === "style" && value === "hebrew-name") answers.font = "font-1";
       if (key === "style" && value === "name-necklace" && ["font-2", "font-11"].indexOf(answers.font) < 0) answers.font = "font-2";
       answers[key] = value;
       if (key === "style") keepAllowedFont();
-      if (key === "style" && value !== "name-necklace") { if (answers.name) answers.name = answers.name.slice(0,10); if (answers.englishName) answers.englishName = answers.englishName.slice(0,10); }
+      if (key === "style" && value !== "name-necklace" && value !== "two-initial-disc") { if (answers.name) answers.name = answers.name.slice(0,10); if (answers.englishName) answers.englishName = answers.englishName.slice(0,10); }
       if (key === "style" && answers.metal === "sterling-silver" && pricing.hasSterling && !pricing.hasSterling(value)) delete answers.metal;
       if (key === "style" && value === "hebrew-name") {
         if (!answers.hebrewName && window.LirunelleHebrew) answers.hebrewName = window.LirunelleHebrew.transliterate(answers.englishName || answers.name);
         if (answers.hebrewName) answers.name = answers.hebrewName;
-      } else if (key === "style" && answers.englishName) {
+      } else if (key === "style" && answers.englishName && value !== "two-initial-disc") {
         answers.name = answers.englishName;
       }
       panel.querySelectorAll("[data-pick]").forEach(function (b) { b.setAttribute("aria-pressed", String(b === pick)); });
@@ -539,7 +555,7 @@ function start() {
         if (!answers.hebrewName && window.LirunelleHebrew) answers.hebrewName = window.LirunelleHebrew.transliterate(answers.englishName || answers.name);
         if (answers.hebrewName) answers.name = answers.hebrewName;
         drawLook(true); resume = "review"; open("name"); return;
-      } else if (answers.englishName) answers.name = answers.englishName;
+      } else if (answers.englishName && answers.style !== "two-initial-disc") answers.name = answers.englishName;
       drawLook(true); open("review", "replace"); return;
     }
     if (e.target.closest("[data-more]")) { allFonts = true; var seen = panel.querySelectorAll("[data-pick]").length; draw(false); panel.querySelectorAll("[data-pick]")[seen].focus({ preventScroll: true }); return; }
