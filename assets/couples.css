@@ -1,0 +1,11 @@
+.couples-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:2rem;margin:1.5rem 0 3rem}
+.couple{text-align:center}
+.couple-pics{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+.couple-pics figure{margin:0;position:relative}
+.couple-pics img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px;display:block}
+.couple-pics figcaption{position:absolute;left:.5rem;bottom:.5rem;background:rgba(255,255,255,.9);padding:.15rem .5rem;border-radius:99px;font-size:.72rem;letter-spacing:.08em;text-transform:uppercase}
+.couple h2{margin:.9rem 0 .2rem;font-size:1.35rem}
+.couple-price s{opacity:.55;margin:0 .2rem}
+.couple-banner{background:#f6ead0;border:1px solid #e4d2ad;border-radius:8px;padding:.7rem .9rem;margin:1rem 0}
+.vday-banner{background:#8e2f45;color:#f6ead0;border-radius:8px;padding:.7rem .9rem;margin:1rem 0;font-size:.92rem}
+.vday-banner a{color:#f6ead0;text-decoration:underline}
