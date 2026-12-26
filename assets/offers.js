@@ -497,8 +497,8 @@
     main.hidden = !live || lines.length !== 1;
     off.hidden = live;
     if (live && lines.length === 1) main.href = linePayUrl(lines[0]);
-    if (!stripeLink || (lines.length && !live)) note.textContent = "Online ordering is not open yet.";
-    else if (!lines.length) note.textContent = "Your cart is empty.";
+    if (!lines.length) note.textContent = "Your cart is empty.";
+    else if (!stripeLink || !live) note.textContent = "Online ordering is not open yet.";
     else if (lines.length === 1) note.textContent = "You'll pay securely on Stripe and type the engraving name once more there, so it's engraved exactly as you want.";
     else note.textContent = "Each piece checks out on its own for now. Use the Checkout button under each piece.";
   }
