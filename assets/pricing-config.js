@@ -160,7 +160,7 @@ window.PRICING.fontsFor = function (style) { return (window.PRICING.styleFonts |
 window.PRICING.mynsu = {
   live: false,
   /* Suggested seasonal order-by date; holiday and transit delays can still occur. */
-  valentine: { until: "2027-01-25T05:00:00Z", end: "2027-02-15T05:00:00Z", before: "For the best chance of Valentine’s Day delivery, order by January 24. Arrival is not guaranteed.", after: "New orders may arrive after Valentine’s Day." },
+  valentine: { until: "2027-01-25T05:00:00Z", end: "2027-02-15T05:00:00Z", before: "Order by January 24 for the best chance of Valentine’s Day delivery.", after: "New orders may arrive after Valentine’s Day." },
   shipping: "Estimated US delivery: 10–15 business days from order. Holidays and customs can add time.",
   pieces: {
     "mynsu-truelove":       { sku: "10464", name: "Truelove heart-cut necklace", metal: "sterling-silver", metalLabel: "925 sterling silver", price: 198 },
