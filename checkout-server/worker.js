@@ -40,7 +40,8 @@ const MYNSU = {
   "mynsu-lullaby": { sku: "10463", name: "Lullaby moon and heart necklace", metal: "sterling-silver", cents: 22800 },
   "mynsu-romantic-token": { sku: "10027", name: "Romantic Token solitaire necklace", metal: "sterling-silver", carats: {"1":11800,"2":14400,"3":19800} }
 };
-const STYLES = Object.keys(STYLE_PRICES).concat(Object.keys(MYNSU));
+const MYNSU_LIVE = false;
+const STYLES = Object.keys(STYLE_PRICES).concat(MYNSU_LIVE ? Object.keys(MYNSU) : []);
 /* The fonts Jeweliful offers for each piece, by catalog number, read from
    each product's page in Jeweliful's catalog. Keep in step with styleFonts
    in assets/pricing-config.js. A name in any other font is refused, so it
@@ -63,7 +64,7 @@ const CHAINS = ["cable", "box", "figaro", "paperclip"];
 const LENGTHS = ["14", "16", "18", "20", "22", "24"];
 /* Codes the shop offers, with what each takes off and the order minimum in
    cents that Stripe also checks. Only these are accepted. */
-const PRICING_VERSION = "2027-intro-v1";
+const PRICING_VERSION = "2027-intro-v2-pause";
 const INTRO_END = Date.parse("2027-01-04T05:00:00.000Z");
 const CODES = { GIFT25: { percent: 25, typed: true }, MULTI15: { percent: 15 }, MULTI20: { percent: 20 } };
 const MAX_PIECES = 9;
@@ -96,6 +97,7 @@ function readLines(raw) {
   const lines = raw.map((l) => {
     const qty = Math.max(1, Math.min(MAX_PIECES, parseInt(l && l.qty, 10) || 1));
     pieces += qty;
+    if (!MYNSU_LIVE && l && typeof l.style === 'string' && l.style.startsWith('mynsu-')) throw new Error('unavailable');
     const style = STYLES.includes(l.style) ? l.style : null;
     const metal = METALS.includes(l.metal) ? l.metal : null;
     const name = clean(l.name, 12);
@@ -139,7 +141,8 @@ function quote(lines, typed, now = Date.now()) {
   const auto = count >= 3 ? "MULTI20" : count >= 2 ? "MULTI15" : "";
   const subtotal = lines.reduce((n,l) => n + l.qty * pricedUnit(l, ""), 0);
   const totalFor = code => lines.reduce((n,l) => n + l.qty * pricedUnit(l, code), 0);
-  const code = t && totalFor(t) <= totalFor(auto) ? t : auto;
+  const sale = now < INTRO_END ? "GIFT25" : "";
+  const code = sale && totalFor(sale) <= totalFor(auto) ? sale : auto;
   return { code, subtotal_cents: subtotal, amount_cents: totalFor(code) };
 }
 
@@ -237,7 +240,7 @@ export default {
     const origin = request.headers.get("Origin") || "";
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(origin) });
     const url = new URL(request.url);
-    if (url.pathname === "/health") return json({ ok: true, key: !!env.STRIPE_KEY, prices: true, pricing: "per-style", pricing_version: PRICING_VERSION, intro_active: Date.now() < INTRO_END }, 200, origin);
+    if (url.pathname === "/health") return json({ ok: true, key: !!env.STRIPE_KEY, prices: true, pricing: "per-style", pricing_version: PRICING_VERSION, intro_active: Date.now() < INTRO_END, mynsuLive: MYNSU_LIVE }, 200, origin);
     if (url.pathname !== "/checkout" || request.method !== "POST") return json({ error: "not_found" }, 404, origin);
     if (!ALLOWED_ORIGINS.includes(origin)) return json({ error: "origin" }, 403, origin);
     if (!env.STRIPE_KEY) return json({ error: "not_set_up" }, 503, origin);

@@ -166,7 +166,7 @@
     var amount = line.qty * linePrice(line.options);
     var auto = null;
     (CO.multiBuy || []).forEach(function (t) { if (!auto && line.qty >= t.qty && saving(t.code, amount) > 0) auto = t.code; });
-    var typed = typedCode();
+    var typed = P.introActive() ? CO.automaticSaleCode : "";
     var autoSave = auto ? saving(auto, amount) : 0;
     if (typed && CODES[typed]) {
       var typedSave = saving(typed, amount);
@@ -203,16 +203,14 @@
     }
     var auto = count >= 3 ? "MULTI20" : count >= 2 ? "MULTI15" : "";
     var autoSave = save(auto);
-    if (typed === "GIFT25" && !P.introActive()) return {code:auto,save:autoSave/100,kind:auto?"multi":"",error:"promo_ended",amountCents:total-autoSave};
-    if (typed && typed !== "GIFT25") return {code:auto,save:autoSave/100,kind:auto?"multi":"",error:"promo_invalid",amountCents:total-autoSave};
-    var typedSave = typed ? save(typed) : 0;
-    if (typed && typedSave >= autoSave) return {code:typed,save:typedSave/100,kind:"typed",amountCents:total-typedSave};
+    var saleCode = P.introActive() ? CO.automaticSaleCode : "", saleSave = save(saleCode);
+    if (saleCode && saleSave >= autoSave) return {code:saleCode,save:saleSave/100,kind:"automatic",amountCents:total-saleSave};
     return {code:auto,save:autoSave/100,kind:auto?"multi":"",amountCents:total-autoSave};
   }
   function goServer(btn) {
     var c = cart();
     if (!c.lines.length) return;
-    var deal = cartDeal(c), code = typedCode();
+    var deal = cartDeal(c), code = deal.code === "GIFT25" ? "GIFT25" : "";
     if (deal.error) { renderPromoNote([deal]); return; }
     var lines = [];
     c.lines.forEach(function (l) { var o = cleanOptions(l.options); lines.push({ qty: l.qty, style: o.style || "horizontal-bar", metal: o.metal, chainStyle: o.chainStyle, chainLength: o.chainLength, font: o.font, name: o.name, birthMonth: o.birthMonth, giftMessage: o.giftMessage, design: o.design, carat: o.carat }); });
@@ -272,6 +270,12 @@
     c.lines = c.lines.map(function (line) {
       return { qty: Math.max(0, Math.min(9, line.qty | 0)), options: cleanOptions(line.options) };
     }).filter(function (line) { return line.qty > 0; });
+    // Never silently turn a paused supplier piece into an engraved item or send it to checkout.
+    var paused = P.mynsuOn && !P.mynsuOn() ? c.lines.filter(function (line) { return !!mynsuPiece(line.options.style); }) : [];
+    if (paused.length) {
+      c.pausedLines = (Array.isArray(c.pausedLines) ? c.pausedLines : []).concat(paused);
+      c.lines = c.lines.filter(function (line) { return !mynsuPiece(line.options.style); });
+    }
     var total = c.lines.reduce(function (n, line) { return n + line.qty; }, 0);
     if (total > 9) {
       var keep = 9;
@@ -283,7 +287,7 @@
       total = 9;
     }
     c.engraved = total;
-    if (hadPendant) save(CART, c);
+    if (hadPendant || paused.length) save(CART, c);
     return c;
   }
 
@@ -380,6 +384,8 @@
         '<p class="price placeholder-text" style="margin:.2rem 0">' + esc(C.giftPackaging.priceLabel) + '</p>' +
         '<button type="button" class="promo-skip" data-gift-remove>Remove</button></div></div>');
     }
+    if (Array.isArray(c.pausedLines) && c.pausedLines.length) rows.push('<p class="small muted">An unavailable item was removed from checkout. Your other saved selections are unchanged.</p>');
+    if (c.engraved) rows.push('<p class="small muted">Your selections are saved in this browser. You can return to your cart when you’re ready.</p>');
     if (!c.engraved) rows.push('<p class="muted">Your cart is empty. <a href="collection.html">Browse the styles</a></p>');
     rows.push('<a class="link-line" href="collection.html" style="margin-top:1.4rem">Continue shopping</a>');
     itemsBox.innerHTML = rows.join("");
@@ -403,7 +409,7 @@
     var deals = useServer() ? [cartDeal(r.c)] : r.c.lines.map(lineDeal);
     var dealSave = deals.reduce(function (n, d) { return n + d.save; }, 0);
     names = [];
-    deals.forEach(function (d) { if (d.save > 0 && names.indexOf(d.code) < 0) names.push(d.code); });
+    deals.forEach(function (d) { if (d.save > 0) { var label = d.kind === "automatic" ? "Automatic sale" : d.code; if (names.indexOf(label) < 0) names.push(label); } });
     var saved = dealSave;
     r.total = r.sub - dealSave;
     renderPromoNote(deals);
@@ -424,7 +430,8 @@
     var typed = typedCode(), text = "";
     var beat = deals.filter(function (d) { return d.beat === typed && d.kind === "multi"; })[0];
     var used = deals.filter(function (d) { return d.kind === "typed"; })[0];
-    if (deals.some(function(d){return d.error === "promo_ended";})) text = "GIFT25 has ended. Clear the code to check out.";
+    if (deals.some(function(d){return d.kind === "automatic";})) text = "25% sale savings applied automatically. No code needed.";
+    else if (deals.some(function(d){return d.error === "promo_ended";})) text = "GIFT25 has ended. Clear the code to check out.";
     else if (deals.some(function(d){return d.error === "promo_invalid";})) text = "That code is not available. Clear it to check out.";
     else if (!typed) text = "";
     else if (beat) text = beat.code + " saves more than " + typed + ", so we used it. Only one discount applies.";
@@ -450,7 +457,7 @@
     });
     var hint = document.createElement("p");
     hint.className = "small muted promo-hint";
-    hint.textContent = "Buy 2 personalized pieces for 15% off those pieces, or 3+ for 20% off. Not valid on moissanite. One offer per order.";
+    hint.textContent = P.introActive() ? "Sale savings are already included in your total. Only one offer applies." : "Buy 2 personalized pieces for 15% off those pieces, or 3+ for 20% off. One offer per order." ;
     var total = document.querySelector("[data-cart-total]");
     if (total && total.parentNode) total.parentNode.parentNode.insertBefore(hint, total.parentNode.nextSibling);
   }
@@ -568,6 +575,7 @@
       if (c.engraved >= 9) { location.href = "cart.html"; return; }
       var opts = readProductOptions();
       var gemPiece = mynsuPiece(opts.style);
+      if (gemPiece && !(P.mynsuOn && P.mynsuOn())) return;
       if (!gemPiece && (!opts.metal || !opts.chainStyle || !opts.chainLength || !opts.font)) return;
       if (!gemPiece && !opts.name && opts.design !== "picture") return;
       if ((P.pricedStyles || ["horizontal-bar"]).indexOf(opts.style || "horizontal-bar") < 0) return;

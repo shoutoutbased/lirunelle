@@ -12,11 +12,10 @@
     if (!pricing.introActive()) return prefix + money(amount);
     var reduced = pricing.discountUnit(amount, percent);
     return '<span data-intro-price="' + amount + '" data-intro-from="' + (from ? "1" : "0") + '">' +
-      '<span class="sale-now">' + prefix + money(reduced) + ' <span class="sale-with">with ' + code + '</span></span>' +
-      '<span class="sale-regular">Jan 4 price ' + (from ? "from " : "") + money(amount) + '</span></span>';
+      '<span class="sale-now">' + prefix + money(reduced) + ' <span class="sale-with">sale price</span></span></span>';
   }
   function offerText() {
-    return pricing.introActive() ? "25% introductory offer with GIFT25 through Jan 3, 11:59 PM ET. " : "";
+    return pricing.introActive() ? "25% sale savings automatically applied. " : "";
   }
   window.LirunelleSale = { priceLabel: priceLabel, code: code, percent: percent, offerText: offerText };
   function mount() {
@@ -24,8 +23,8 @@
     document.querySelectorAll("[data-sale-message]").forEach(function (el) {
       el.hidden = !active;
       if (!active) return;
-      el.innerHTML = '<strong>25% introductory offer on jewelry</strong>' +
-        '<span class="sale-message-detail">Use code <span class="sale-code">GIFT25</span> in your cart. Ends Jan 3, 11:59 PM ET. Gift cards excluded.</span>';
+      el.innerHTML = '<strong>Flash sale · 25% off personalized jewelry</strong>' +
+        '<span class="sale-message-detail">Automatically applied in your cart. No code needed. Gift cards excluded.</span>';
     });
     if (!active) {
       document.querySelectorAll("[data-intro-price]").forEach(function (el) {

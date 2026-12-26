@@ -134,9 +134,8 @@
     var showWanted = query.get("show") || "";
     if (!FILTERS.some(function (f) { return f[0] === showWanted; })) showWanted = "";
     document.querySelectorAll("[data-collection-delivery]").forEach(function (note) {
-      if (!mynsuOn || sectionWanted === "men") return;
       var M = window.PRICING.mynsu, vd = M.valentine || {}, now = Date.now();
-      note.textContent = (showWanted === "moissanite" ? M.shipping : "Made-to-order jewelry: estimated US delivery 7–12 business days. Moissanite: estimated US delivery 10–15 business days.") +
+      note.textContent = (mynsuOn && showWanted === "moissanite" ? M.shipping : "Made-to-order jewelry: estimated US delivery 7–12 business days.") +
         (vd.end && now < Date.parse(vd.end) ? " " + (now < Date.parse(vd.until) ? vd.before : vd.after) : "");
       note.hidden = false;
     });

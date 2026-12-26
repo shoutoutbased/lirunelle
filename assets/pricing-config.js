@@ -1,7 +1,7 @@
 /* ============================================================
    PRICING CONFIG. Change values here only.
    New regular prices start Jan 4, 2027. Until then the GIFT25 introductory
-   offer is entered in cart and expires Jan 4 at 05:00 UTC (midnight ET).
+   offer would apply automatically until the synchronized proposed cutoff Jan 4 at 05:00 UTC (midnight ET). Release date/cutoff must be approved together before deploying.
    Checkout Worker holds the same version and price table. Change together.
    ============================================================ */
 window.PRICING = {
@@ -78,8 +78,9 @@ window.PRICING = {
     orderEmail: "josh@launchharbor.co",   /* Josh chose this as the business email, Dec 24 */
     /* Site-issued pricing rules. The Worker bakes the exact verified line prices;
        no Stripe coupon is needed, and the code is valid only on this storefront. */
-    pricingVersion: "2027-intro-v1",
+    pricingVersion: "2027-intro-v2-pause",
     introEndsAt: "2027-01-04T05:00:00.000Z",
+    automaticSaleCode: "GIFT25",
     promoCodes: {
       GIFT25: { percent: 25, min: 0, intro: true },
       MULTI15: { percent: 15, min: 0, auto: true },
@@ -145,7 +146,7 @@ window.PRICING.fontsFor = function (style) { return (window.PRICING.styleFonts |
    by MYNSU (partner dropshipping). On sale from Dec 25 at Josh's word
    ("go live with whatever we can go live with"). Aden at MYNSU confirmed
    on Dec 25 that all six are in stock and there's no minimum advertised
-   price. live: false hides them again (then ?preview=moissanite shows them).
+   price. While live is false there is no public URL preview or purchase bypass.
    - Regular prices are set conservatively pending verified actual partner cost.
    - Each piece is made in one metal on an adjustable 16-17.7 in chain, so
      the site offers no metal, chain, name or font choice. Romantic Token
@@ -154,7 +155,7 @@ window.PRICING.fontsFor = function (style) { return (window.PRICING.styleFonts |
    The checkout server (checkout-server/worker.js) holds the same table.
    ============================================================ */
 window.PRICING.mynsu = {
-  live: true,
+  live: false,
   /* Suggested seasonal order-by date; holiday and transit delays can still occur. */
   valentine: { until: "2027-01-25T05:00:00Z", end: "2027-02-15T05:00:00Z", before: "For the best chance of Valentine’s Day delivery, order by January 24. Arrival is not guaranteed.", after: "New orders may arrive after Valentine’s Day." },
   shipping: "Estimated US delivery: 10–15 business days from order. Holidays and customs can add time.",
@@ -170,14 +171,8 @@ window.PRICING.mynsu = {
 (function (P) {
   var M = P.mynsu;
   P.isMynsu = function (style) { return !!M.pieces[style]; };
-  /* preview: the flag is kept for the visit, so the cart can show the pieces too */
-  P.mynsuOn = function () {
-    if (M.live) return true;
-    try {
-      if (/[?&]preview=moissanite\b/.test(location.search)) sessionStorage.setItem("lirunelle_preview_moissanite", "1");
-      return sessionStorage.getItem("lirunelle_preview_moissanite") === "1";
-    } catch (e) { return /[?&]preview=moissanite\b/.test(location.search); }
-  };
+  /* Public purchase gate; never overridden by URL or session storage. */
+  P.mynsuOn = function () { return M.live === true; };
   var basePrice = P.priceFor;
   P.priceFor = function (style, metal, chain, carat) {
     var m = M.pieces[style];
