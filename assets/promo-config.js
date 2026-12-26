@@ -55,13 +55,13 @@ window.PROMO_CONFIG = {
        each other: only the single best one counts.
      - Bundle savings (multi-buy tier OR the bundle offer, whichever saves more)
        never stack with each other.
-     - The best order-level offer MAY combine with the best bundle saving.
+     - Order-level and bundle offers do not combine. Only one best discount applies.
      - stackingMode: "best-single" = order-level offers don't stack with each other (default)
-                     "stack"      = order-level offers add together (needs approval)
-     - bundleCombinesWithOrderOffer: true (default) allows bundle + one order-level offer. */
+                     "stack"      = unused legacy setting; never enable
+     - bundleCombinesWithOrderOffer: false prevents combining bundle and order-level offers. */
   allowStacking: false,
   stackingMode: "best-single",
-  bundleCombinesWithOrderOffer: true,
+  bundleCombinesWithOrderOffer: false,
 
   autoShowPicker: true,
   excludedPages: [],
