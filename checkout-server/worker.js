@@ -10,6 +10,25 @@
      STRIPE_KEY   secret: a Stripe restricted key (never in this file)
    The old PRICE_* variables are no longer used and can be left or removed.
 */
+/* Only brand-owned campaign labels. Never send click IDs, arbitrary text,
+   referrers, URLs, contact details or customer-provided information. Add new
+   labels here before putting them in ad links. Shared by browser and Worker. */
+const ALLOWED = {
+  source: ["tiktok", "instagram", "facebook", "google", "x", "email"],
+  medium: ["paid_social", "organic_social", "cpc", "email", "referral"],
+  campaign: ["alice_signature", "florence_three_fits", "charlotte_bar", "christmas_heist", "evergreen", "valentines", "boxing_day", "builder_design", "daytime_grwm", "gift_vlog", "florence_christmas"],
+  content: ["alice_v1", "florence_v1", "charlotte_v1", "anime_v1", "name_v1", "heart_v1", "bar_v1"]
+};
+function sanitizeAttribution(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const safe = {};
+  for (const key of Object.keys(ALLOWED)) {
+    if (typeof value[key] === "string" && ALLOWED[key].includes(value[key])) safe[key] = value[key];
+  }
+  // Require an unambiguous source and medium before attributing any order.
+  return safe.source && safe.medium ? safe : null;
+}
+
 const SITE = "https://lirunelle.com";
 const ALLOWED_ORIGINS = [SITE, "https://www.lirunelle.com"];
 /* Each style's price in cents: [plated, 925 sterling]. null = not made in
@@ -197,6 +216,34 @@ function describe(l) {
   return [l.name || "Picture", l.style.replace(/-/g, " "), l.metal.replace(/-/g, " "), l.chain + " " + l.length + "in", l.font && l.style !== "hebrew-name" ? "Jeweliful catalog font " + l.font.replace("font-", "") : "", l.month ? "month " + l.month : "", l.qty > 1 ? "x" + l.qty : "", skuFor(l)].filter(Boolean).join(", ");
 }
 
+
+const SESSION_ID_RE = /^cs_(?:live|test)_[A-Za-z0-9_-]{10,200}$/;
+function receiptEnabled(env) { return typeof env.RECEIPT_STATUS_SECRET === "string" && env.RECEIPT_STATUS_SECRET.length >= 32; }
+async function receiptProof(env, id) {
+  const bytes = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", bytes.encode(env.RECEIPT_STATUS_SECRET), {name:"HMAC",hash:"SHA-256"}, false, ["sign"]);
+  const signature = await crypto.subtle.sign("HMAC", key, bytes.encode("lirunelle-receipt-v2:" + id));
+  return Array.from(new Uint8Array(signature), x => x.toString(16).padStart(2,"0")).join("");
+}
+function equalProof(left, right) {
+  if (typeof left !== "string" || typeof right !== "string" || left.length !== right.length) return false;
+  let diff = 0; for (let i=0;i<left.length;i++) diff |= left.charCodeAt(i) ^ right.charCodeAt(i);
+  return diff === 0;
+}
+async function purchaseStatus(env, body) {
+  if (!receiptEnabled(env)) return {status:"unavailable"};
+  const id = body.session_id, proof = body.proof;
+  // Reject bogus or guessed receipts before making any Stripe API request.
+  if (typeof id!=="string" || !SESSION_ID_RE.test(id) || typeof proof!=="string" || !/^[a-f0-9]{64}$/.test(proof) ||
+      !equalProof(await receiptProof(env,id), proof)) return {status:"invalid"};
+  const session = await stripe(env,"GET","checkout/sessions/"+encodeURIComponent(id));
+  if (session.id!==id || session.metadata?.receipt_v!=="2") return {status:"invalid"};
+  if (session.mode!=="payment" || session.status!=="complete" || session.payment_status!=="paid" ||
+      session.currency!=="usd" || !Number.isSafeInteger(session.amount_total) || session.amount_total<=0 ||
+      String(session.amount_total)!==session.metadata?.quoted_amount_cents) return {status:"pending"};
+  return {status:"paid",amount_cents:session.amount_total,currency:"USD"};
+}
+
 async function createSession(env, body) {
   const now = Date.now();
   const acceptedVersion = body.pricing_version;
@@ -244,6 +291,11 @@ async function createSession(env, body) {
     if (l.gift) form.set(`metadata[gift_note_${k + 1}]`, l.gift.slice(0, 480));
   });
   form.set("metadata[pieces]", String(pieces));
+  if (receiptEnabled(env)) form.set("metadata[receipt_v]", "2");
+  const attribution = sanitizeAttribution(body.attribution);
+  if (attribution) for (const [key,value] of Object.entries(attribution)) {
+    form.set(`metadata[marketing_${key}]`,value); form.set(`payment_intent_data[metadata][marketing_${key}]`,value);
+  }
   const summary = lines.map((l, k) => (k + 1) + ". " + describe(l)).join("\n");
   form.set("custom_text[submit][message]", ((lines.every((l) => l.mynsu) ? "Your order: " : "Engraving: ") + summary).slice(0, 1200));
   form.set("payment_intent_data[description]", ("Lirunelle order: " + lines.map((l) => l.mynsu ? MYNSU[l.style].name : l.name || "Picture").join(", ")).slice(0, 1000));
@@ -264,7 +316,9 @@ async function createSession(env, body) {
     }
     throw new Error("amount_mismatch");
   }
-  return { url: session.url, code, amount_cents: q.amount_cents, pricing_version: acceptedVersion };
+  const result = { url: session.url, code, amount_cents: q.amount_cents, pricing_version: acceptedVersion };
+  if (receiptEnabled(env) && SESSION_ID_RE.test(session.id || "")) { result.session_id=session.id; result.receipt_proof=await receiptProof(env,session.id); }
+  return result;
 
 }
 
@@ -275,7 +329,7 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === "/health") {
       const now = Date.now();
-      const common = { ok: true, key: !!env.STRIPE_KEY, prices: true, pricing: "per-style", server_time_ms: now, mynsuLive: MYNSU_LIVE, initials_live: true };
+      const common = { ok: true, key: !!env.STRIPE_KEY, prices: true, pricing: "per-style", server_time_ms: now, mynsuLive: MYNSU_LIVE, initials_live: true, receipt_proof_available: receiptEnabled(env) };
       // Previously cached v3 storefronts remain compatible before the actual start.
       if (url.searchParams.get("pricing_version") !== PRICING_VERSION && legacyCompatible(now)) {
         return json({ ...common, pricing_version: LEGACY_VERSION, intro_active: now < INTRO_END, intro_ends_at: new Date(INTRO_END).toISOString() }, 200, origin);
@@ -286,13 +340,13 @@ export default {
         flash_ends_at: Number.isFinite(FLASH_END) ? new Date(FLASH_END).toISOString() : null, sale_code: sale,
         necklace_percent: sale ? discountPercent("name-necklace", sale) : 0, keychain_percent: sale ? discountPercent("coin-keychain", sale) : 0 }, 200, origin);
     }
-    if (url.pathname !== "/checkout" || request.method !== "POST") return json({ error: "not_found" }, 404, origin);
+    if (!["/checkout","/purchase-status"].includes(url.pathname) || request.method !== "POST") return json({ error: "not_found" }, 404, origin);
     if (!ALLOWED_ORIGINS.includes(origin)) return json({ error: "origin" }, 403, origin);
     if (!env.STRIPE_KEY) return json({ error: "not_set_up" }, 503, origin);
     let body;
     try { body = await request.json(); } catch (e) { return json({ error: "bad_json" }, 400, origin); }
     try {
-      return json(await createSession(env, body || {}), 200, origin);
+      return json(await (url.pathname === "/purchase-status" ? purchaseStatus(env,body || {}) : createSession(env,body || {})), 200, origin);
     } catch (e) {
       const m = String(e && e.message || "error");
       return json({ error: m.startsWith("stripe:") ? "stripe" : m }, m.startsWith("stripe:") ? 502 : 400, origin);
