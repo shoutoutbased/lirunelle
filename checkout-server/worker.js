@@ -64,17 +64,17 @@ const CHAINS = ["cable", "box", "figaro", "paperclip"];
 const LENGTHS = ["14", "16", "18", "20", "22", "24"];
 /* Codes the shop offers, with what each takes off and the order minimum in
    cents that Stripe also checks. Only these are accepted. */
-const PRICING_VERSION = "2027-intro-v2-pause";
+const PRICING_VERSION = "2027-intro-v3-countdown";
 const INTRO_END = Date.parse("2027-01-04T05:00:00.000Z");
 const CODES = { GIFT25: { percent: 25, typed: true }, MULTI15: { percent: 15 }, MULTI20: { percent: 20 } };
 const MAX_PIECES = 9;
 
 function cors(origin) {
   const ok = ALLOWED_ORIGINS.includes(origin) ? origin : SITE;
-  return { "Access-Control-Allow-Origin": ok, "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type", "Vary": "Origin" };
+  return { "Access-Control-Allow-Origin": ok, "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type", "Vary": "Origin" };
 }
 function json(body, status, origin) {
-  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...cors(origin) } });
+  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...cors(origin) } });
 }
 const METAL_NAMES = { "gold-plated": "gold plated", "rose-gold-plated": "rose gold plated", "silver-plated": "silver plated", "sterling-silver": "925 sterling silver" };
 /* Figaro and paperclip chains cost $10 more at Jeweliful, so they cost $10
@@ -240,7 +240,10 @@ export default {
     const origin = request.headers.get("Origin") || "";
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(origin) });
     const url = new URL(request.url);
-    if (url.pathname === "/health") return json({ ok: true, key: !!env.STRIPE_KEY, prices: true, pricing: "per-style", pricing_version: PRICING_VERSION, intro_active: Date.now() < INTRO_END, mynsuLive: MYNSU_LIVE }, 200, origin);
+    if (url.pathname === "/health") {
+      const now = Date.now();
+      return json({ ok: true, key: !!env.STRIPE_KEY, prices: true, pricing: "per-style", pricing_version: PRICING_VERSION, intro_active: now < INTRO_END, intro_ends_at: new Date(INTRO_END).toISOString(), server_time_ms: now, mynsuLive: MYNSU_LIVE }, 200, origin);
+    }
     if (url.pathname !== "/checkout" || request.method !== "POST") return json({ error: "not_found" }, 404, origin);
     if (!ALLOWED_ORIGINS.includes(origin)) return json({ error: "origin" }, 403, origin);
     if (!env.STRIPE_KEY) return json({ error: "not_set_up" }, 503, origin);

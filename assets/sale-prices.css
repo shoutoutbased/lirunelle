@@ -8,6 +8,11 @@
 .maker.is-building>.sale-message{display:none}
 .collection-sale{margin:.85rem 0 1rem}
 .cart-sale{margin:.35rem 0 .8rem;font-size:.85rem}
+.cart-sale-countdown{display:grid;gap:.22rem;margin:0 0 .85rem;padding:.75rem;border:1px solid #b8d3c2;background:#f5faf6;color:#254b39;border-radius:8px;text-align:center}
+.cart-sale-countdown[hidden],[data-sale-expired][hidden]{display:none}
+.cart-sale-countdown [data-sale-remaining]{font-size:clamp(1.1rem,5vw,1.45rem);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cart-sale-countdown time,.cart-sale-countdown .small{font-size:.82rem}
+[data-sale-expired]{margin:.35rem 0 .8rem}
 .sale-now,.sale-regular{display:block}
 .sale-now{color:#254b39;font-weight:600;letter-spacing:0;font-variant-numeric:tabular-nums;line-height:1.35}
 .sale-with{font-weight:500;font-size:.78em;white-space:nowrap}
@@ -20,3 +25,14 @@
 .maker-review .maker-ship{margin-left:auto;white-space:nowrap}
 .maker-review .maker-buy .btn{flex:1 1 100%}
 @media(max-width:380px){.sale-message{font-size:.84rem;padding:.45rem .6rem}.sale-message-detail{font-size:.8rem}.sale-with{font-size:.72em}}
+
+/* Single sitewide flash-sale announcement, above navigation. */
+.site-sale-banner{background:#254b39;color:#fff;font-size:.8rem;line-height:1.35;text-align:center;padding:.48rem .75rem}
+.site-sale-banner[hidden]{display:none}
+.site-sale-banner a{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.15rem .65rem;color:inherit;text-decoration:none}
+.site-sale-banner strong{font-weight:650;letter-spacing:.04em}
+.site-sale-banner span{font-size:.78rem}
+.site-sale-banner a:focus-visible{outline:2px solid #fff;outline-offset:1px}
+@media(max-width:380px){.site-sale-banner a{gap:.1rem .4rem}.site-sale-banner{padding:.38rem .5rem;font-size:.75rem}.site-sale-banner span{font-size:.72rem}}
+
+.site-sale-banner .site-sale-end{font-weight:600;white-space:nowrap}

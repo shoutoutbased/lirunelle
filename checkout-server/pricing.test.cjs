@@ -35,6 +35,10 @@ const sw=worker.__test;
 const expected={"coin-keychain":58,"vertical-bar-keychain":60,"rectangle-keychain":62,"heart-keychain":64,"coin-pendant":79,"vertical-bar-pendant":82,disc:84,"rectangle-pendant":86,square:86,"vertical-bar":88,"heart-pendant":89,"horizontal-bar":90,heart:92,"name-necklace":94,"hebrew-name":96,"birthstone-bar":98,"name-birthstone":102};
 assert.equal(P.checkout.pricingVersion,sw.PRICING_VERSION);
 assert.equal(Date.parse(P.checkout.introEndsAt),sw.INTRO_END);
+assert.equal(sw.INTRO_END, deadline);
+assert.equal(sale.remainingAt(deadline - 1).seconds,1);
+assert.equal(sale.remainingAt(deadline).seconds,0);
+assert.equal(sale.remainingAt(deadline + 10000).seconds,0);
 assert.equal(JSON.stringify(P.styleFonts['name-necklace']),'[2,11]');
 assert.equal(P.checkout.giftCardPrice,74);
 assert.equal(P.checkout.giftCardSalesPaused,true);
@@ -77,7 +81,36 @@ function compare(lines,code){
   assert.equal(b.code,q.code);
   return q;
 }
+async function countdownCase(h, serverClock, shouldShow) {
+  let ticks=[], localClock=serverClock+2000, top={hidden:true,innerHTML:''}, end={textContent:'',setAttribute(k,v){this[k]=v;}}, remaining={textContent:'',setAttribute(k,v){this[k]=v;}}, notice={hidden:true,textContent:''};
+  let timer={hidden:true,querySelector:q=>q==='[data-sale-deadline]'?end:remaining};
+  let d={readyState:'complete',querySelector:q=>q==='[data-sale-countdown]'?timer:q==='[data-sale-expired]'?notice:q==='[data-site-sale-banner]'?top:null,querySelectorAll:q=>q==='[data-site-sale-banner]'?[top]:[]};
+  class Clock extends Date { static now(){return localClock;} }
+  let w={window:{},document:d,Date:Clock,Intl,fetch:async()=>({ok:true,json:async()=>h}),setInterval:f=>ticks.push(f),location:{search:''},sessionStorage:{getItem(){return null;}}};
+  vm.runInNewContext(source['assets/pricing-config.js'],w);
+  vm.runInNewContext(source['assets/sale-prices.js'],w);
+  await new Promise(r=>setImmediate(r));
+  assert.equal(timer.hidden,!shouldShow);
+  if(!shouldShow) { assert.doesNotMatch(top.innerHTML,/Ends /); return; }
+  assert.match(top.innerHTML,/Ends Jan 3, 2027, 11:59 PM EST/);
+  assert.equal(end.datetime,new Date(deadline).toISOString());
+  assert.equal(remaining.textContent,'0d 00h 00m 15s');
+  localClock+=5000;ticks.forEach(f=>f());assert.equal(remaining.textContent,'0d 00h 00m 10s');
+  localClock+=10000;ticks.forEach(f=>f());assert.equal(timer.hidden,true);assert.equal(top.hidden,true);assert.equal(notice.hidden,false);
+  assert.match(notice.textContent,/ended/);
+}
 (async()=>{
+  let hr=await worker.handler.fetch(new Request('https://worker.example/health',{headers:{Origin:'https://lirunelle.com'}}),{STRIPE_KEY:'mock'});
+  assert.equal(hr.headers.get('Cache-Control'),'no-store');
+  let health=await hr.json();
+  assert.equal(health.intro_ends_at,new Date(deadline).toISOString());
+  assert.equal(health.server_time_ms,clock);
+  assert.equal(health.intro_active,true);
+  assert.equal(health.pricing_version,P.checkout.pricingVersion);
+  let timerHealth={...health,server_time_ms:deadline-15000};
+  await countdownCase({...timerHealth,pricing_version:'old'}, deadline-15000, false);
+  await countdownCase({...timerHealth,intro_ends_at:new Date(deadline+1000).toISOString()}, deadline-15000, false);
+  await countdownCase(timerHealth, deadline-15000, true);
   for(const l of items){compare([l],'');compare([l],'gift25');}
   for(let i=0;i<items.length;i+=7){let a=items[i],b={...items[items.length-1],qty:1},c={...items[0],qty:2};compare([a,b,c],'');compare([a,b,c],'GIFT25');}
   const mix=[row('name-necklace','gold-plated','cable','',2),row('heart','gold-plated','cable','')];
@@ -101,11 +134,13 @@ function compare(lines,code){
   await assert.rejects(sw.createSession({STRIPE_KEY:'mock'},body),/stripe:test_error/);responseError=false;
   clock=deadline-1;assert.equal(P.introActive(),true);compare(mix,'GIFT25');
   clock=deadline;assert.equal(P.introActive(),false);
+  let expiredHealth=await (await worker.handler.fetch(new Request('https://worker.example/health'),{STRIPE_KEY:'mock'})).json();
+  assert.equal(expiredHealth.intro_active,false);assert.equal(expiredHealth.intro_ends_at,new Date(deadline).toISOString());
   assert.doesNotMatch(sale.priceLabel(94,false),/GIFT25/);
   assert.equal(ui.cartDeal({lines:mix.map(l=>({qty:l.qty,options:l}))},'GIFT25').code,'MULTI20');
   let callsBefore=stripeCalls.length;
   await assert.rejects(sw.createSession({STRIPE_KEY:'mock'},body),/promo_ended/);
   assert.equal(stripeCalls.length,callsBefore);
   compare(mix,'');
-  console.log('PASS:',count,'style/metal/chain/carat price combinations, eligible quotes, automatic promotion, paused supplier rejection, mixed-cart quotes, exact date boundary, invalid code, mismatch, mocked Stripe failure and session expiry; gift card rights unchanged.');
+  console.log('PASS:',count,'style/metal/chain/carat price combinations, eligible quotes, automatic promotion, verified shared countdown, mismatch-hidden banner, paused supplier rejection, mixed-cart quotes, exact date boundary, invalid code, mismatch, mocked Stripe failure and session expiry; gift card rights unchanged.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -78,7 +78,7 @@ window.PRICING = {
     orderEmail: "josh@launchharbor.co",   /* Josh chose this as the business email, Dec 24 */
     /* Site-issued pricing rules. The Worker bakes the exact verified line prices;
        no Stripe coupon is needed, and the code is valid only on this storefront. */
-    pricingVersion: "2027-intro-v2-pause",
+    pricingVersion: "2027-intro-v3-countdown",
     introEndsAt: "2027-01-04T05:00:00.000Z",
     automaticSaleCode: "GIFT25",
     promoCodes: {
@@ -195,6 +195,7 @@ window.PRICING.mynsu = {
 /* Keep sale availability and date in one place. Exact per-unit cent rounding
    also matches the Worker for premium chains and all item quantities. */
 window.PRICING.introActive = function (now) {
-  return (now == null ? Date.now() : now) < Date.parse(window.PRICING.checkout.introEndsAt);
+  var P = window.PRICING;
+  return (now == null ? (P.saleClock ? P.saleClock() : Date.now()) : now) < Date.parse(P.checkout.introEndsAt);
 };
 window.PRICING.discountUnit = function (amount, percent) { return Math.round(Math.round(amount * 100) * (100 - percent) / 100) / 100; };
