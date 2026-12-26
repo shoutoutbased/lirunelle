@@ -1,7 +1,7 @@
 /* The home page necklace builder: one question leads to the next, and the
    3D necklace changes with every answer. Nothing is chosen for the shopper;
    until a question is answered the necklace simply shows an example. */
-import { createStage, ensureFont, showFallback, FONT_NUMBERS, LENGTH_FALL } from "./necklace-3d.js?v=9";
+import { createStage, ensureFont, showFallback, FONT_NUMBERS, LENGTH_FALL } from "./necklace-3d.js?v=10-frame-noline";
 
 var maker = document.querySelector("[data-maker]");
 if (maker) start();
@@ -517,7 +517,9 @@ function start() {
         answers.name = answers.englishName;
       }
       panel.querySelectorAll("[data-pick]").forEach(function (b) { b.setAttribute("aria-pressed", String(b === pick)); });
-      drawLook(true);
+      // Reserve a full rotation for actual shape changes. Material, font,
+      // chain and length choices update immediately.
+      drawLook(key === "shape" || key === "style");
       /* Keep the selected answer and 3D preview on this question. */
       remember(true); updateNext();
       return;
