@@ -21,14 +21,15 @@
   function estimate(now) {
     var t=localDay(now==null?Date.now():now), first=addBusiness(t,7), lastDate=addBusiness(t,12), cross=first.getUTCFullYear()!==lastDate.getUTCFullYear();
     var fmt=new Intl.DateTimeFormat("en-US",{timeZone:"UTC",month:"short",day:"numeric",...(cross?{year:"numeric"}:{})});
-    return {first:first,last:lastDate,label:fmt.format(first)};
+    var typical=addBusiness(t,8);
+    return {first:first,last:lastDate,typical:typical,label:fmt.format(typical)};
   }
   function render(node,now) {
     if (!node) return;
     now=now==null?Date.now():now;
     var e=estimate(now), vd=(window.PRICING&&window.PRICING.mynsu&&window.PRICING.mynsu.valentine)||{};
     var strong=document.createElement("strong"), small=document.createElement("span");
-    strong.textContent="Estimated delivery as early as "+e.label;
+    strong.textContent="Estimated delivery: "+e.label;
     small.textContent="Made to order · Production and carrier timing may vary.";
     node.textContent="";node.appendChild(strong);node.appendChild(small);
     if(vd.end&&now<Date.parse(vd.end)){var seasonal=document.createElement("span");seasonal.textContent=now<Date.parse(vd.until)?vd.before:vd.after;node.appendChild(seasonal);}
