@@ -11,7 +11,7 @@
     var prefix = from ? "From " : "";
     if (!verified) return '<span class="sale-price-pending">' + (healthFailed ? "Price temporarily unavailable" : "Checking price…") + '</span>';
     var code = pricing.saleCodeAt(), percent = pricing.discountPercent(style, code);
-    if (!percent) return prefix + money(amount);
+    if (!percent) return prefix + money(amount) + (style === "two-initial-disc" ? ' <span class="sale-with">launch price</span>' : "");
     var reduced = pricing.discountUnit(amount, percent);
     return '<span class="sale-price-row"><span class="sale-now">' + prefix + money(reduced) + ' <span class="sale-with">sale price</span></span>' +
       '<span class="sale-regular"><s>' + prefix + money(amount) + '</s> <span>Regular price after sale</span></span>' +
@@ -71,7 +71,7 @@
         var t = h.server_time_ms, code = pricing.saleCodeAt(t), end = pricing.saleEndAt(t);
         if (!h.ok || !h.key || h.pricing_version !== checkout.pricingVersion || h.legacy_ends_at !== checkout.introEndsAt ||
             h.flash_starts_at !== flashStart || h.flash_ends_at !== flashEnd || !Number.isFinite(t) ||
-            h.sale_code !== code || h.intro_active !== !!code || h.intro_ends_at !== (end ? new Date(end).toISOString() : null) ||
+            h.initials_live !== true || h.sale_code !== code || h.intro_active !== !!code || h.intro_ends_at !== (end ? new Date(end).toISOString() : null) ||
             h.necklace_percent !== pricing.discountPercent("name-necklace", code) || h.keychain_percent !== pricing.discountPercent("coin-keychain", code)) throw Error("pricing version");
         var base = clock(), roundTrip = Math.max(0, base - requestedAt);
         pricing.saleClock = function () { return h.server_time_ms + roundTrip + Math.max(0, clock() - base); };
@@ -86,15 +86,15 @@
     banners.forEach(function (el) {
       el.hidden = !active;
       if (!active) return;
-      el.innerHTML = '<a href="collection.html"><strong>' + (flash ? "24-HOUR FLASH SALE · UP TO 50% OFF" : "WINTER SALE · 25% OFF PERSONALIZED JEWELRY") + '</strong><span>' +
-        (flash ? "50% necklaces &amp; pendants · 40% keychains · Free US shipping" : "Applied automatically • Free US shipping") + '</span>' +
+      el.innerHTML = '<a href="collection.html"><strong>' + (flash ? "24-HOUR FLASH SALE · UP TO 50% OFF" : "WINTER SALE · 25% OFF SELECTED PERSONALIZED JEWELRY") + '</strong><span>' +
+        (flash ? "50% selected necklaces &amp; pendants · 40% keychains · Free US shipping" : "Applied automatically • Free US shipping") + '</span>' +
         '<span class="site-sale-end" data-site-sale-remaining role="timer" aria-live="off" aria-atomic="true" hidden></span></a>';
     });
     document.querySelectorAll("[data-sale-message]").forEach(function (el) {
       el.hidden = !!banners.length || !active;
       if (banners.length || !active) return;
-      el.innerHTML = '<strong>' + (flash ? "Flash sale · Up to 50% off" : "Winter sale · 25% off personalized jewelry") + '</strong>' +
-        '<span class="sale-message-detail">' + (flash ? "50% necklaces and pendants; 40% keychains. " : "") + 'Automatically applied in your cart. No code needed.</span>';
+      el.innerHTML = '<strong>' + (flash ? "Flash sale · Up to 50% off" : "Winter sale · 25% off selected personalized jewelry") + '</strong>' +
+        '<span class="sale-message-detail">' + (flash ? "50% selected necklaces and pendants; 40% keychains. " : "") + 'Automatically applied in your cart. No code needed.</span>';
     });
     document.querySelectorAll("[data-intro-price]").forEach(function (el) {
       el.innerHTML = labelContents(Number(el.getAttribute("data-intro-price")), el.getAttribute("data-intro-from") === "1", el.getAttribute("data-intro-savings") === "1", el.getAttribute("data-sale-style"));

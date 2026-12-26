@@ -49,6 +49,7 @@ var STYLES = {
   "vertical-bar": { kind: "vbar", w: 6.5, h: 35, t: 1.5, text: [0, -1.6, 4.4, 25], vertical: true },
   "vertical-bar-pendant": { kind: "vbar", w: 6.5, h: 35, t: 1.5, text: [0, -1.6, 4.4, 25], vertical: true },
   "vertical-bar-keychain": { kind: "vbar", w: 6.5, h: 35, t: 1.6, text: [0, -1.6, 4.4, 25], vertical: true, keychain: true },
+  "two-initial-disc": { kind: "disc", w: 18, h: 18, t: 1, text: [0, -0.1, 8.8, 6.2], initials: true },
   "disc": { kind: "disc", w: 16, h: 16, t: 1.3, text: [0, -0.5, 12, 5.6] },
   "coin-pendant": { kind: "disc", w: 20, h: 20, t: 1.7, text: [0, -0.6, 13.6, 6.2] },
   "coin-keychain": { kind: "disc", w: 20, h: 20, t: 1.8, text: [0, -0.6, 13.6, 6.2], keychain: true },
@@ -209,6 +210,15 @@ function drawName(ctx, W, H, spec, state, scale) {
   if (spec.vertical) { ctx.rotate(-Math.PI / 2); var s = w; w = h; h = s; }
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
+  if (spec.initials) {
+    var letters = label.slice(0, 2).toUpperCase();
+    for (var i = 0; i < letters.length; i++) {
+      var im = sizeText(ctx, letters[i], family, w * 0.72, h);
+      var x = (i === 0 ? -0.17 : 0.17) * w;
+      ctx.fillText(letters[i], x + (im.actualBoundingBoxLeft - im.actualBoundingBoxRight) / 2, (im.actualBoundingBoxAscent - im.actualBoundingBoxDescent) / 2 + (i === 0 ? -0.06 : 0.15) * h);
+    }
+    ctx.restore(); return;
+  }
   var m = sizeText(ctx, label, family, w, h);
   ctx.fillText(label, (m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2, (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
   ctx.restore();
@@ -630,11 +640,15 @@ function buildPiece(state, quality) {
     if (spec.sideRings) holes = [{ x: -w * 0.345, y: h * 0.335, side: -1 }, { x: w * 0.345, y: h * 0.335, side: 1 }];
     else holeY = h * 0.17;
   } else {
-    if (spec.kind === "disc") shape = discShape(w / 2);
+    if (spec.initials) {
+      var radius = w / 2, join = 2.8, theta = Math.acos(join / radius), joinY = Math.sqrt(radius * radius - join * join);
+      shape = new THREE.Shape(); shape.moveTo(join, joinY); shape.absarc(0, 0, radius, theta, Math.PI - theta, true);
+      shape.quadraticCurveTo(-2.7, 11.65, 0, 11.65); shape.quadraticCurveTo(2.7, 11.65, join, joinY); shape.closePath();
+    } else if (spec.kind === "disc") shape = discShape(w / 2);
     else shape = roundedRect(w, h, spec.r || 0.7);
-    holeY = h / 2 - (spec.kind === "disc" ? 1.75 : 1.7);
+    holeY = spec.initials ? 10.15 : h / 2 - (spec.kind === "disc" ? 1.75 : 1.7);
   }
-  (holes.length ? holes : [{ x: 0, y: holeY }]).forEach(function (o) { addHole(shape, o.x, o.y, 0.72); });
+  (holes.length ? holes : [{ x: 0, y: holeY }]).forEach(function (o) { addHole(shape, o.x, o.y, spec.initials ? 0.95 : 0.72); });
 
   body.add(new THREE.Mesh(plateBody(shape, t), metal));
   var front = new THREE.Mesh(flatFace(shape, w, h), face);
@@ -655,7 +669,7 @@ function buildPiece(state, quality) {
   }
 
   if (holes.length) sideHang(group, state, metal, holes);
-  else centreHang(group, state, metal, holeY, spec.kind === "heart" ? h * 0.36 : h / 2, spec.keychain);
+  else centreHang(group, state, metal, holeY, spec.initials ? 11.65 : spec.kind === "heart" ? h * 0.36 : h / 2, spec.keychain);
 
   group.userData = { metal: metal, face: face, spec: spec, key: structureKey(state), surface: "", quality: sharpness(spec, quality), frame: frameOf(spec) };
   dressPiece(group, state);

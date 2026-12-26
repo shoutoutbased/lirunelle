@@ -30,6 +30,10 @@
   function mynsuPiece(style) { return P.isMynsu && P.isMynsu(style) ? P.mynsu.pieces[style] : null; }
   function cleanOptions(raw) {
     var d = defaultOptions(), o = raw || {};
+    if (o.style === "two-initial-disc") {
+      var first = /^[A-Za-z]$/.test(o.firstInitial || "") ? o.firstInitial.toUpperCase() : "", second = /^[A-Za-z]$/.test(o.secondInitial || "") ? o.secondInitial.toUpperCase() : "";
+      return { name: first + second, firstInitial: first, secondInitial: second, font: "font-7", metal: o.metal, chainStyle: "cable", chainLength: String(o.chainLength || ""), giftMessage: String(o.giftMessage || "").trim(), style: o.style, birthMonth: "", design: "", carat: "" };
+    }
     var gem = mynsuPiece(o.style);
     if (gem) return {
       name: "", font: "", metal: gem.metal, chainStyle: "cable", chainLength: "16",
@@ -57,7 +61,7 @@
   }
   function optionKey(o) {
     o = cleanOptions(o);
-    return [o.name, o.font, o.metal, o.chainStyle, o.chainLength, o.giftMessage, o.style, o.birthMonth, o.design, o.carat].join("\u0001");
+    return [o.name, o.firstInitial, o.secondInitial, o.font, o.metal, o.chainStyle, o.chainLength, o.giftMessage, o.style, o.birthMonth, o.design, o.carat].join("\u0001");
   }
   function readProductOptions() {
     var box = document.querySelector("[data-product-options]");
@@ -68,6 +72,7 @@
     };
     var style = val("style") || "horizontal-bar";
     return {
+      firstInitial: val("firstInitial"), secondInitial: val("secondInitial"),
       name: String(val("name") || "").trim().slice(0, style === "name-necklace" ? 11 : 10),
       font: val("font"),
       metal: val("metal"),
@@ -94,10 +99,11 @@
     var metal = { "gold-plated": "Gold plated", "rose-gold-plated": "Rose gold plated", "silver-plated": "Silver plated", "sterling-silver": "925 sterling silver" };
     var style = { cable: "Cable", box: "Box", figaro: "Figaro", paperclip: "Paperclip" };
     var rows = [
-      o.design === "picture" ? "Engraving: your picture (we'll check it before it's made)" : "Name: " + (o.name || "—"),
+      o.style === "two-initial-disc" ? "First initial: " + o.firstInitial + " · Second initial: " + o.secondInitial : o.design === "picture" ? "Engraving: your picture (we'll check it before it's made)" : "Name: " + (o.name || "—"),
       "Metal: " + (metal[o.metal] || o.metal)
     ];
-    if (o.style !== "hebrew-name" && o.design !== "picture") rows.splice(1, 0, "Font: Font " + String(o.font || "font-1").replace("font-", ""));
+    if (o.style === "two-initial-disc") rows.splice(1, 0, "Fixed overlapping serif initials");
+    else if (o.style !== "hebrew-name" && o.design !== "picture") rows.splice(1, 0, "Font: Font " + String(o.font || "font-1").replace("font-", ""));
     if (String(o.style).indexOf("keychain") < 0) rows.push("Chain: " + (style[o.chainStyle] || o.chainStyle) + ", " + o.chainLength + " inches");
     if (o.birthMonth) rows.push("Birth month: " + o.birthMonth);
     if (o.giftMessage) rows.push("Gift message: " + o.giftMessage);
@@ -116,7 +122,7 @@
   }
   function linePrice(o) { return P.priceFor ? P.priceFor(o.style || "horizontal-bar", o.metal, o.chainStyle, o.carat) : P.products.engraved.price; }
   /* Multi-buy counts engraved pieces only; GIFT25 covers all jewelry. */
-  function dealLine(l) { return !mynsuPiece(cleanOptions(l.options).style); }
+  function dealLine(l) { return cleanOptions(l.options).style !== "two-initial-disc" && !mynsuPiece(cleanOptions(l.options).style); }
   var stripeLink = Object.keys(CO.links || {}).some(function (k) { return LINK_RE.test(CO.links[k] || ""); }) ? "set" : "";
   /* Stripe keeps a reference of up to 200 letters, digits, dashes and
      underscores with the payment, so the order's choices travel with it. */
@@ -205,7 +211,7 @@
     var auto = count >= 3 ? "MULTI20" : count >= 2 ? "MULTI15" : "";
     var autoSave = save(auto);
     var saleCode = P.saleCodeAt(), saleSave = save(saleCode);
-    if (saleCode && saleSave >= autoSave) return {code:saleCode,save:saleSave/100,kind:"automatic",amountCents:total-saleSave};
+    if (saleCode && saleSave > 0 && saleSave >= autoSave) return {code:saleCode,save:saleSave/100,kind:"automatic",amountCents:total-saleSave};
     return {code:auto,save:autoSave/100,kind:auto?"multi":"",amountCents:total-autoSave};
   }
   function goServer(btn) {
@@ -215,7 +221,7 @@
     var deal = cartDeal(c), code = deal.kind === "automatic" ? deal.code : "";
     if (deal.error) { renderPromoNote([deal]); return; }
     var lines = [];
-    c.lines.forEach(function (l) { var o = cleanOptions(l.options); lines.push({ qty: l.qty, style: o.style || "horizontal-bar", metal: o.metal, chainStyle: o.chainStyle, chainLength: o.chainLength, font: o.font, name: o.name, birthMonth: o.birthMonth, giftMessage: o.giftMessage, design: o.design, carat: o.carat }); });
+    c.lines.forEach(function (l) { var o = cleanOptions(l.options); lines.push({ qty: l.qty, style: o.style || "horizontal-bar", metal: o.metal, chainStyle: o.chainStyle, chainLength: o.chainLength, font: o.font, name: o.name, firstInitial: o.firstInitial, secondInitial: o.secondInitial, birthMonth: o.birthMonth, giftMessage: o.giftMessage, design: o.design, carat: o.carat }); });
     btn.setAttribute("aria-busy", "true"); btn.textContent = "Opening secure checkout…";
     fetch(SERVER + "/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: lines, code: code, pricing_version: CO.pricingVersion, expected_amount_cents: deal.amountCents }) })
       .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.url || d.url.indexOf("https://checkout.stripe.com/") !== 0) throw new Error(d.error || "checkout"); return d; }); })
@@ -236,6 +242,7 @@
           return;
         }
         /* a piece in a font Jeweliful doesn't make it in */
+        if (err && err.message === "initials") { var inf = document.querySelector("[data-checkout-note]"); if (inf) inf.textContent = "Please choose two individual initials, a cable chain and an available length for the intertwined initials necklace. No payment taken."; return; }
         if (err && err.message === "font") {
           var nf = document.querySelector("[data-checkout-note]");
           if (nf) nf.textContent = "One piece in your cart has a font that style isn't made in. Please remove it and design it again.";
@@ -405,7 +412,7 @@
     if (delivery) { delivery.hidden = !r.c.lines.length; if (!delivery.hidden && window.LirunelleDelivery) window.LirunelleDelivery.render(delivery); }
     slot.querySelector("[data-cart-subtotal]").textContent = money(r.sub);
     var hint = document.querySelector(".promo-hint");
-    if (hint) hint.textContent = P.saleVerified && P.introActive() ? "Sale savings are included in your total. Only one offer applies." : P.saleVerified ? "Buy 2 personalized pieces for 15% off those pieces, or 3+ for 20% off. One offer per order." : "Checking the current checkout offer.";
+    if (hint) hint.textContent = P.saleVerified && r.c.lines.length && r.c.lines.every(function (l) { return l.options.style === "two-initial-disc"; }) ? "Launch price, excluded from other offers." : P.saleVerified && P.introActive() ? "Sale savings are included in your total. Only one offer applies." : P.saleVerified ? "Buy 2 eligible personalized pieces for 15% off those pieces, or 3+ for 20% off. One offer per order." : "Checking the current checkout offer.";
     if (!P.saleVerified) {
       slot.querySelector("[data-cart-total]").textContent = "Checking price…";
       var dr = slot.querySelector("[data-discount-row]"); if (dr) dr.hidden = true;
@@ -454,6 +461,7 @@
     else if (used) text = typed + " applied. Only one discount applies, so multi-buy savings don't add to it.";
     else if (deals.some(function (d) { return d.kind === "short"; })) text = typed + " needs a bigger order, so it doesn't apply yet.";
     else if (deals.some(function (d) { return d.kind === "unknown" || d.unknown; })) text = "That code is not available."
+    if (cart().lines.some(function (l) { return l.options.style === "two-initial-disc"; })) text += (text ? " " : "") + "Intertwined initials launch price is excluded from other offers.";
     msg.textContent = text;
   }
   function mountPromoBox() {
@@ -473,7 +481,7 @@
     });
     var hint = document.createElement("p");
     hint.className = "small muted promo-hint";
-    hint.textContent = P.introActive() ? "Sale savings are already included in your total. Only one offer applies." : "Buy 2 personalized pieces for 15% off those pieces, or 3+ for 20% off. One offer per order." ;
+    hint.textContent = P.introActive() ? "Sale savings are already included in your total. Only one offer applies." : "Buy 2 eligible personalized pieces for 15% off those pieces, or 3+ for 20% off. One offer per order." ;
     var total = document.querySelector("[data-cart-total]");
     if (total && total.parentNode) total.parentNode.parentNode.insertBefore(hint, total.parentNode.nextSibling);
   }
@@ -593,6 +601,7 @@
       var opts = readProductOptions();
       var gemPiece = mynsuPiece(opts.style);
       if (gemPiece && !(P.mynsuOn && P.mynsuOn())) return;
+      if (opts.style === "two-initial-disc" && (!/^[A-Z]$/.test(opts.firstInitial) || !/^[A-Z]$/.test(opts.secondInitial) || opts.font !== "font-7" || opts.chainStyle !== "cable")) return;
       if (!gemPiece && (!opts.metal || !opts.chainStyle || !opts.chainLength || !opts.font)) return;
       if (!gemPiece && !opts.name && opts.design !== "picture") return;
       if ((P.pricedStyles || ["horizontal-bar"]).indexOf(opts.style || "horizontal-bar") < 0) return;

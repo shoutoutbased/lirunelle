@@ -19,14 +19,14 @@ const STYLE_PRICES = {
   "coin-pendant": [7900, 9900], "vertical-bar-pendant": [8200, 10200], "disc": [8400, 10400], "rectangle-pendant": [8600, 10600],
   "square": [8600, 10600], "vertical-bar": [8800, 10800], "heart-pendant": [8900, 10900], "horizontal-bar": [9000, 11000],
   "heart": [9200, 11200], "name-necklace": [9400, 11400], "hebrew-name": [9600, 11600], "birthstone-bar": [9800, 11800],
-  "name-birthstone": [10200, 12200]
+  "name-birthstone": [10200, 12200], "two-initial-disc": [4300, 5300]
 };
 const STYLE_NAMES = {
   "coin-keychain": "Coin keychain", "vertical-bar-keychain": "Vertical bar keychain", "rectangle-keychain": "Rectangle keychain",
   "heart-keychain": "Heart keychain", "coin-pendant": "Coin pendant", "vertical-bar-pendant": "Vertical bar pendant", "disc": "Disc necklace",
   "rectangle-pendant": "Rectangle pendant", "square": "Square necklace", "vertical-bar": "Vertical bar necklace", "heart-pendant": "Heart pendant",
   "horizontal-bar": "Horizontal bar necklace", "heart": "Heart necklace", "name-necklace": "Name necklace", "hebrew-name": "Hebrew name necklace",
-  "birthstone-bar": "Bar with birthstone", "name-birthstone": "Name necklace with birthstone"
+  "two-initial-disc": "Intertwined initials disc necklace", "birthstone-bar": "Bar with birthstone", "name-birthstone": "Name necklace with birthstone"
 };
 /* MYNSU moissanite pieces (draft, Dec 25, 2026). Each comes in one metal on
    an adjustable chain, with no name. Romantic Token is priced by stone size.
@@ -52,7 +52,7 @@ for (let n = 1; n <= 60; n++) if ((n < 48 || n > 54) && n !== 5 && n !== 56 && n
 const STYLE_FONTS = {
   "horizontal-bar": SCRIPT_FONTS, "vertical-bar": SCRIPT_FONTS, "disc": SCRIPT_FONTS, "square": SCRIPT_FONTS,
   "heart": SCRIPT_FONTS, "birthstone-bar": SCRIPT_FONTS, "name-birthstone": SCRIPT_FONTS,
-  "name-necklace": [2, 11]
+  "name-necklace": [2, 11], "two-initial-disc": [7]
 };
 function fontAllowed(style, font) {
   if (style === "hebrew-name") return true;
@@ -82,7 +82,7 @@ function saleEndAt(now) {
 }
 const CODES = { GIFT25: { percent: 25, typed: true }, FLASH50: { percent: 50, keychainPercent: 40, typed: true }, MULTI15: { percent: 15 }, MULTI20: { percent: 20 } };
 function discountPercent(style, code) {
-  if (!code || !CODES[code]) return 0;
+  if (!code || !CODES[code] || style === "two-initial-disc") return 0;
   if (code === "FLASH50") return style.startsWith("mynsu-") ? 0 : style.includes("keychain") ? CODES[code].keychainPercent : CODES[code].percent;
   return CODES[code].percent;
 }
@@ -100,7 +100,7 @@ const METAL_NAMES = { "gold-plated": "gold plated", "rose-gold-plated": "rose go
 /* Figaro and paperclip chains cost $10 more at Jeweliful, so they cost $10
    more here. Keep in step with chainExtra in assets/pricing-config.js. */
 const CHAIN_EXTRA = { figaro: 1600, paperclip: 1600 };
-function chainExtra(style, chain) { return style.includes("keychain") ? 0 : (CHAIN_EXTRA[chain] || 0); }
+function chainExtra(style, chain) { return style === "two-initial-disc" || style.includes("keychain") ? 0 : (CHAIN_EXTRA[chain] || 0); }
 function centsFor(style, metal, chain, carat) {
   const m = MYNSU[style];
   if (m) return metal !== m.metal ? 0 : m.carats ? (m.carats[carat] || 0) : m.cents;
@@ -126,6 +126,11 @@ function readLines(raw) {
       const carat = gem.carats ? String(l.carat || "") : "";
       if (metal !== gem.metal || (gem.carats && !gem.carats[carat])) throw new Error("line");
       return { qty, style, metal, name: "", chain: "cable", length: "16", font: "", month: "", gift: clean(l.giftMessage, 200), picture: false, carat, mynsu: true };
+    }
+    if (style === "two-initial-disc") {
+      if (!metal || l.chainStyle !== "cable" || !LENGTHS.includes(String(l.chainLength)) || l.font !== "font-7" || l.design || !/^[A-Za-z]$/.test(l.firstInitial || "") || !/^[A-Za-z]$/.test(l.secondInitial || "")) throw new Error("initials");
+      const firstInitial = l.firstInitial.toUpperCase(), secondInitial = l.secondInitial.toUpperCase();
+      return { qty, style, metal, name: firstInitial + secondInitial, firstInitial, secondInitial, chain: "cable", length: String(l.chainLength), font: "font-7", month: "", gift: clean(l.giftMessage, 200), picture: false };
     }
     if (!style || !metal || (!name && l.design !== "picture")) throw new Error("line");
     if (!centsFor(style, metal, "cable")) throw new Error("metal");
@@ -158,11 +163,11 @@ function quote(lines, typed, now = Date.now()) {
   const sale = saleCodeAt(now);
   if (t && t !== "GIFT25" && t !== "FLASH50") throw new Error("promo_invalid");
   if ((t === "GIFT25" && !sale) || (t === "FLASH50" && sale !== "FLASH50")) throw new Error("promo_ended");
-  const count = lines.filter(l => !l.mynsu).reduce((n,l) => n + l.qty, 0);
+  const count = lines.filter(l => !l.mynsu && l.style !== "two-initial-disc").reduce((n,l) => n + l.qty, 0);
   const auto = count >= 3 ? "MULTI20" : count >= 2 ? "MULTI15" : "";
   const subtotal = lines.reduce((n,l) => n + l.qty * pricedUnit(l, ""), 0);
   const totalFor = code => lines.reduce((n,l) => n + l.qty * pricedUnit(l, code), 0);
-  const code = sale && totalFor(sale) <= totalFor(auto) ? sale : auto;
+  const code = sale && totalFor(sale) < subtotal && totalFor(sale) <= totalFor(auto) ? sale : auto;
   return { code, subtotal_cents: subtotal, amount_cents: totalFor(code) };
 }
 
@@ -180,6 +185,7 @@ async function stripe(env, method, path, form) {
 /* The Jeweliful product to order, where it isn't obvious from the style. */
 function skuFor(l) {
   if (l.mynsu) return "MYNSU " + MYNSU[l.style].sku + (l.carat ? " " + l.carat + "ct" : "");
+  if (l.style === "two-initial-disc") return "Jeweliful LI-DY10-D001159";
   if (l.style === "hebrew-name") return "Jeweliful NN-CL-HEB";
   if (l.style === "name-necklace") return l.font === "font-11" ? "Jeweliful NN11" : "Jeweliful NN2";
   if (l.style === "name-birthstone") return "Jeweliful NNB-ENG-SC";
@@ -187,6 +193,7 @@ function skuFor(l) {
 }
 function describe(l) {
   if (l.mynsu) return [MYNSU[l.style].name, METAL_NAMES[l.metal], l.carat ? l.carat + " ct" : "", l.qty > 1 ? "x" + l.qty : "", skuFor(l), "order from MYNSU"].filter(Boolean).join(", ");
+  if (l.style === "two-initial-disc") return ["First initial: " + l.firstInitial, "Second initial: " + l.secondInitial, "two-initial disc pendant", METAL_NAMES[l.metal], "cable " + l.length + "in", "Jeweliful catalog font 7", skuFor(l), l.qty > 1 ? "x" + l.qty : ""].filter(Boolean).join(", ");
   return [l.name || "Picture", l.style.replace(/-/g, " "), l.metal.replace(/-/g, " "), l.chain + " " + l.length + "in", l.font && l.style !== "hebrew-name" ? "Jeweliful catalog font " + l.font.replace("font-", "") : "", l.month ? "month " + l.month : "", l.qty > 1 ? "x" + l.qty : "", skuFor(l)].filter(Boolean).join(", ");
 }
 
@@ -268,7 +275,7 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === "/health") {
       const now = Date.now();
-      const common = { ok: true, key: !!env.STRIPE_KEY, prices: true, pricing: "per-style", server_time_ms: now, mynsuLive: MYNSU_LIVE };
+      const common = { ok: true, key: !!env.STRIPE_KEY, prices: true, pricing: "per-style", server_time_ms: now, mynsuLive: MYNSU_LIVE, initials_live: true };
       // Previously cached v3 storefronts remain compatible before the actual start.
       if (url.searchParams.get("pricing_version") !== PRICING_VERSION && legacyCompatible(now)) {
         return json({ ...common, pricing_version: LEGACY_VERSION, intro_active: now < INTRO_END, intro_ends_at: new Date(INTRO_END).toISOString() }, 200, origin);

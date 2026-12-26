@@ -39,6 +39,11 @@ for(const [style,base] of Object.entries(expected))for(const metal of ['gold-pla
   clock=t;assert.equal(P.saleCodeAt(),code);assert.equal(sw.saleCodeAt(t),code);assert.equal(P.discountPercent(style,code),pct);assert.equal(compare([items.at(-1)]).amount_cents,Math.round(regular*100*(100-pct)/100));
  }
 }
+const initials = (metal="gold-plated",length="18",qty=1)=>({qty,style:"two-initial-disc",metal,chainStyle:"cable",chainLength:length,font:"font-7",name:"AJ",firstInitial:"A",secondInitial:"J",design:""});
+for (const metal of ["gold-plated","rose-gold-plated","silver-plated","sterling-silver"]) for(const length of ["14","16","18","20","22","24"]) for(const t of [start-1,start,end-1,end]) { clock=t; const item=initials(metal,length), total=metal==="sterling-silver"?5300:4300; assert.equal(P.priceFor(item.style,metal,"cable"),total/100); assert.equal(compare([item]).amount_cents,total); assert.equal(compare([item]).code,""); assert.equal(P.discountPercent(item.style,P.saleCodeAt()),0); }
+for(const bad of [{firstInitial:"AB"},{secondInitial:""},{firstInitial:"1"},{secondInitial:"א"},{chainStyle:"figaro"},{chainLength:"15"},{font:"font-1"},{metal:"gold"},{design:"picture"}]) assert.throws(()=>sw.readLines([{...initials(),...bad}]),/initials/);
+clock=start;assert.equal(compare([initials(),row("name-necklace","gold-plated","cable")]).amount_cents,9000);
+clock=end;assert.equal(compare([initials("gold-plated","18",2),row("name-necklace","gold-plated","cable")]).amount_cents,18000); assert.equal(compare([initials(),row("name-necklace","gold-plated","cable",2)]).amount_cents,20280);
 const mix=[row('name-necklace','sterling-silver','figaro',2),row('coin-keychain','gold-plated','cable')];
 const health=async(v)=>{let r=await worker.handler.fetch(new Request('https://worker.example/health'+(v?'?pricing_version='+v:'')),{STRIPE_KEY:'mock'});assert.equal(r.headers.get('Cache-Control'),'no-store');return r.json();};
 function body(q,v=sw.PRICING_VERSION){return{lines:mix,code:q.code==='MULTI20'?'':q.code,pricing_version:v,expected_amount_cents:q.amount_cents};}
@@ -66,13 +71,14 @@ async function countdown(h,t,valid){
  clock=start;assert.equal((await health()).pricing_version,sw.PRICING_VERSION);let current=compare(mix,'FLASH50');assert.equal(current.amount_cents,16480);assert.equal(compare(mix,'').code,'FLASH50');assert.equal(compare(mix,'GIFT25').amount_cents,16480);
  const res=await session(current);assert.equal(res.amount_cents,16480);const form=new URLSearchParams(calls.at(-1).opts.body);assert.match(form.get('line_items[0][price_data][product_data][name]'),/50% off/);assert.match(form.get('line_items[1][price_data][product_data][name]'),/40% off/);
  assert.equal(form.get('line_items[0][price_data][unit_amount]'),'6500');assert.equal(form.get('line_items[1][price_data][unit_amount]'),'3480');
+ const custom=initials("sterling-silver","24"), newQuote=compare([custom]); await sw.createSession({STRIPE_KEY:"mock"},{lines:[custom],code:"",pricing_version:sw.PRICING_VERSION,expected_amount_cents:newQuote.amount_cents}); const newForm=new URLSearchParams(calls.at(-1).opts.body); assert.equal(newForm.get("line_items[0][price_data][unit_amount]"),"5300");assert.match(newForm.get("metadata[piece_1]"),/First initial: A, Second initial: J.*LI-DY10-D001159/);assert.equal(newForm.get("metadata[catalog_font_1]"),"7");assert.doesNotMatch(newForm.get("line_items[0][price_data][product_data][name]"),/off/);
  let previous=calls.length;await assert.rejects(session(old,sw.LEGACY_VERSION),/pricing_version/);await assert.rejects(sw.createSession({STRIPE_KEY:'mock'},{...body(current),expected_amount_cents:1}),/amount_mismatch/);
  await assert.rejects(sw.createSession({STRIPE_KEY:'mock'},{...body(current),code:'REFERRAL'}),/promo_invalid/);assert.equal(calls.length,previous);
  override=1;await assert.rejects(session(current),/amount_mismatch/);assert.match(calls.at(-1).url,/expire$/);override=null;
  clock=end-15000;let h=await health(sw.PRICING_VERSION);assert.equal(h.sale_code,'FLASH50');assert.equal(h.flash_starts_at,fixture);assert.equal(h.flash_ends_at,new Date(end).toISOString());
- await countdown({...h,pricing_version:'old'},clock,false);await countdown({...h,keychain_percent:50},clock,false);await countdown(h,clock,true);
+ assert.equal(h.initials_live,true);await countdown({...h,initials_live:false},clock,false);await countdown({...h,pricing_version:'old'},clock,false);await countdown({...h,keychain_percent:50},clock,false);await countdown(h,clock,true);
  clock=end;let expired=await health(sw.PRICING_VERSION);assert.equal(expired.sale_code,'');assert.equal(expired.intro_active,false);assert.equal(expired.flash_ends_at,new Date(end).toISOString());
  assert.equal(compare(mix,'').code,'MULTI20');assert.equal(compare(mix,'').amount_cents,25440);previous=calls.length;await assert.rejects(session(current),/promo_ended/);assert.equal(calls.length,previous);
  assert.throws(()=>sw.readLines([row('mynsu-truelove','sterling-silver','cable')]),/unavailable/);
- console.log('PASS',items.length,'style/metal/chain configurations × four time boundaries; mixed 50/40 basket, legacy transition, no stacking, server-confirmed timer, mismatch/expiry, mocked Stripe exact line amounts; live Stripe never called.');
+ console.log('PASS 24 initials variants × four boundaries, invalid initial/chain/font/metal/length rejection, excluded launch price and mixed cart; PASS',items.length,'style/metal/chain configurations × four time boundaries; mixed 50/40 basket, legacy transition, no stacking, server-confirmed timer, mismatch/expiry, mocked Stripe exact line amounts; live Stripe never called.');
 })().catch(e=>{console.error(e);process.exitCode=1});
