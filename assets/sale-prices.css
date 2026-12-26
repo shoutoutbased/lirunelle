@@ -20,3 +20,12 @@
 .maker-review .maker-ship{margin-left:auto;white-space:nowrap}
 .maker-review .maker-buy .btn{flex:1 1 100%}
 @media(max-width:380px){.sale-message{font-size:.84rem;padding:.45rem .6rem}.sale-message-detail{font-size:.8rem}.sale-with{font-size:.72em}}
+
+/* Single sitewide flash-sale announcement, above navigation. */
+.site-sale-banner{background:#254b39;color:#fff;font-size:.8rem;line-height:1.35;text-align:center;padding:.48rem .75rem}
+.site-sale-banner[hidden]{display:none}
+.site-sale-banner a{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.15rem .65rem;color:inherit;text-decoration:none}
+.site-sale-banner strong{font-weight:650;letter-spacing:.04em}
+.site-sale-banner span{font-size:.78rem}
+.site-sale-banner a:focus-visible{outline:2px solid #fff;outline-offset:1px}
+@media(max-width:380px){.site-sale-banner a{gap:.1rem .4rem}.site-sale-banner{padding:.38rem .5rem;font-size:.75rem}.site-sale-banner span{font-size:.72rem}}

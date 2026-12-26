@@ -19,7 +19,13 @@
   window.LirunelleSale = { priceLabel: priceLabel, code: code, percent: percent };
 
   function mount() {
+    var banners = document.querySelectorAll("[data-site-sale-banner]");
+    banners.forEach(function (el) {
+      el.innerHTML = '<a href="collection.html"><strong>' + (automatic ? "FLASH SALE · " : "") + percent + '% OFF PERSONALIZED JEWELRY</strong><span>' + (automatic ? "Automatically applied · Gift cards excluded" : "Use code " + code + " · Gift cards excluded") + '</span></a>';
+      el.hidden = false;
+    });
     document.querySelectorAll("[data-sale-message]").forEach(function (el) {
+      if (banners.length) { el.hidden = true; return; }
       var cart = el.getAttribute("data-sale-message") === "cart";
       el.innerHTML = '<strong>' + (automatic ? "Flash sale · " : "") + percent + '% off personalized jewelry</strong>' +
         '<span class="sale-message-detail">' + (automatic ? "Automatically applied in your cart. No code needed." : (cart ? "Enter " : "Use code ") + code + (cart ? " below." : " in your cart.")) + '</span>';
