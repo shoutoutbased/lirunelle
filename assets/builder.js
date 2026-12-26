@@ -340,7 +340,7 @@ function start() {
       go.disabled = !nameReady();
       /* Current offers, shown early. Matches the cart: the multi-buy saving is
          applied there by itself, and only one discount applies at a time. */
-      var multiCopy = "Buy 2 personalized pieces and save 15%, or 3+ and save 20%, applied in cart. One offer per order.";
+      var multiCopy = "Buy 2 eligible personalized pieces and save 15%, or 3+ and save 20%, applied in cart. One offer per order.";
       var offer = el("p", "maker-offer", pricing.saleVerified ? (pricing.introActive() ? pricing.saleText(pricing.saleCodeAt()) + ", automatically applied in your cart. No code needed. One offer per order." : multiCopy) : "");
       offer.setAttribute("data-intro-offer", "");
       offer.setAttribute("data-after-intro", multiCopy);

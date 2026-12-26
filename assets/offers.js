@@ -412,7 +412,7 @@
     if (delivery) { delivery.hidden = !r.c.lines.length; if (!delivery.hidden && window.LirunelleDelivery) window.LirunelleDelivery.render(delivery); }
     slot.querySelector("[data-cart-subtotal]").textContent = money(r.sub);
     var hint = document.querySelector(".promo-hint");
-    if (hint) hint.textContent = P.saleVerified && P.introActive() ? "Sale savings are included in your total. Only one offer applies." : P.saleVerified ? "Buy 2 personalized pieces for 15% off those pieces, or 3+ for 20% off. One offer per order." : "Checking the current checkout offer.";
+    if (hint) hint.textContent = P.saleVerified && r.c.lines.length && r.c.lines.every(function (l) { return l.options.style === "two-initial-disc"; }) ? "Launch price, excluded from other offers." : P.saleVerified && P.introActive() ? "Sale savings are included in your total. Only one offer applies." : P.saleVerified ? "Buy 2 eligible personalized pieces for 15% off those pieces, or 3+ for 20% off. One offer per order." : "Checking the current checkout offer.";
     if (!P.saleVerified) {
       slot.querySelector("[data-cart-total]").textContent = "Checking price…";
       var dr = slot.querySelector("[data-discount-row]"); if (dr) dr.hidden = true;
@@ -481,7 +481,7 @@
     });
     var hint = document.createElement("p");
     hint.className = "small muted promo-hint";
-    hint.textContent = P.introActive() ? "Sale savings are already included in your total. Only one offer applies." : "Buy 2 personalized pieces for 15% off those pieces, or 3+ for 20% off. One offer per order." ;
+    hint.textContent = P.introActive() ? "Sale savings are already included in your total. Only one offer applies." : "Buy 2 eligible personalized pieces for 15% off those pieces, or 3+ for 20% off. One offer per order." ;
     var total = document.querySelector("[data-cart-total]");
     if (total && total.parentNode) total.parentNode.parentNode.insertBefore(hint, total.parentNode.nextSibling);
   }
