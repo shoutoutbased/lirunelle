@@ -1027,15 +1027,24 @@ export function createStage(box, options) {
   var TURN = Math.PI * 2, yaw = options.yaw === undefined ? (mode === "show" ? -0.5 : 0.25) : options.yaw;
   var drag = { on: false, yaw: 0, pitch: 0, x: 0, y: 0, at: -9 };
   var spin = null, onLap = null, time = 0, visible = true, running = false, last = 0, dead = false;
+  var raf = null, width = 0, height = 0, pixelRatio = 0, slowFrames = 0, fastFrames = 0;
+  var maker = box.closest && box.closest('[data-maker]');
+  var maxDpr = options.still ? 1 : Math.min(window.devicePixelRatio || 1, 2), renderDpr = maxDpr;
+  function covered() { return !!(maker && maker.classList.contains('winter-sale-active') && !maker.classList.contains('is-building')); }
+  function canAnimate() { return visible && !document.hidden && !dead && !options.still && !covered(); }
+  function schedule() { if (running && raf === null) raf = requestAnimationFrame(step); }
 
   function resize() {
     var w = box.clientWidth, h = box.clientHeight;
     if (!w || !h) return;
-    renderer.setPixelRatio(options.still ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+    if (w === width && h === height && pixelRatio === renderDpr) return;
+    if (pixelRatio !== renderDpr) { renderer.setPixelRatio(renderDpr); pixelRatio = renderDpr; }
     renderer.setSize(w, h, false);
+    width = w; height = h;
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    draw();
+    // A running frame will paint the resized stage. Never draw behind the cover.
+    if (!running && !covered()) draw();
   }
   function draw() {
     var half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
@@ -1063,9 +1072,22 @@ export function createStage(box, options) {
   function ease(k) { return k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; }
 
   function step(now) {
-    if (dead || !running) return;
-    var dt = Math.min(0.05, (now - last) / 1000 || 0.016);
+    raf = null;
+    if (dead || !running || !canAnimate()) { wake(); return; }
+    var elapsed = now - last;
+    var dt = Math.min(0.1, elapsed / 1000 || 0.016);
     last = now; time += dt;
+    // Keep full geometry and textures. Adapt only the drawing-buffer density
+    // after sustained slow frames, and recover the original DPR when fast.
+    // Ignore one-off model rebuilds/resumes instead of chasing every spike.
+    if (elapsed > 24 && elapsed < 250) { slowFrames++; fastFrames = 0; }
+    else if (elapsed <= 19 && elapsed > 0) { fastFrames++; slowFrames = Math.max(0, slowFrames - 1); }
+    else { slowFrames = Math.max(0, slowFrames - 1); fastFrames = 0; }
+    if (slowFrames >= 40 && renderDpr > 1) {
+      renderDpr = Math.max(1, renderDpr - 0.25); slowFrames = fastFrames = 0; resize();
+    } else if (fastFrames >= 180 && renderDpr < maxDpr) {
+      renderDpr = Math.min(maxDpr, renderDpr + 0.25); slowFrames = fastFrames = 0; resize();
+    }
     var turn = 0;
     if (spin) {
       spin.t += dt / spin.secs;
@@ -1099,18 +1121,22 @@ export function createStage(box, options) {
     frame.w += (f.w - frame.w) * k; frame.h += (f.h - frame.h) * k; frame.cy += (f.cy - frame.cy) * k;
     zoomNow += (zoom - zoomNow) * k;
     draw();
-    requestAnimationFrame(step);
+    schedule();
   }
   function wake() {
-    var want = visible && !document.hidden && !dead && !options.still;
-    if (want && !running) { running = true; last = performance.now(); requestAnimationFrame(step); }
-    if (!want) running = false;
+    var want = canAnimate();
+    if (want && !running) { running = true; last = performance.now(); slowFrames = fastFrames = 0; resize(); schedule(); }
+    if (!want) {
+      running = false;
+      if (raf !== null) { cancelAnimationFrame(raf); raf = null; }
+    }
   }
 
   if (window.ResizeObserver) new ResizeObserver(resize).observe(box);
   else window.addEventListener("resize", resize);
   if (window.IntersectionObserver) new IntersectionObserver(function (e) { visible = e[e.length - 1].isIntersecting; wake(); }).observe(box);
   document.addEventListener("visibilitychange", wake);
+  if (maker && window.MutationObserver) new MutationObserver(wake).observe(maker, { attributes: true, attributeFilter: ["class"] });
 
   /* Sideways drags turn the piece; up and down still scrolls the page. */
   var moved = 0;
@@ -1134,7 +1160,7 @@ export function createStage(box, options) {
 
   resize();
   holder.rotation.y = yaw;
-  draw();
+  if (!covered() && options.still) draw();
   wake();
   box.setAttribute("data-viewer-ready", "true");
 
@@ -1142,21 +1168,24 @@ export function createStage(box, options) {
   return {
     /* flourish: turn the piece once and change it on the way round */
     set: function (next, flourish) {
+      var want = Object.assign({}, state, next);
+      if (structureKey(state) === structureKey(want) && surfaceKey(state) === surfaceKey(want)) return Promise.resolve();
       var mine = ++ticket;
-      state = Object.assign({}, state, next);
-      var want = Object.assign({}, state);
+      state = want;
       return ensureFont(want.font).then(function () {
         if (mine !== ticket || dead) return;
         pending = want;
         if (flourish && !reduceMotion) { if (!spin) spin = { t: 0, secs: 1.25, changed: false }; }
+        else spin = null;
         if (options.still) { pending = null; apply(want); Object.assign(frame, piece.userData.frame); draw(); }
       });
     },
     /* build the next look early so the change itself is instant */
     prepare: function (next) {
+      if (covered()) return;
       var s = Object.assign({}, state, next);
       ensureFont(s.font).then(function () {
-        if (dead) return;
+        if (dead || covered() || mode !== "show") return;
         if (spare) disposePiece(spare);
         spare = buildPiece(s, options.quality);
         try { scene.add(spare); renderer.compile(scene, camera); scene.remove(spare); } catch (err) {}

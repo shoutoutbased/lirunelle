@@ -123,7 +123,7 @@
     /* MYNSU moissanite pieces: only while previewing (see PRICING.mynsu) */
     var mynsuOn = !!(window.PRICING && window.PRICING.mynsuOn && window.PRICING.mynsuOn());
     if (mynsuOn) Object.keys(window.PRICING.mynsu.pieces).reverse().forEach(function (id) {
-      styleCatalog.unshift({ id: id, name: window.PRICING.mynsu.pieces[id].name, cover: "assets/covers/" + id + ".webp", photo: "", shape: "moissanite", type: "necklaces", gem: true });
+      styleCatalog.unshift({ id: id, name: window.PRICING.mynsu.pieces[id].name, cover: "assets/covers/" + id + ".webp", photo: "assets/styled/" + id + ".jpg", shape: "moissanite", type: "necklaces", gem: true });
     });
     var query = new URLSearchParams(location.search);
     var sectionWanted = query.get("for");
@@ -133,11 +133,17 @@
     if (mynsuOn) FILTERS.splice(3, 0, ["moissanite", "Moissanite"]);
     var showWanted = query.get("show") || "";
     if (!FILTERS.some(function (f) { return f[0] === showWanted; })) showWanted = "";
+    document.querySelectorAll("[data-collection-delivery]").forEach(function (note) {
+      var M = window.PRICING.mynsu, vd = M.valentine || {}, now = Date.now();
+      note.textContent = (mynsuOn && showWanted === "moissanite" ? M.shipping : "Made-to-order jewelry: estimated US delivery 7–12 business days.") +
+        (vd.end && now < Date.parse(vd.end) ? " " + (now < Date.parse(vd.until) ? vd.before : vd.after) : "");
+      note.hidden = false;
+    });
     var priceText = function (style) {
       var P = window.PRICING;
       if (!P || !P.fromPrice) return "";
       var amount = P.fromPrice(style.id), sale = window.LirunelleSale;
-      if (style.gem) return (P.mynsu.pieces[style.id].carats ? "From $" : "$") + amount;
+      if (style.gem) return sale ? sale.priceLabel(amount, !!P.mynsu.pieces[style.id].carats) : (P.mynsu.pieces[style.id].carats ? "From $" : "$") + amount;
       return sale && P.stylePrices && P.stylePrices[style.id] ? sale.priceLabel(amount, true) : "From $" + amount;
     };
     document.querySelectorAll("[data-style-filter]").forEach(function (bar) {
@@ -163,7 +169,7 @@
         var src = chosenPhoto ? chosenPhoto.replace("assets/styled/", "assets/styled/sm/") : style.cover;
         var cls = chosenPhoto ? "style-card is-photo" : "style-card";
         /* moissanite pieces open in the home page designer, piece chosen */
-        if (style.gem) return '<a class="style-card" href="index.html?piece=' + style.id + '#create"><img src="' + style.cover + '" width="800" height="800" loading="lazy" alt="' + style.name + '"><div class="card-body"><h3>' + style.name + '</h3><p class="price">' + priceText(style) + "</p></div></a>";
+        if (style.gem) return '<a class="' + cls + '" href="index.html?piece=' + style.id + '#create"><img src="' + src + '" width="800" height="800" loading="lazy" alt="' + style.name + (style.id === "mynsu-romantic-token" ? ", 2 ct equivalent example" : "") + '"><div class="card-body"><h3>' + style.name + '</h3><p class="small muted">Ready-to-ship · Lab-created moissanite</p>' + (style.id === "mynsu-romantic-token" ? '<p class="small muted">2 ct equivalent shown</p>' : "") + '<p class="price">' + priceText(style) + "</p></div></a>";
         return '<a class="' + cls + '" href="' + page + "?style=" + style.id + '"><img src="' + src + '" width="800" height="800" loading="lazy" alt="' + style.name + (chosenPhoto ? ", shown with an example name" : "") + '"><div class="card-body"><h3>' + style.name + '</h3><p class="price">' + priceText(style) + "</p></div></a>";
       }).join("");
     });
@@ -556,11 +562,12 @@
     // Gift card: buy buttons and the redeem form
     var checkoutCfg = (window.PRICING && window.PRICING.checkout) || {};
     var giftLink = /^https:\/\/buy\.stripe\.com\/[A-Za-z0-9_]+$/.test(checkoutCfg.giftCardLink || "") ? checkoutCfg.giftCardLink : "";
+    var giftSalesOpen = checkoutCfg.giftCardSalesPaused === false && !!giftLink;
     document.querySelectorAll("[data-gift-buy]").forEach(function (a) {
-      if (giftLink) { a.href = giftLink; a.hidden = false; }
+      if (giftSalesOpen) { a.href = giftLink; a.hidden = false; } else { a.removeAttribute("href"); a.hidden = true; }
     });
-    document.querySelectorAll("[data-gift-soon]").forEach(function (p) { p.hidden = !!giftLink; });
-    if (checkoutCfg.giftCardPrice) document.querySelectorAll("[data-gift-price]").forEach(function (p) { p.textContent = "$" + checkoutCfg.giftCardPrice; });
+    document.querySelectorAll("[data-gift-soon]").forEach(function (p) { p.hidden = true; });
+    document.querySelectorAll("[data-gift-price]").forEach(function (p) { p.hidden = !giftSalesOpen; if (giftSalesOpen) p.textContent = "$" + checkoutCfg.giftCardPrice; });
     var giftForm = document.querySelector("[data-gift-form]");
     if (giftForm) {
       var orderEmail = /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(checkoutCfg.orderEmail || "") ? checkoutCfg.orderEmail : "";
