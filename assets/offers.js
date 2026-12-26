@@ -400,6 +400,8 @@
     var slot = document.querySelector("[data-cart-offer]");
     if (!slot) return;
     var r = compute(), s = st();
+    var delivery = document.querySelector("[data-delivery-estimate]");
+    if (delivery) { delivery.hidden = !r.c.lines.length; if (!delivery.hidden && window.LirunelleDelivery) window.LirunelleDelivery.render(delivery); }
     slot.querySelector("[data-cart-subtotal]").textContent = money(r.sub);
 
     // Quiet summary: at most one short offer line, naming only what is applied.
