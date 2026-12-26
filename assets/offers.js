@@ -66,14 +66,15 @@
       var el = box.querySelector('[data-option="' + key + '"]');
       return el ? el.value : "";
     };
+    var style = val("style") || "horizontal-bar";
     return {
-      name: String(val("name") || "").trim().slice(0, 10),
+      name: String(val("name") || "").trim().slice(0, style === "name-necklace" ? 11 : 10),
       font: val("font"),
       metal: val("metal"),
       chainStyle: val("chainStyle"),
       chainLength: val("chainLength"),
       giftMessage: String(val("giftMessage") || "").trim(),
-      style: val("style") || "horizontal-bar",
+      style: style,
       birthMonth: val("birthMonth"),
       design: val("design"),
       carat: val("carat")

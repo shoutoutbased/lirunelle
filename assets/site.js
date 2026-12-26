@@ -344,6 +344,10 @@
       if (piece === "name-necklace") {
         var nn = stepper.querySelector("[data-engrave-input]");
         if (nn) nn.setAttribute("maxlength", "11");
+        var nameLabel = stepper.querySelector('label[for="engrave"]');
+        if (nameLabel) nameLabel.textContent = "Your name, up to 11 characters";
+        var nameCount = stepper.querySelector("[data-char-count]");
+        if (nameCount && nn) nameCount.textContent = nn.value.length + " / 11 characters";
       }
       /* figaro and paperclip cost more at Jeweliful, so they show their extra */
       if (window.PRICING && window.PRICING.chainExtra) {
