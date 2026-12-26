@@ -280,7 +280,7 @@ function start() {
       var lab = el("label", "", "Up to 10 characters"); lab.htmlFor = id;
       var typed = answers.englishName || (answers.style === "hebrew-name" ? "" : (answers.name || ""));
       var input = el("input"); input.id = id; input.type = "text"; input.dir = "auto"; input.maxLength = nameLimit(); input.autocomplete = "off"; input.placeholder = "Type a name"; input.value = typed;
-      if (!answers.style) lab.textContent = "Up to 11 characters";
+      if (nameLimit() === 11) lab.textContent = "Up to 11 characters";
       var go = el("button", "btn btn-primary", "Next"); go.type = "submit";
       function nameReady() { return validAnswer("name"); }
       go.disabled = !nameReady();
