@@ -20,7 +20,7 @@
 /* building */
 .maker.is-building{min-height:100svh;display:grid;grid-template-columns:minmax(0,1fr);align-content:start;padding-top:0;gap:0}
 .is-building .maker-title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.is-building .maker-stage{position:sticky;top:3.6rem;z-index:3;height:38svh;min-height:14rem;flex:none;cursor:grab;margin:0 -1.25rem;width:auto;max-width:none;background:linear-gradient(#fbf8f3 86%,rgba(251,248,243,0))}
+.is-building .maker-stage{position:sticky;top:var(--maker-header-height,6rem);z-index:3;height:38svh;min-height:14rem;flex:none;cursor:grab;margin:0 -1.25rem;width:auto;max-width:none;background:linear-gradient(#fbf8f3 86%,rgba(251,248,243,0))}
 .is-building .maker-stage:active{cursor:grabbing}
 .maker-panel{width:100%;max-width:34rem;margin:0 auto;padding:.4rem 0 1rem}
 .maker-top{display:flex;justify-content:space-between;align-items:center;min-height:2.75rem}
@@ -81,7 +81,7 @@
 
 @media (min-width:900px){
   .maker.is-building{grid-template-columns:minmax(0,1.2fr) minmax(24rem,.8fr);column-gap:3rem;padding:0 max(2.5rem,calc(50vw - 40rem)) 3rem}
-  .is-building .maker-stage{margin:0;top:4rem;height:calc(100svh - 5rem);min-height:30rem;background:none;align-self:start}
+  .is-building .maker-stage{margin:0;top:var(--maker-header-height,6rem);height:calc(100svh - var(--maker-header-height,6rem) - 1rem);min-height:30rem;background:none;align-self:start}
   .maker-panel{margin:0;padding-top:clamp(1.5rem,9vh,6rem)}
 }
 @media (prefers-reduced-motion:no-preference){
@@ -93,3 +93,10 @@
 /* Offer line under the name step (Dec 24) */
 .maker-offer{margin:.2rem 0 0;font-size:.85rem;line-height:1.45;color:var(--ink-2);letter-spacing:.01em}
 .maker-ship{margin:.15rem 0 0;font-size:.85rem;color:var(--ink-2)}
+
+/* Explicit confirmation for every picker step; choices keep their 3D preview. */
+.maker-next-row{display:grid;gap:.45rem;margin:1rem 0 .55rem;padding:.65rem 0;background:var(--ivory,#f7f4ef)}
+.maker-next-row .maker-next{width:100%;min-height:3.3rem;font-weight:600}
+.maker-next-row .maker-note{margin:0;color:var(--muted);font-size:.88rem;line-height:1.4}
+.maker-next-row .maker-note[hidden]{display:none}
+@media(max-width:899px){.maker-next-row{position:sticky;bottom:0;z-index:4;box-shadow:0 -7px 18px -15px rgba(28,25,23,.5);padding-bottom:max(.65rem,env(safe-area-inset-bottom))}}
