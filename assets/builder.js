@@ -233,7 +233,7 @@ function start() {
       var b = option(k.value, k.label, k.note, picture("assets/covers/" + k.value + ".webp"));
       if (isMynsu(k.value)) {
         var note = el("span", "pick-note");
-        note.innerHTML = window.LirunelleSale ? window.LirunelleSale.priceLabel(pricing.fromPrice(k.value), !!MYNSU.pieces[k.value].carats) : (MYNSU.pieces[k.value].carats ? "From $" : "$") + pricing.fromPrice(k.value);
+        note.innerHTML = window.LirunelleSale ? window.LirunelleSale.priceLabel(pricing.fromPrice(k.value), !!MYNSU.pieces[k.value].carats, false, k.value) : (MYNSU.pieces[k.value].carats ? "From $" : "$") + pricing.fromPrice(k.value);
         b.querySelector(".pick-words").appendChild(note);
       }
       else if (!isPriced(k.value)) b.querySelector(".pick-words").appendChild(el("span", "pick-soon", "Price coming soon"));
@@ -243,7 +243,7 @@ function start() {
     if (key === "carat") CARATS.forEach(function (c) {
       var b = option(c[0], c[1], c[2], dot("", "metal-sterling"));
       var p = el("span", "pick-note");
-      p.innerHTML = window.LirunelleSale ? window.LirunelleSale.priceLabel(pricing.priceFor(answers.style, "", "", c[0]), false) : "$" + pricing.priceFor(answers.style, "", "", c[0]);
+      p.innerHTML = window.LirunelleSale ? window.LirunelleSale.priceLabel(pricing.priceFor(answers.style, "", "", c[0]), false, false, answers.style) : "$" + pricing.priceFor(answers.style, "", "", c[0]);
       b.querySelector(".pick-words").appendChild(p); box.appendChild(b);
     });
     if (key === "birthMonth") MONTHS.forEach(function (m, i) { box.appendChild(option(String(i + 1), m, "", dot(MONTH_HEX[i]))); });
@@ -327,7 +327,7 @@ function start() {
       /* Current offers, shown early. Matches the cart: the multi-buy saving is
          applied there by itself, and only one discount applies at a time. */
       var multiCopy = "Buy 2 personalized pieces and save 15%, or 3+ and save 20%, applied in cart. One offer per order.";
-      var offer = el("p", "maker-offer", pricing.introActive() ? "25% off, automatically applied in your cart. No code needed. One offer per order." : multiCopy);
+      var offer = el("p", "maker-offer", pricing.saleVerified ? (pricing.introActive() ? pricing.saleText(pricing.saleCodeAt()) + ", automatically applied in your cart. No code needed. One offer per order." : multiCopy) : "");
       offer.setAttribute("data-intro-offer", "");
       offer.setAttribute("data-after-intro", multiCopy);
       f.appendChild(offer);
@@ -374,7 +374,7 @@ function start() {
       var amount = pricing.priceFor ? pricing.priceFor(answers.style, answers.metal, answers.chainStyle, answers.carat) : pricing.products.engraved.price;
       var price = el("p", "maker-price", "$" + amount);
       /* Display the same authoritative introductory price, if active. */
-      if (window.LirunelleSale) price.innerHTML = window.LirunelleSale.priceLabel(amount, false, true);
+      if (window.LirunelleSale) price.innerHTML = window.LirunelleSale.priceLabel(amount, false, true, answers.style);
       buy.appendChild(price);
       buy.appendChild(el("p", "maker-ship", "Free US shipping"));
       if (gem) {
