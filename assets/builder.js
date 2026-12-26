@@ -231,20 +231,13 @@ function start() {
     if (key === "shape") Object.keys(SHAPES).forEach(function (s) { box.appendChild(option(s, SHAPES[s].label, "", picture("assets/covers/" + SHAPES[s].cover + ".webp"), "pick-tall")); });
     if (key === "style") SHAPES[answers.shape].kinds.forEach(function (k) {
       var b = option(k.value, k.label, k.note, picture("assets/covers/" + k.value + ".webp"));
-      if (isMynsu(k.value)) {
-        var note = el("span", "pick-note");
-        note.innerHTML = window.LirunelleSale ? window.LirunelleSale.priceLabel(pricing.fromPrice(k.value), !!MYNSU.pieces[k.value].carats) : (MYNSU.pieces[k.value].carats ? "From $" : "$") + pricing.fromPrice(k.value);
-        b.querySelector(".pick-words").appendChild(note);
-      }
+      if (isMynsu(k.value)) b.querySelector(".pick-words").appendChild(el("span", "pick-note", (MYNSU.pieces[k.value].carats ? "From $" : "$") + pricing.fromPrice(k.value)));
       else if (!isPriced(k.value)) b.querySelector(".pick-words").appendChild(el("span", "pick-soon", "Price coming soon"));
       else if (k.value !== "hebrew-name" && pricing.fontsFor && !pricing.fontsFor(k.value).length) b.querySelector(".pick-words").appendChild(el("span", "pick-soon", "Names paused for now"));
       box.appendChild(b);
     });
     if (key === "carat") CARATS.forEach(function (c) {
-      var b = option(c[0], c[1], c[2], dot("", "metal-sterling"));
-      var p = el("span", "pick-note");
-      p.innerHTML = window.LirunelleSale ? window.LirunelleSale.priceLabel(pricing.priceFor(answers.style, "", "", c[0]), false) : "$" + pricing.priceFor(answers.style, "", "", c[0]);
-      b.querySelector(".pick-words").appendChild(p); box.appendChild(b);
+      box.appendChild(option(c[0], c[1], c[2] + ", $" + pricing.priceFor(answers.style, "", "", c[0]), dot("", "metal-sterling")));
     });
     if (key === "birthMonth") MONTHS.forEach(function (m, i) { box.appendChild(option(String(i + 1), m, "", dot(MONTH_HEX[i]))); });
     if (key === "metal") METALS.forEach(function (m) {
@@ -326,11 +319,8 @@ function start() {
       go.disabled = !nameReady();
       /* Current offers, shown early. Matches the cart: the multi-buy saving is
          applied there by itself, and only one discount applies at a time. */
-      var multiCopy = "Buy 2 personalized pieces and save 15%, or 3+ and save 20%, applied in cart. One offer per order.";
-      var offer = el("p", "maker-offer", pricing.introActive() ? "25% off, automatically applied in your cart. No code needed. One offer per order." : multiCopy);
-      offer.setAttribute("data-intro-offer", "");
-      offer.setAttribute("data-after-intro", multiCopy);
-      f.appendChild(offer);
+      var shopSale = pricing.checkout && pricing.checkout.automaticSaleCode, rule = shopSale && pricing.checkout.promoCodes[shopSale];
+      f.appendChild(el("p", "maker-offer", rule ? rule.percent + "% off, automatically applied in your cart. No code needed. One offer per order." : "Buy any 2 pieces and save 15%, or 3 or more and save 20%, applied in the cart."));
       return f;
     }
     if (key === "giftMessage") {
@@ -373,14 +363,14 @@ function start() {
       var buy = el("div", "maker-buy");
       var amount = pricing.priceFor ? pricing.priceFor(answers.style, answers.metal, answers.chainStyle, answers.carat) : pricing.products.engraved.price;
       var price = el("p", "maker-price", "$" + amount);
-      /* Display the same authoritative introductory price, if active. */
-      if (window.LirunelleSale) price.innerHTML = window.LirunelleSale.priceLabel(amount, false);
+      /* GIFT25 doesn't apply to moissanite pieces, so their price shows as is */
+      if (window.LirunelleSale && !gem) price.innerHTML = window.LirunelleSale.priceLabel(amount, false);
       buy.appendChild(price);
       buy.appendChild(el("p", "maker-ship", "Free US shipping"));
       if (gem) {
         buy.appendChild(el("p", "maker-ship", MYNSU.shipping));
         buy.appendChild(el("p", "maker-ship", "Ready-to-ship lab-created moissanite (not diamond); GRA certificate for the main stone, not accent stones."));
-        buy.appendChild(el("p", "maker-ship", "Adjustable chain, 16 to 17.7 inches. No name, font or chain customization."));
+        buy.appendChild(el("p", "maker-ship", "Adjustable chain, 16 to 17.7 inches. No name, font or chain customization. Not part of GIFT25 or multi-buy savings."));
         if (answers.style === "mynsu-romantic-token") {
           buy.appendChild(el("p", "maker-ship", "Collection photo shows the 2 ct equivalent reference; actual stone size varies by your selection. The 3D preview is illustrative."));
         }
