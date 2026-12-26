@@ -66,14 +66,15 @@
       var el = box.querySelector('[data-option="' + key + '"]');
       return el ? el.value : "";
     };
+    var style = val("style") || "horizontal-bar";
     return {
-      name: String(val("name") || "").trim().slice(0, 10),
+      name: String(val("name") || "").trim().slice(0, style === "name-necklace" ? 11 : 10),
       font: val("font"),
       metal: val("metal"),
       chainStyle: val("chainStyle"),
       chainLength: val("chainLength"),
       giftMessage: String(val("giftMessage") || "").trim(),
-      style: val("style") || "horizontal-bar",
+      style: style,
       birthMonth: val("birthMonth"),
       design: val("design"),
       carat: val("carat")
@@ -399,6 +400,8 @@
     var slot = document.querySelector("[data-cart-offer]");
     if (!slot) return;
     var r = compute(), s = st();
+    var delivery = document.querySelector("[data-delivery-estimate]");
+    if (delivery) { delivery.hidden = !r.c.lines.length; if (!delivery.hidden && window.LirunelleDelivery) window.LirunelleDelivery.render(delivery); }
     slot.querySelector("[data-cart-subtotal]").textContent = money(r.sub);
 
     // Quiet summary: at most one short offer line, naming only what is applied.

@@ -49,19 +49,29 @@
 <script src="assets/themes.js"></script>
 <link rel="stylesheet" href="assets/promo.css">
 <link rel="stylesheet" href="assets/maison.css?v=soft9">
-<link rel="stylesheet" href="assets/sale-prices.css?v=6-winter-countdown">
+<link rel="stylesheet" href="assets/sale-prices.css?v=7-hero-countdown">
+<link rel="stylesheet" href="assets/delivery-estimate.css?v=1">
 <link rel="stylesheet" href="assets/fonts/jeweliful-fonts.css">
 <link rel="stylesheet" href="assets/builder.css?v=4-next">
 <script src="assets/hebrew-input.js?v=3"></script>
 <script src="assets/pixels.js?v=1"></script>
-<script src="assets/site.js?v=20261226-verified-worker-v3"></script>
+<script src="assets/site.js?v=20261226-configured-price"></script>
 <script src="assets/pricing-config.js?v=20261226-verified-worker-v3"></script>
-<script src="assets/sale-prices.js?v=20261226-verified-worker-v3"></script>
+<script src="assets/delivery-estimate.js?v=1"></script>
+<script src="assets/sale-prices.js?v=20261226-ticking-banner"></script>
 <script src="assets/promo-config.js?v=3"></script>
 <script src="assets/promo.js?v=2"></script>
-<script src="assets/offers.js?v=20261226-verified-worker-v3"></script>
+<script src="assets/offers.js?v=20261226-exact-name"></script>
 <script type="importmap">{"imports":{"three":"./assets/vendor/three.module.js"}}</script>
-<script type="module" src="assets/builder.js?v=20261226-frame-v1"></script>
+<script type="module" src="assets/builder.js?v=20261226-delivery-estimate"></script>
+<style>
+.signature-edit{max-width:38rem;margin:0 auto;text-align:center;padding:clamp(1.4rem,4vw,2.5rem) .5rem clamp(2rem,5vw,3rem)}
+.signature-edit h2{font-size:clamp(1.9rem,5vw,3.1rem);line-height:1.05;margin:0 0 .8rem}
+.signature-edit p{margin:0 auto 1.15rem;max-width:34rem;line-height:1.65;color:var(--muted)}
+.signature-edit p a{text-decoration:underline;text-underline-offset:3px;color:var(--ink)}
+.signature-edit .btn{max-width:100%}
+</style>
+<link rel="stylesheet" href="/assets/help-chat.css?v=1">
 </head>
 <body>
 <header class="site-header">
@@ -91,15 +101,6 @@
     <p class="sale-message" data-sale-message hidden></p>
     <div class="maker-stage" data-maker-stage>
       <canvas aria-hidden="true"></canvas>
-      <div class="winter-editorial" data-winter-editorial hidden>
-        <img src="assets/product-gold-neck.jpg" width="864" height="1152" alt="Gold-tone personalized necklace worn with an ivory knit top" fetchpriority="high">
-        <div class="winter-editorial-copy">
-          <p class="winter-kicker">The winter edit · Lirunelle</p>
-          <h2>Winter <em>sale.</em></h2>
-          <p class="winter-discount" data-winter-discount></p>
-          <p class="winter-detail">Made personal. Made to be kept.</p>
-        </div>
-      </div>
     </div>
     <div class="maker-invite" data-maker-invite>
       <p class="maker-look" data-maker-look aria-hidden="true"></p>
@@ -115,12 +116,10 @@
   </section>
 
   <section class="wrap" id="personalized-jewelry" aria-labelledby="jewelry-heading">
-    <div class="upload-card">
-      <p class="eyebrow">Jewelry made personal</p>
-      <h2 id="jewelry-heading">Personalized necklaces, pendants and keychains</h2>
-      <p>Create an engraved piece for yourself or someone you love. Choose a name necklace, a heart, a disc, a square or a bar, then personalize the design, finish and lettering offered for that piece. Our engraved jewelry is made to order, with gold plated and 925 sterling silver options depending on the piece, and free US shipping.</p>
-      <p>Explore a <a href="product-engraved.html?style=name-necklace" style="text-decoration:underline;text-underline-offset:3px">cutout name necklace</a>, an <a href="product-engraved.html?style=horizontal-bar" style="text-decoration:underline;text-underline-offset:3px">engraved bar necklace</a>, or a <a href="product-engraved.html?style=heart" style="text-decoration:underline;text-underline-offset:3px">personalized heart necklace</a>. Have a drawing or handwriting in mind? <a href="upload.html" style="text-decoration:underline;text-underline-offset:3px">Send us a picture</a> for an engraving consultation.</p>
-      <a href="collection.html" class="btn">Explore all jewelry styles</a>
+    <div class="signature-edit">
+      <h2 id="jewelry-heading">Wear what matters.</h2>
+      <p>A name in <a href="product-engraved.html?style=name-necklace">English</a> or <a href="product-engraved.html?style=hebrew-name">Hebrew</a>. A meaningful word or date on select engraved <a href="product-engraved.html?style=horizontal-bar">bars</a> and <a href="product-engraved.html?style=heart">hearts</a>. Choose your shape, metal and chain.</p>
+      <a href="collection.html" class="btn">Explore the collection</a>
     </div>
   </section>
 
@@ -149,5 +148,6 @@
 </footer>
 
 <script src="/assets/holiday.js?v=2" defer></script>
+<script src="/assets/help-chat.js?v=1" defer></script>
 </body>
 </html>

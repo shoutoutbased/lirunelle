@@ -344,6 +344,10 @@
       if (piece === "name-necklace") {
         var nn = stepper.querySelector("[data-engrave-input]");
         if (nn) nn.setAttribute("maxlength", "11");
+        var nameLabel = stepper.querySelector('label[for="engrave"]');
+        if (nameLabel) nameLabel.textContent = "Your name, up to 11 characters";
+        var nameCount = stepper.querySelector("[data-char-count]");
+        if (nameCount && nn) nameCount.textContent = nn.value.length + " / 11 characters";
       }
       /* figaro and paperclip cost more at Jeweliful, so they show their extra */
       if (window.PRICING && window.PRICING.chainExtra) {
@@ -397,7 +401,26 @@
         });
       }
       var current = "name";
-      var finished = false;
+      var finished = false, resumeReview = false;
+      // Choices stay on their question until the shopper explicitly continues.
+      steps.forEach(function (key, idx) {
+        var panel = stepper.querySelector('[data-step="' + key + '"]');
+        if (!panel) return;
+        var next = panel.querySelector("[data-step-continue]");
+        if (!next) {
+          next = document.createElement("button");
+          next.type = "button"; next.className = "btn btn-primary";
+          next.setAttribute("data-step-continue", key); panel.appendChild(next);
+        }
+        next.textContent = key === "giftMessage" ? "Review" : "Next";
+        if (idx > 0) {
+          var back = document.createElement("button");
+          back.type = "button"; back.className = "btn";
+          back.setAttribute("data-step-back", key); back.textContent = "Back";
+          panel.insertBefore(back, next);
+          panel.insertBefore(document.createTextNode(" "), next);
+        }
+      });
       var valueOf = function (key) {
         var el = stepper.querySelector('[data-option="' + key + '"]');
         return el ? String(el.value || "").trim() : "";
@@ -406,6 +429,22 @@
         var el = stepper.querySelector('[data-option="' + key + '"]');
         if (el) el.value = value;
       };
+      var validStep = function (key) {
+        if (key === "giftMessage") return true;
+        var value = valueOf(key);
+        if (!value) return false;
+        if (key === "name") return true;
+        var panel = stepper.querySelector('[data-step="' + key + '"]');
+        return !!panel && Array.prototype.some.call(panel.querySelectorAll("[data-choice]"), function (btn) {
+          return btn.getAttribute("data-value") === value && !btn.disabled;
+        });
+      };
+      var updateNext = function () {
+        var panel = stepper.querySelector('[data-step="' + current + '"]');
+        var next = panel && panel.querySelector("[data-step-continue]");
+        if (next) next.disabled = !validStep(current);
+      };
+      function escapeText(value) { return String(value).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
       var displayOf = function (key) {
         var value = valueOf(key);
         if (!value) return "";
@@ -432,19 +471,22 @@
             if (!finished && steps.indexOf(current) < steps.indexOf("giftMessage")) return;
             if (!finished && current === "giftMessage") return;
           } else if (!shown) return;
-          rows.push('<li><span>' + titles[key] + '</span><b>' + (shown || "None") + '</b><button type="button" data-change-step="' + key + '">Change</button></li>');
+          rows.push('<li><span>' + titles[key] + '</span><b>' + escapeText(shown || "None") + '</b><button type="button" data-change-step="' + key + '">Change</button></li>');
         });
         summary.innerHTML = rows.join("");
         summary.hidden = !rows.length;
         var buy = document.querySelector("[data-buy-row]");
         var pricedPiece = isPriced(document.body.getAttribute("data-style") || "horizontal-bar");
         if (buy) buy.hidden = !finished || !pricedPiece;
+        var delivery = document.querySelector("[data-delivery-estimate]");
+        if (delivery) { delivery.hidden = !finished || !pricedPiece; if (!delivery.hidden && window.LirunelleDelivery) window.LirunelleDelivery.render(delivery); }
         var unpriced = document.querySelector("[data-unpriced-note]");
         if (unpriced) unpriced.hidden = !finished || pricedPiece;
         stepper.querySelectorAll("[data-choice]").forEach(function (btn) {
           var key = btn.getAttribute("data-choice");
           btn.setAttribute("aria-pressed", valueOf(key) === btn.getAttribute("data-value") ? "true" : "false");
         });
+        updateNext();
         syncPreview();
       };
       var syncPreview = function () {
@@ -452,9 +494,9 @@
         var pe = document.querySelector("[data-bar-price]"), PP = window.PRICING;
         if (pe && PP && PP.stylePrices && PP.stylePrices[piece]) {
           var chosen = valueOf("metal");
-          var amount = chosen ? PP.priceFor(piece, chosen, valueOf("chainStyle")) : PP.fromPrice(piece);
+          var amount = PP.priceFor(piece, chosen || "gold-plated", valueOf("chainStyle"));
           var sale = window.LirunelleSale;
-          if (sale) pe.innerHTML = sale.priceLabel(amount, !chosen);
+          if (sale) pe.innerHTML = sale.priceLabel(amount, !chosen, !!chosen);
           else pe.textContent = (chosen ? "$" : "From $") + amount;
         }
         var viewer = document.querySelector("[data-necklace-viewer]");
@@ -481,26 +523,38 @@
       };
       var goNext = function (key) {
         var idx = steps.indexOf(key);
-        if (idx >= steps.length - 1) {
-          finished = true;
-          render();
-          return;
-        }
-        current = steps[idx + 1];
+        if (key !== current || idx < 0 || !validStep(key)) return;
+        if (resumeReview || idx >= steps.length - 1) {
+          var missing = steps.find(function (step) { return !validStep(step); });
+          resumeReview = false;
+          if (missing) { current = missing; finished = false; }
+          else finished = true;
+        } else current = steps[idx + 1];
         render();
       };
       stepper.addEventListener("click", function (e) {
         var choice = e.target.closest("[data-choice]");
         if (choice) {
-          setValue(choice.getAttribute("data-choice"), choice.getAttribute("data-value"));
-          goNext(choice.getAttribute("data-choice"));
+          var key = choice.getAttribute("data-choice");
+          if (finished || key !== current || choice.disabled) return;
+          setValue(key, choice.getAttribute("data-value"));
+          render();
           return;
         }
         var change = e.target.closest("[data-change-step]");
         if (change) {
+          var target = change.getAttribute("data-change-step");
+          if (steps.indexOf(target) < 0) return;
+          resumeReview = finished || resumeReview;
           finished = false;
-          current = change.getAttribute("data-change-step");
+          current = target;
           render();
+          return;
+        }
+        var back = e.target.closest("[data-step-back]");
+        if (back) {
+          var previous = steps.indexOf(current) - 1;
+          if (!finished && previous >= 0) { resumeReview = false; current = steps[previous]; render(); }
           return;
         }
         var cont = e.target.closest("[data-step-continue]");
@@ -511,12 +565,7 @@
             if (nameInput) nameInput.focus();
             return;
           }
-          if (key === "giftMessage") {
-            finished = true;
-            render();
-            return;
-          }
-          goNext(key);
+          if (!finished && !cont.disabled) goNext(key);
         }
       });
       var input = stepper.querySelector("[data-engrave-input]");
@@ -531,13 +580,13 @@
           if (max && input.value.length > max) input.value = input.value.slice(0, max);
           if (count && max) count.textContent = input.value.length + " / " + max + " characters";
           if (!hebrewPiece) setValue("name", input.value.trim());
-          syncPreview();
+          updateNext(); syncPreview();
         });
         /* the Hebrew spelling box only belongs on the Hebrew name necklace */
         if (hebrewPiece && window.LirunelleHebrew && window.LirunelleHebrew.attachTranslator) {
           window.LirunelleHebrew.attachTranslator(input, {
             after: count || input,
-            onChange: function (hebrew, typed) { storeEngraveName(hebrew, typed); syncPreview(); }
+            onChange: function (hebrew, typed) { storeEngraveName(hebrew, typed); updateNext(); syncPreview(); }
           });
         } else if (!hebrewPiece) {
           setValue("name", input.value.trim());

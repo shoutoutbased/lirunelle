@@ -280,7 +280,7 @@ function start() {
       var lab = el("label", "", "Up to 10 characters"); lab.htmlFor = id;
       var typed = answers.englishName || (answers.style === "hebrew-name" ? "" : (answers.name || ""));
       var input = el("input"); input.id = id; input.type = "text"; input.dir = "auto"; input.maxLength = nameLimit(); input.autocomplete = "off"; input.placeholder = "Type a name"; input.value = typed;
-      if (!answers.style) lab.textContent = "Up to 11 characters";
+      if (nameLimit() === 11) lab.textContent = "Up to 11 characters";
       var go = el("button", "btn btn-primary", "Next"); go.type = "submit";
       function nameReady() { return validAnswer("name"); }
       go.disabled = !nameReady();
@@ -374,7 +374,7 @@ function start() {
       var amount = pricing.priceFor ? pricing.priceFor(answers.style, answers.metal, answers.chainStyle, answers.carat) : pricing.products.engraved.price;
       var price = el("p", "maker-price", "$" + amount);
       /* Display the same authoritative introductory price, if active. */
-      if (window.LirunelleSale) price.innerHTML = window.LirunelleSale.priceLabel(amount, false);
+      if (window.LirunelleSale) price.innerHTML = window.LirunelleSale.priceLabel(amount, false, true);
       buy.appendChild(price);
       buy.appendChild(el("p", "maker-ship", "Free US shipping"));
       if (gem) {
@@ -385,10 +385,13 @@ function start() {
           buy.appendChild(el("p", "maker-ship", "Collection photo shows the 2 ct equivalent reference; actual stone size varies by your selection. The 3D preview is illustrative."));
         }
       } else {
-        buy.appendChild(el("p", "maker-ship", "Made to order. Estimated US delivery: 7–12 business days from order."));
+        var delivery = el("div", "delivery-estimate", "Estimated US delivery: 7–12 business days from order. Arrival is not guaranteed.");
+        delivery.setAttribute("data-delivery-estimate", "");
+        if (window.LirunelleDelivery) window.LirunelleDelivery.render(delivery);
+        buy.appendChild(delivery);
       }
       var vd = (pricing.mynsu || {}).valentine || {}, now = Date.now();
-      if (vd.end && now < Date.parse(vd.end)) {
+      if (gem && vd.end && now < Date.parse(vd.end)) {
         buy.appendChild(el("p", "maker-ship", now < Date.parse(vd.until) ? vd.before : vd.after));
       }
       var add = el("button", "btn btn-primary", "Add to cart"); add.type = "button"; add.setAttribute("data-add-to-cart", "engraved");
@@ -452,6 +455,8 @@ function start() {
   function headerHeight() { var h = document.querySelector(".site-header"); return h ? h.offsetHeight : 0; }
   function syncHeaderHeight() { maker.style.setProperty("--maker-header-height", headerHeight() + "px"); }
   window.addEventListener("resize", syncHeaderHeight);
+  var header = document.querySelector(".site-header");
+  if (header && window.ResizeObserver) new ResizeObserver(syncHeaderHeight).observe(header);
 
   /* ---------- moving between questions ---------- */
 
