@@ -1,28 +1,25 @@
 /* ============================================================
    PRICING CONFIG. Change values here only.
-   Dec 24, 2026: Josh asked for lower prices that differ by piece. Each style
-   has its own price, set from Jeweliful's landed cost (piece + $6 US
-   shipping): $20.90 plated, $22.90 with a birthstone, +$5 for 925 sterling.
-   Keychains are made plated only, so they have no sterling price.
-   The checkout server (checkout-server/worker.js) holds the same table, so
-   Stripe always charges these amounts. Change both together.
+   New regular prices start Jan 4, 2027. Until then the GIFT25 introductory
+   offer would apply automatically until the synchronized proposed cutoff Jan 4 at 05:00 UTC (midnight ET). Release date/cutoff must be approved together before deploying.
+   Checkout Worker holds the same version and price table. Change together.
    ============================================================ */
 window.PRICING = {
   status: "approved",            // approved Dec 23, 2026
   statusLabel: "",
   currency: "USD",
   products: {
-    engraved: { name: "Personalized Engraved Necklace", price: 69 }
+    engraved: { name: "Personalized Engraved Necklace", price: 90 }
   },
   /* Old tier prices, kept only for the gift card and older code paths. */
   tiers: {
-    plated:        { label: "Gold, rose gold or silver plated", price: 69 },
-    platedStone:   { label: "Plated, with birthstone", price: 74 },
-    sterling:      { label: "925 sterling silver", price: 84 },
-    sterlingStone: { label: "925 sterling silver, with birthstone", price: 89 }
+    plated:        { label: "Gold, rose gold or silver plated", price: 90 },
+    platedStone:   { label: "Plated, with birthstone", price: 98 },
+    sterling:      { label: "925 sterling silver", price: 110 },
+    sterlingStone: { label: "925 sterling silver, with birthstone", price: 118 }
   },
   /* Extra for chains that cost more at Jeweliful (+$10 there). Keychains have no chain. */
-  chainExtra: { figaro: 10, paperclip: 10 },
+  chainExtra: { figaro: 16, paperclip: 16 },
   /* The fonts Jeweliful offers for each piece, by catalog number, read from
      each product's own page in Jeweliful's catalog (Dec 24, 2026). A piece
      shows only these, and the checkout server refuses any other.
@@ -48,45 +45,46 @@ window.PRICING = {
   })(),
   /* Each style's price: [plated, 925 sterling]. null = not made in sterling. */
   stylePrices: {
-    "coin-keychain":         [36, null],
-    "vertical-bar-keychain": [37, null],
-    "rectangle-keychain":    [38, null],
-    "heart-keychain":        [39, null],
-    "coin-pendant":          [44, 54],
-    "vertical-bar-pendant":  [46, 56],
-    "disc":                  [48, 58],
-    "rectangle-pendant":     [49, 59],
-    "square":                [49, 59],
-    "vertical-bar":          [52, 62],
-    "heart-pendant":         [52, 62],
-    "horizontal-bar":        [54, 64],
-    "heart":                 [56, 66],
-    "name-necklace":         [58, 68],
-    "hebrew-name":           [59, 69],
-    "birthstone-bar":        [62, 72],
-    "name-birthstone":       [64, 74]
+    "coin-keychain":         [58, null],
+    "vertical-bar-keychain": [60, null],
+    "rectangle-keychain":    [62, null],
+    "heart-keychain":        [64, null],
+    "coin-pendant":          [79, 99],
+    "vertical-bar-pendant":  [82, 102],
+    "disc":                  [84, 104],
+    "rectangle-pendant":     [86, 106],
+    "square":                [86, 106],
+    "vertical-bar":          [88, 108],
+    "heart-pendant":         [89, 109],
+    "horizontal-bar":        [90, 110],
+    "heart":                 [92, 112],
+    "name-necklace":         [94, 114],
+    "hebrew-name":           [96, 116],
+    "birthstone-bar":        [98, 118],
+    "name-birthstone":       [102, 122]
   },
   stoneStyles: ["birthstone-bar", "name-birthstone"],
   checkout: {
     /* Paste each Stripe payment link here (https://buy.stripe.com/...). */
     /* Piece payment links are off: they were made for the old tier prices,
        and every piece now has its own price, which only the checkout
-       server charges. New gift-card sales are closed. */
+       server charges. New gift card sales are closed. */
     links: {},
-    /* Existing gift-card redemptions are honored; no new gift-card purchases. */
+    /* New gift-card purchases are closed; existing paid cards and redemption rights are honored. */
     giftCardSalesPaused: true,
     giftCardLink: "",
     giftCardPrice: 74,
     orderEmail: "josh@launchharbor.co",   /* Josh chose this as the business email, Dec 24 */
-    /* Promotion codes that exist in Stripe. Only one code applies per payment
-       (Stripe takes one), and the cart shows the bigger saving. min is the
-       order minimum Stripe checks for that code. */
+    /* Site-issued pricing rules. The Worker bakes the exact verified line prices;
+       no Stripe coupon is needed, and the code is valid only on this storefront. */
+    pricingVersion: "2027-intro-v3-countdown",
+    introEndsAt: "2027-01-04T05:00:00.000Z",
+    automaticSaleCode: "GIFT25",
     promoCodes: {
-      GIFT25: { percent: 25, min: 0 },
+      GIFT25: { percent: 25, min: 0, intro: true },
       MULTI15: { percent: 15, min: 0, auto: true },
       MULTI20: { percent: 20, min: 0, auto: true }
     },
-    automaticSaleCode: "GIFT25", // Existing verified checkout promotion. No timer or stacking.
     multiBuy: [ { qty: 3, code: "MULTI20" }, { qty: 2, code: "MULTI15" } ],
     /* The checkout server (checkout-server/worker.js). When this is set, the
        whole cart pays in one Stripe checkout and multi-buy counts any mix of
@@ -147,14 +145,12 @@ window.PRICING.fontsFor = function (style) { return (window.PRICING.styleFonts |
    by MYNSU (partner dropshipping). On sale from Dec 25 at Josh's word
    ("go live with whatever we can go live with"). Aden at MYNSU confirmed
    on Dec 25 that all six are in stock and there's no minimum advertised
-   price. While live is false, all public listing and purchase paths are disabled; no URL preview override.
-   - Prices are set so each sale keeps at least $20 (Josh's floor, Dec 25) if MYNSU's partner price
-     is a full half of its Dec 25 retail, plus $9.99 shipping and 10%
-     import charges. Revisit once the partner price list is visible.
+   price. While live is false there is no public URL preview or purchase bypass.
+   - Regular prices are set conservatively pending verified actual partner cost.
    - Each piece is made in one metal on an adjustable 16-17.7 in chain, so
      the site offers no metal, chain, name or font choice. Romantic Token
      is the only piece with a choice: its stone size.
-   - GIFT25 and multi-buy skip these pieces (the margin can't carry them).
+   - GIFT25 applies during the introductory period. Multi-buy excludes these pieces.
    The checkout server (checkout-server/worker.js) holds the same table.
    ============================================================ */
 window.PRICING.mynsu = {
@@ -163,18 +159,18 @@ window.PRICING.mynsu = {
   valentine: { until: "2027-01-25T05:00:00Z", end: "2027-02-15T05:00:00Z", before: "For the best chance of Valentine’s Day delivery, order by January 24. Arrival is not guaranteed.", after: "New orders may arrive after Valentine’s Day." },
   shipping: "Estimated US delivery: 10–15 business days from order. Holidays and customs can add time.",
   pieces: {
-    "mynsu-truelove":       { sku: "10464", name: "Truelove heart-cut necklace", metal: "sterling-silver", metalLabel: "925 sterling silver", price: 99 },
-    "mynsu-inseparabile":   { sku: "11947", name: "Inseparabile double heart necklace", metal: "sterling-silver", metalLabel: "925 sterling silver", price: 109 },
-    "mynsu-endear":         { sku: "10461", name: "Endear open heart necklace", metal: "sterling-silver", metalLabel: "925 sterling silver", price: 94 },
-    "mynsu-heaven":         { sku: "11961", name: "Heaven winged heart necklace", metal: "gold-plated", metalLabel: "Gold-tone 925 sterling silver", price: 104 },
-    "mynsu-lullaby":        { sku: "10463", name: "Lullaby moon and heart necklace", metal: "sterling-silver", metalLabel: "925 sterling silver", price: 114 },
-    "mynsu-romantic-token": { sku: "10027", name: "Romantic Token solitaire necklace", metal: "sterling-silver", metalLabel: "925 sterling silver", carats: { "1": 59, "2": 72, "3": 99 } }
+    "mynsu-truelove":       { sku: "10464", name: "Truelove heart-cut necklace", metal: "sterling-silver", metalLabel: "925 sterling silver", price: 198 },
+    "mynsu-inseparabile":   { sku: "11947", name: "Inseparabile double heart necklace", metal: "sterling-silver", metalLabel: "925 sterling silver", price: 218 },
+    "mynsu-endear":         { sku: "10461", name: "Endear open heart necklace", metal: "sterling-silver", metalLabel: "925 sterling silver", price: 188 },
+    "mynsu-heaven":         { sku: "11961", name: "Heaven winged heart necklace", metal: "gold-plated", metalLabel: "Gold-tone 925 sterling silver", price: 208 },
+    "mynsu-lullaby":        { sku: "10463", name: "Lullaby moon and heart necklace", metal: "sterling-silver", metalLabel: "925 sterling silver", price: 228 },
+    "mynsu-romantic-token": { sku: "10027", name: "Romantic Token solitaire necklace", metal: "sterling-silver", metalLabel: "925 sterling silver", carats: {"1":118,"2":144,"3":198} }
   }
 };
 (function (P) {
   var M = P.mynsu;
   P.isMynsu = function (style) { return !!M.pieces[style]; };
-  /* Public purchase gate; URL and session storage never override it. */
+  /* Public purchase gate; never overridden by URL or session storage. */
   P.mynsuOn = function () { return M.live === true; };
   var basePrice = P.priceFor;
   P.priceFor = function (style, metal, chain, carat) {
@@ -194,3 +190,11 @@ window.PRICING.mynsu = {
     if (P.mynsuOn()) P.pricedStyles.push(k);
   });
 })(window.PRICING);
+
+/* Keep sale availability and date in one place. Exact per-unit cent rounding
+   also matches the Worker for premium chains and all item quantities. */
+window.PRICING.introActive = function (now) {
+  var P = window.PRICING;
+  return (now == null ? (P.saleClock ? P.saleClock() : Date.now()) : now) < Date.parse(P.checkout.introEndsAt);
+};
+window.PRICING.discountUnit = function (amount, percent) { return Math.round(Math.round(amount * 100) * (100 - percent) / 100) / 100; };

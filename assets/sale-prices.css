@@ -62,3 +62,11 @@
  .maker.winter-sale-active:not(.is-building) .maker-start{background:var(--ink,#1c1917);color:var(--ivory,#f7f4ef);border-color:var(--ink,#1c1917);width:auto;min-width:15.5rem}
  .maker.winter-sale-active:not(.is-building) .maker-start:focus-visible{outline-color:var(--ink,#1c1917)}
 }
+
+.cart-sale-countdown{display:grid;gap:.22rem;margin:0 0 .85rem;padding:.75rem;border:1px solid #d6cfc2;background:#f7f4ef;color:#1c1917;border-radius:8px;text-align:center}
+.cart-sale-countdown[hidden],[data-sale-expired][hidden]{display:none}
+.cart-sale-countdown [data-sale-remaining]{font-size:clamp(1.1rem,5vw,1.45rem);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cart-sale-countdown time,.cart-sale-countdown .small{font-size:.82rem}
+[data-sale-expired]{margin:.35rem 0 .8rem}
+
+.site-sale-banner .site-sale-end{font-weight:600;white-space:normal}

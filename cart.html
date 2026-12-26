@@ -26,14 +26,14 @@
 <script src="assets/themes.js"></script>
 <link rel="stylesheet" href="assets/promo.css">
 <link rel="stylesheet" href="assets/maison.css?v=soft9">
-<link rel="stylesheet" href="assets/sale-prices.css?v=5-winter">
+<link rel="stylesheet" href="assets/sale-prices.css?v=6-winter-countdown">
 <script src="assets/pixels.js?v=1"></script>
-<script src="assets/site.js?v=39-gift-paused"></script>
-<script src="assets/pricing-config.js?v=39-gift-paused"></script>
-<script src="assets/sale-prices.js?v=5-winter"></script>
+<script src="assets/site.js?v=2027-intro-v3-winter-next"></script>
+<script src="assets/pricing-config.js?v=2027-intro-v3-winter-next"></script>
+<script src="assets/sale-prices.js?v=2027-intro-v3-winter-next"></script>
 <script src="assets/promo-config.js?v=3"></script>
 <script src="assets/promo.js?v=2"></script>
-<script src="assets/offers.js?v=38-sale-pause"></script>
+<script src="assets/offers.js?v=2027-intro-v3-winter-next"></script>
 </head>
 <body>
 <header class="site-header">
@@ -65,6 +65,13 @@
     <aside class="summary" data-cart-offer>
       <h2>Order summary</h2>
       <p class="sale-message cart-sale" data-sale-message="cart" hidden></p>
+      <section class="cart-sale-countdown" data-sale-countdown aria-label="Flash sale deadline" hidden>
+        <strong>Flash sale ends</strong>
+        <time data-sale-deadline></time>
+        <span data-sale-remaining role="timer" aria-live="off" aria-atomic="true"></span>
+        <span class="small">Start discounted checkout before the deadline.</span>
+      </section>
+      <p class="small muted" data-sale-expired role="status" hidden></p>
       <div class="summary-row"><span>Subtotal</span><span data-cart-subtotal></span></div>
       <div data-cart-offers></div>
       <div class="summary-row" data-discount-row><span>Discount</span><span data-cart-discount>—</span></div>
