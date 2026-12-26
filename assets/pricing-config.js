@@ -9,17 +9,17 @@ window.PRICING = {
   statusLabel: "",
   currency: "USD",
   products: {
-    engraved: { name: "Personalized Engraved Necklace", price: 90 }
+    engraved: { name: "Personalized Engraved Necklace", price: 103 }
   },
   /* Old tier prices, kept only for the gift card and older code paths. */
   tiers: {
-    plated:        { label: "Gold, rose gold or silver plated", price: 90 },
-    platedStone:   { label: "Plated, with birthstone", price: 98 },
-    sterling:      { label: "925 sterling silver", price: 110 },
-    sterlingStone: { label: "925 sterling silver, with birthstone", price: 118 }
+    plated:        { label: "Gold, rose gold or silver plated", price: 103 },
+    platedStone:   { label: "Plated, with birthstone", price: 111 },
+    sterling:      { label: "925 sterling silver", price: 123 },
+    sterlingStone: { label: "925 sterling silver, with birthstone", price: 131 }
   },
   /* Extra for chains that cost more at Jeweliful (+$10 there). Keychains have no chain. */
-  chainExtra: { figaro: 16, paperclip: 16 },
+  chainExtra: { figaro: 21, paperclip: 21 },
   /* The fonts Jeweliful offers for each piece, by catalog number, read from
      each product's own page in Jeweliful's catalog (Dec 24, 2026). A piece
      shows only these, and the checkout server refuses any other.
@@ -43,25 +43,30 @@ window.PRICING = {
       "coin-keychain": [], "vertical-bar-keychain": [], "rectangle-keychain": [], "heart-keychain": []
     };
   })(),
-  /* Each style's price: [plated, 925 sterling]. null = not made in sterling. */
+  /* Each style's price: [plated, 925 sterling]. null = not made in sterling.
+     Raised $13 on Dec 26, 2026 at Josh's word ("raise the prices so
+     everything with 50% off is at least 20"): at 50% off (40% for keychains)
+     every piece, chain and metal still keeps $20 after Jeweliful's cost, $6
+     shipping and Stripe's 2.9% + 30c. The intertwined initials disc keeps its
+     launch price (no discounts apply to it). */
   stylePrices: {
-    "coin-keychain":         [58, null],
-    "vertical-bar-keychain": [60, null],
-    "rectangle-keychain":    [62, null],
-    "heart-keychain":        [64, null],
-    "coin-pendant":          [79, 99],
-    "vertical-bar-pendant":  [82, 102],
-    "disc":                  [84, 104],
-    "rectangle-pendant":     [86, 106],
-    "square":                [86, 106],
-    "vertical-bar":          [88, 108],
-    "heart-pendant":         [89, 109],
-    "horizontal-bar":        [90, 110],
-    "heart":                 [92, 112],
-    "name-necklace":         [94, 114],
-    "hebrew-name":           [96, 116],
-    "birthstone-bar":        [98, 118],
-    "name-birthstone":       [102, 122],
+    "coin-keychain":         [71, null],
+    "vertical-bar-keychain": [73, null],
+    "rectangle-keychain":    [75, null],
+    "heart-keychain":        [77, null],
+    "coin-pendant":          [92, 112],
+    "vertical-bar-pendant":  [95, 115],
+    "disc":                  [97, 117],
+    "rectangle-pendant":     [99, 119],
+    "square":                [99, 119],
+    "vertical-bar":          [101, 121],
+    "heart-pendant":         [102, 122],
+    "horizontal-bar":        [103, 123],
+    "heart":                 [105, 125],
+    "name-necklace":         [107, 127],
+    "hebrew-name":           [109, 129],
+    "birthstone-bar":        [111, 131],
+    "name-birthstone":       [115, 135],
     "two-initial-disc":       [43, 53],
     "leo-constellation":      [62, 72],
     "soulmate":               [62, 72],
@@ -82,7 +87,7 @@ window.PRICING = {
     orderEmail: "josh@launchharbor.co",   /* Josh chose this as the business email, Dec 24 */
     /* Site-issued pricing rules. The Worker bakes the exact verified line prices;
        no Stripe coupon is needed, and the code is valid only on this storefront. */
-    pricingVersion: "2027-flash-v4",
+    pricingVersion: "2027-flash-v5",
     flashStartsAt: "2026-12-26T09:45:00.000Z", // Fixed, matching checkout Worker UTC start; never automatically reset.
     introEndsAt: "2027-01-04T05:00:00.000Z",
     automaticSaleCode: "GIFT25",
