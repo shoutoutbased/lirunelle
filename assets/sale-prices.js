@@ -72,7 +72,7 @@
     banners.forEach(function (el) {
       el.hidden = !active;
       if (!active) return;
-      el.innerHTML = '<a href="collection.html"><strong>FLASH SALE · 25% OFF PERSONALIZED JEWELRY</strong><span>Automatically applied · Gift cards excluded</span>' +
+      el.innerHTML = '<a href="collection.html"><strong>FLASH SALE · 25% OFF PERSONALIZED JEWELRY</strong><span>Automatically applied · No code needed</span>' +
         (deadlineVerified ? '<span class="site-sale-end">Ends ' + deadlineLabel() + '</span>' : '') + '</a>';
     });
     document.querySelectorAll("[data-sale-message]").forEach(function (el) {
@@ -80,7 +80,7 @@
       if (banners.length) return;
       if (!active) return;
       el.innerHTML = '<strong>Flash sale · 25% off personalized jewelry</strong>' +
-        '<span class="sale-message-detail">Automatically applied in your cart. No code needed. Gift cards excluded.</span>';
+        '<span class="sale-message-detail">Automatically applied in your cart. No code needed.</span>';
     });
     if (!active) {
       document.querySelectorAll("[data-intro-price]").forEach(function (el) {

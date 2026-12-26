@@ -68,12 +68,11 @@ window.PRICING = {
     /* Paste each Stripe payment link here (https://buy.stripe.com/...). */
     /* Piece payment links are off: they were made for the old tier prices,
        and every piece now has its own price, which only the checkout
-       server charges. The gift card keeps its link. */
+       server charges. New gift card sales are closed. */
     links: {},
-    /* Keep the existing paid gift-card link unchanged. Pause new purchases;
-       previously purchased cards and their original redemption rights are honored. */
+    /* New gift-card purchases are closed; existing paid cards and redemption rights are honored. */
     giftCardSalesPaused: true,
-    giftCardLink: "https://buy.stripe.com/28E9ATaT61LT9Sm5qzd7q05",
+    giftCardLink: "",
     giftCardPrice: 74,
     orderEmail: "josh@launchharbor.co",   /* Josh chose this as the business email, Dec 24 */
     /* Site-issued pricing rules. The Worker bakes the exact verified line prices;
