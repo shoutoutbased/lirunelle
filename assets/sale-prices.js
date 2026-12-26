@@ -2,7 +2,8 @@
    charged. Read the same active offer config rather than duplicating the rate. */
 (function () {
   var pricing = window.PRICING || {}, checkout = pricing.checkout || {};
-  var code = "GIFT25", gift = (checkout.promoCodes || {})[code];
+  var code = checkout.automaticSaleCode || "GIFT25", gift = (checkout.promoCodes || {})[code];
+  var automatic = checkout.automaticSaleCode === code;
   if (!gift || gift.auto || gift.min !== 0 || !(gift.percent > 0 && gift.percent < 100)) return;
   var percent = gift.percent;
 
@@ -13,17 +14,15 @@
     if (!Number.isFinite(amount) || amount <= 0) return "";
     var reduced = amount - Math.round(amount * percent) / 100;
     return '<span class="sale-now">' + (from ? "From " : "") + money(reduced) +
-      ' <span class="sale-with">with ' + code + '</span></span>' +
-      '<span class="sale-regular">Regular ' + (from ? "from " : "") + '<s>' + money(amount) + '</s></span>';
+      ' <span class="sale-with">' + (automatic ? "sale price" : "with " + code) + '</span></span>';
   }
   window.LirunelleSale = { priceLabel: priceLabel, code: code, percent: percent };
 
   function mount() {
     document.querySelectorAll("[data-sale-message]").forEach(function (el) {
       var cart = el.getAttribute("data-sale-message") === "cart";
-      el.innerHTML = '<strong>' + percent + '% off personalized jewelry</strong>' +
-        '<span class="sale-message-detail">' + (cart ? "Enter " : "Use code ") +
-        '<span class="sale-code">' + code + '</span>' + (cart ? " below." : " in your cart.") + '</span>';
+      el.innerHTML = '<strong>' + (automatic ? "Flash sale · " : "") + percent + '% off personalized jewelry</strong>' +
+        '<span class="sale-message-detail">' + (automatic ? "Automatically applied in your cart. No code needed." : (cart ? "Enter " : "Use code ") + code + (cart ? " below." : " in your cart.")) + '</span>';
       el.hidden = false;
     });
   }
