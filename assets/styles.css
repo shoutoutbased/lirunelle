@@ -182,3 +182,6 @@ section{padding:3.2rem 0}
   .footer-grid{grid-template-columns:1.4fr 1fr 1fr 1fr}
   .buy-row{grid-template-columns:1fr 1fr}
 }
+.footer-social{display:inline-flex;gap:.9rem;align-items:center}
+.footer-social a{color:inherit;display:inline-flex;opacity:.85}
+.footer-social a:hover,.footer-social a:focus-visible{opacity:1}
