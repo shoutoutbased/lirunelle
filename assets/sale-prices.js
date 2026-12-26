@@ -19,9 +19,16 @@
   window.LirunelleSale = { priceLabel: priceLabel, code: code, percent: percent };
 
   function mount() {
+    document.querySelectorAll("[data-winter-editorial]").forEach(function (el) {
+      if (!automatic) return;
+      var maker = el.closest("[data-maker]"), amount = el.querySelector("[data-winter-discount]");
+      if (amount) amount.textContent = percent + "% off personalized jewelry";
+      if (maker) maker.classList.add("winter-sale-active");
+      el.hidden = false;
+    });
     var banners = document.querySelectorAll("[data-site-sale-banner]");
     banners.forEach(function (el) {
-      el.innerHTML = '<a href="collection.html"><strong>' + (automatic ? "FLASH SALE · " : "") + percent + '% OFF PERSONALIZED JEWELRY</strong><span>' + (automatic ? "Automatically applied · Gift cards excluded" : "Use code " + code + " · Gift cards excluded") + '</span></a>';
+      el.innerHTML = '<a href="collection.html"><strong>' + (automatic ? "WINTER SALE · " : "") + percent + '% OFF PERSONALIZED JEWELRY</strong><span>' + (automatic ? "Applied automatically • Free US shipping" : "Use code " + code + " in your cart") + '</span></a>';
       el.hidden = false;
     });
     document.querySelectorAll("[data-sale-message]").forEach(function (el) {
