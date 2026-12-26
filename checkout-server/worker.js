@@ -41,7 +41,8 @@ const MYNSU = {
   "mynsu-lullaby": { sku: "10463", name: "Lullaby moon and heart necklace", metal: "sterling-silver", cents: 11400 },
   "mynsu-romantic-token": { sku: "10027", name: "Romantic Token solitaire necklace", metal: "sterling-silver", carats: { "1": 5900, "2": 7200, "3": 9900 } }
 };
-const STYLES = Object.keys(STYLE_PRICES).concat(Object.keys(MYNSU));
+const MYNSU_LIVE = false; // Paused until supplier approval; keep catalog source for later.
+const STYLES = Object.keys(STYLE_PRICES).concat(MYNSU_LIVE ? Object.keys(MYNSU) : []);
 /* The fonts Jeweliful offers for each piece, by catalog number, read from
    each product's page in Jeweliful's catalog. Keep in step with styleFonts
    in assets/pricing-config.js. A name in any other font is refused, so it
@@ -152,6 +153,7 @@ function readLines(raw) {
   const lines = raw.map((l) => {
     const qty = Math.max(1, Math.min(MAX_PIECES, parseInt(l && l.qty, 10) || 1));
     pieces += qty;
+    if (!MYNSU_LIVE && l && typeof l.style === 'string' && l.style.startsWith('mynsu-')) throw new Error('unavailable');
     const style = STYLES.includes(l.style) ? l.style : null;
     const metal = METALS.includes(l.metal) ? l.metal : null;
     const name = clean(l.name, 12);
@@ -492,7 +494,7 @@ export default {
     const origin = request.headers.get("Origin") || "";
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(origin) });
     const url = new URL(request.url);
-    if (url.pathname === "/health") return json({ ok: true, key: !!env.STRIPE_KEY, prices: true, pricing: "per-style" }, 200, origin);
+    if (url.pathname === "/health") return json({ ok: true, key: !!env.STRIPE_KEY, prices: true, pricing: "per-style", mynsuLive: MYNSU_LIVE }, 200, origin);
     const refPaths = ["/cash/claim", "/cash/wallet"];
     if ((url.pathname !== "/checkout" && !refPaths.includes(url.pathname)) || request.method !== "POST") return json({ error: "not_found" }, 404, origin);
     if (!ALLOWED_ORIGINS.includes(origin)) return json({ error: "origin" }, 403, origin);

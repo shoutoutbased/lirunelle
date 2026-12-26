@@ -88,6 +88,7 @@ window.PRICING = {
       MULTI15: { percent: 15, min: 0, auto: true },
       MULTI20: { percent: 20, min: 0, auto: true }
     },
+    automaticSaleCode: "GIFT25", // Existing verified checkout promotion. No timer or stacking.
     multiBuy: [ { qty: 3, code: "MULTI20" }, { qty: 2, code: "MULTI15" } ],
     /* The checkout server (checkout-server/worker.js). When this is set, the
        whole cart pays in one Stripe checkout and multi-buy counts any mix of
@@ -148,7 +149,7 @@ window.PRICING.fontsFor = function (style) { return (window.PRICING.styleFonts |
    by MYNSU (partner dropshipping). On sale from Dec 25 at Josh's word
    ("go live with whatever we can go live with"). Aden at MYNSU confirmed
    on Dec 25 that all six are in stock and there's no minimum advertised
-   price. live: false hides them again (then ?preview=moissanite shows them).
+   price. While live is false, all public listing and purchase paths are disabled; no URL preview override.
    - Prices are set so each sale keeps at least $20 (Josh's floor, Dec 25) if MYNSU's partner price
      is a full half of its Dec 25 retail, plus $9.99 shipping and 10%
      import charges. Revisit once the partner price list is visible.
@@ -159,7 +160,7 @@ window.PRICING.fontsFor = function (style) { return (window.PRICING.styleFonts |
    The checkout server (checkout-server/worker.js) holds the same table.
    ============================================================ */
 window.PRICING.mynsu = {
-  live: true,
+  live: false,
   /* Suggested seasonal order-by date; holiday and transit delays can still occur. */
   valentine: { until: "2027-01-25T05:00:00Z", end: "2027-02-15T05:00:00Z", before: "For the best chance of Valentine’s Day delivery, order by January 24. Arrival is not guaranteed.", after: "New orders may arrive after Valentine’s Day." },
   shipping: "Estimated US delivery: 10–15 business days from order. Holidays and customs can add time.",
@@ -175,14 +176,8 @@ window.PRICING.mynsu = {
 (function (P) {
   var M = P.mynsu;
   P.isMynsu = function (style) { return !!M.pieces[style]; };
-  /* preview: the flag is kept for the visit, so the cart can show the pieces too */
-  P.mynsuOn = function () {
-    if (M.live) return true;
-    try {
-      if (/[?&]preview=moissanite\b/.test(location.search)) sessionStorage.setItem("lirunelle_preview_moissanite", "1");
-      return sessionStorage.getItem("lirunelle_preview_moissanite") === "1";
-    } catch (e) { return /[?&]preview=moissanite\b/.test(location.search); }
-  };
+  /* Public purchase gate; URL and session storage never override it. */
+  P.mynsuOn = function () { return M.live === true; };
   var basePrice = P.priceFor;
   P.priceFor = function (style, metal, chain, carat) {
     var m = M.pieces[style];

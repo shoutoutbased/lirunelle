@@ -4,6 +4,9 @@
 (function () {
   var SALE = { percent: 15, minPrice: 52, ends: Date.parse("2027-01-29T04:59:00Z"), endText: "Jan 28 at 11:59 PM Eastern" };
   if (!SALE.ends || Date.now() > SALE.ends) return;
+  /* while a bigger site-wide sale runs (automaticSaleCode), it wins at
+     checkout, so this banner would promise less than the shopper gets */
+  if ((((window.PRICING || {}).checkout) || {}).automaticSaleCode) return;
   if (/(^|\/)(index\.html)?$/.test(location.pathname)) return;
   function left() {
     var ms = SALE.ends - Date.now(), d = Math.floor(ms / 86400000), h = Math.floor(ms % 86400000 / 3600000), m = Math.floor(ms % 3600000 / 60000);
