@@ -143,8 +143,8 @@
       var P = window.PRICING;
       if (!P || !P.fromPrice) return "";
       var amount = P.fromPrice(style.id), sale = window.LirunelleSale;
-      if (style.gem) return sale ? sale.priceLabel(amount, !!P.mynsu.pieces[style.id].carats) : (P.mynsu.pieces[style.id].carats ? "From $" : "$") + amount;
-      return sale && P.stylePrices && P.stylePrices[style.id] ? sale.priceLabel(amount, true) : "From $" + amount;
+      if (style.gem) return sale ? sale.priceLabel(amount, !!P.mynsu.pieces[style.id].carats, false, style.id) : (P.mynsu.pieces[style.id].carats ? "From $" : "$") + amount;
+      return sale && P.stylePrices && P.stylePrices[style.id] ? sale.priceLabel(amount, true, false, style.id) : "From $" + amount;
     };
     document.querySelectorAll("[data-style-filter]").forEach(function (bar) {
       bar.innerHTML = FILTERS.map(function (f) {
@@ -494,7 +494,7 @@
           var chosen = valueOf("metal");
           var amount = PP.priceFor(piece, chosen || "gold-plated", valueOf("chainStyle"));
           var sale = window.LirunelleSale;
-          if (sale) pe.innerHTML = sale.priceLabel(amount, !chosen, !!chosen);
+          if (sale) pe.innerHTML = sale.priceLabel(amount, !chosen, !!chosen, piece);
           else pe.textContent = (chosen ? "$" : "From $") + amount;
         }
         var viewer = document.querySelector("[data-necklace-viewer]");

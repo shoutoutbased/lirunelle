@@ -1,124 +1,113 @@
-/* Sale pricing uses the authoritative regular price and the dated site-only code.
-   No historical-price claim: these are forward prices beginning Jan 4. */
+/* Verified shared sale phase, with one non-renewing server schedule. */
 (function () {
   var pricing = window.PRICING || {}, checkout = pricing.checkout || {};
-  var code = "GIFT25", gift = (checkout.promoCodes || {})[code];
-  if (!gift || gift.auto || gift.min !== 0 || !(gift.percent > 0 && gift.percent < 100)) return;
-  var percent = gift.percent;
+  if (!pricing.saleCodeAt || !pricing.saleEndAt) return;
+  var timer = null, timerWasShown = false, verified = false, healthFailed = false, healthRetries = 0;
+  var phase = pricing.saleCodeAt(), cutoff = pricing.saleEndAt(), start = Date.parse(checkout.flashStartsAt);
+  var flashStart = Number.isFinite(start) ? new Date(start).toISOString() : null;
+  var flashEnd = Number.isFinite(start) ? new Date(start + 86400000).toISOString() : null;
   function money(n) { return "$" + Number(n).toFixed(2).replace(/\.00$/, ""); }
-  function labelContents(amount, from, showSavings) {
+  function labelContents(amount, from, showSavings, style) {
     var prefix = from ? "From " : "";
-    if (!deadlineVerified) return '<span class="sale-price-pending">' + (healthFailed ? "Price temporarily unavailable" : "Checking price…") + '</span>';
-    if (!pricing.introActive()) return prefix + money(amount);
+    if (!verified) return '<span class="sale-price-pending">' + (healthFailed ? "Price temporarily unavailable" : "Checking price…") + '</span>';
+    var code = pricing.saleCodeAt(), percent = pricing.discountPercent(style, code);
+    if (!percent) return prefix + money(amount);
     var reduced = pricing.discountUnit(amount, percent);
     return '<span class="sale-price-row"><span class="sale-now">' + prefix + money(reduced) + ' <span class="sale-with">sale price</span></span>' +
       '<span class="sale-regular"><s>' + prefix + money(amount) + '</s> <span>Regular price after sale</span></span>' +
-      (showSavings ? '<span class="sale-savings">Save ' + money(Math.round((amount - reduced) * 100) / 100) + ' (25%)</span>' : '') + '</span>';
+      (showSavings ? '<span class="sale-savings">Save ' + money(Math.round((amount - reduced) * 100) / 100) + ' (' + percent + '%)</span>' : '') + '</span>';
   }
-  function priceLabel(amount, from, showSavings) {
+  function priceLabel(amount, from, showSavings, style) {
     if (!Number.isFinite(amount) || amount <= 0) return "";
-    return '<span data-intro-price="' + amount + '" data-intro-from="' + (from ? "1" : "0") + '" data-intro-savings="' + (showSavings ? "1" : "0") + '">' + labelContents(amount, from, showSavings) + '</span>';
+    if (!/^[a-z0-9-]+$/.test(style || "") || !(pricing.stylePrices[style] || pricing.mynsu.pieces[style])) return '<span class="sale-price-pending">Price unavailable</span>';
+    return '<span data-intro-price="' + amount + '" data-intro-from="' + (from ? "1" : "0") + '" data-intro-savings="' + (showSavings ? "1" : "0") + '" data-sale-style="' + style + '">' + labelContents(amount, from, showSavings, style) + '</span>';
   }
   function offerText() {
-    return pricing.introActive() ? "25% sale savings automatically applied. " : "";
+    var code = pricing.saleCodeAt();
+    return verified && code ? pricing.saleText(code) + " automatically applied. " : "";
   }
-  var cutoff = Date.parse(checkout.introEndsAt), timer = null, timerWasShown = false, deadlineVerified = false, healthFailed = false, healthRetries = 0;
-  function deadlineLabel() { return new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" }).format(new Date(cutoff - 60000)); }
+  function deadlineLabel(end) { return new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" }).format(new Date(end)); }
   function remainingAt(now) {
-    var seconds = Math.max(0, Math.ceil((cutoff - now) / 1000));
+    var end = pricing.saleEndAt(now), seconds = end ? Math.max(0, Math.ceil((end - now) / 1000)) : 0;
     return { days: Math.floor(seconds / 86400), hours: Math.floor(seconds / 3600) % 24, minutes: Math.floor(seconds / 60) % 60, seconds: seconds % 60 };
   }
   function pad(n) { return String(n).padStart(2, "0"); }
   function updateCountdown() {
-    if (!deadlineVerified) return;
-    var now = pricing.saleClock();
+    if (!verified) return;
+    var now = pricing.saleClock(), end = pricing.saleEndAt(now);
     var banners = document.querySelectorAll("[data-site-sale-remaining]");
-    if (now >= cutoff) {
+    if (!end || now >= end) {
       banners.forEach(function (el) { el.hidden = true; });
-      if (!timer) return;
-      timer.hidden = true;
-      if (timerWasShown) {
-        var status = document.querySelector("[data-sale-expired]");
-        if (status) { status.hidden = false; status.textContent = "The flash sale has ended. Review your updated cart total before checkout."; }
-        timerWasShown = false;
+      if (timer) {
+        timer.hidden = true;
+        if (timerWasShown) {
+          var status = document.querySelector("[data-sale-expired]");
+          if (status) { status.hidden = false; status.textContent = "The sale has ended. Review your updated cart total before checkout."; }
+          timerWasShown = false;
+        }
       }
       return;
     }
     var t = remainingAt(now), accessible = t.days + " days, " + t.hours + " hours, " + t.minutes + " minutes and " + t.seconds + " seconds remaining";
     banners.forEach(function (el) {
       el.textContent = "Ends in " + (t.days ? t.days + "d " : "") + pad(t.hours) + ":" + pad(t.minutes) + ":" + pad(t.seconds);
-      el.setAttribute("aria-label", "Sale ends in " + accessible);
-      el.hidden = false;
+      el.setAttribute("aria-label", "Sale ends in " + accessible); el.hidden = false;
     });
     if (!timer) return;
-    var remaining = timer.querySelector("[data-sale-remaining]");
+    var deadline = timer.querySelector("[data-sale-deadline]"), remaining = timer.querySelector("[data-sale-remaining]");
+    deadline.setAttribute("datetime", new Date(end).toISOString()); deadline.textContent = deadlineLabel(end);
     remaining.textContent = t.days + "d " + pad(t.hours) + "h " + pad(t.minutes) + "m " + pad(t.seconds) + "s";
-    remaining.setAttribute("aria-label", t.days + " days, " + t.hours + " hours, " + t.minutes + " minutes and " + t.seconds + " seconds remaining");
+    remaining.setAttribute("aria-label", accessible);
     timer.hidden = false; timerWasShown = true;
   }
   function initCountdown() {
     var node = document.querySelector("[data-sale-countdown]");
-    if ((!node && !document.querySelector("[data-site-sale-banner]")) || !Number.isFinite(cutoff) || !checkout.serverUrl || typeof fetch !== "function") return;
+    if ((!node && !document.querySelector("[data-site-sale-banner]")) || !checkout.serverUrl || typeof fetch !== "function") return;
     var clock = typeof performance !== "undefined" && performance.now ? performance.now.bind(performance) : Date.now;
     var requestedAt = clock();
-    // Do not promise an expiry until the running checkout server confirms the same policy.
-    fetch(checkout.serverUrl.replace(/\/$/, "") + "/health", { cache: "no-store", credentials: "omit" })
+    fetch(checkout.serverUrl.replace(/\/$/, "") + "/health?pricing_version=" + encodeURIComponent(checkout.pricingVersion), { cache: "no-store", credentials: "omit" })
       .then(function (r) { if (!r.ok) throw Error("health"); return r.json(); })
       .then(function (h) {
-        if (!h.ok || !h.key || h.pricing_version !== checkout.pricingVersion || Date.parse(h.intro_ends_at) !== cutoff ||
-            !Number.isFinite(h.server_time_ms) || h.intro_active !== (h.server_time_ms < cutoff)) throw Error("pricing version");
-        // Base the running countdown and cart price boundary on the server clock, not a cart-local timer.
+        var t = h.server_time_ms, code = pricing.saleCodeAt(t), end = pricing.saleEndAt(t);
+        if (!h.ok || !h.key || h.pricing_version !== checkout.pricingVersion || h.legacy_ends_at !== checkout.introEndsAt ||
+            h.flash_starts_at !== flashStart || h.flash_ends_at !== flashEnd || !Number.isFinite(t) ||
+            h.sale_code !== code || h.intro_active !== !!code || h.intro_ends_at !== (end ? new Date(end).toISOString() : null) ||
+            h.necklace_percent !== pricing.discountPercent("name-necklace", code) || h.keychain_percent !== pricing.discountPercent("coin-keychain", code)) throw Error("pricing version");
         var base = clock(), roundTrip = Math.max(0, base - requestedAt);
         pricing.saleClock = function () { return h.server_time_ms + roundTrip + Math.max(0, clock() - base); };
-        deadlineVerified = true; healthFailed = false;
-        timer = node;
-        if (timer) {
-          var end = timer.querySelector("[data-sale-deadline]");
-          end.setAttribute("datetime", new Date(cutoff).toISOString());
-          end.textContent = deadlineLabel();
-        }
-        mount(); tick();
-      }).catch(function () { healthFailed = true; mount(); if (healthRetries++ < 1) setTimeout(initCountdown, 5000); });
+        verified = true; healthFailed = false; pricing.saleVerified = true; pricing.saleHealthFailed = false; timer = node; phase = pricing.saleCodeAt(); cutoff = pricing.saleEndAt();
+        mount(); tick(); if (window.dispatchEvent) window.dispatchEvent(new Event("lirunelle:pricing-verified"));
+      }).catch(function () { healthFailed = true; pricing.saleVerified = false; pricing.saleHealthFailed = true; mount(); if (window.dispatchEvent) window.dispatchEvent(new Event("lirunelle:pricing-verified")); if (healthRetries++ < 1) setTimeout(initCountdown, 5000); });
   }
-  window.LirunelleSale = { priceLabel: priceLabel, code: code, percent: percent, offerText: offerText, remainingAt: remainingAt };
+  window.LirunelleSale = { priceLabel: priceLabel, offerText: offerText, remainingAt: remainingAt };
   function mount() {
-    var active = pricing.introActive();
-    document.querySelectorAll("[data-winter-editorial]").forEach(function (el) {
-      var maker = el.closest("[data-maker]"), amount = el.querySelector("[data-winter-discount]");
-      if (amount) amount.textContent = percent + "% off personalized jewelry";
-      if (maker) maker.classList.toggle("winter-sale-active", active);
-      el.hidden = !active;
-    });
+    var code = pricing.saleCodeAt(), active = verified && !!code, flash = code === "FLASH50";
     var banners = document.querySelectorAll("[data-site-sale-banner]");
     banners.forEach(function (el) {
-      el.hidden = !active || healthFailed;
-      if (!active || healthFailed) return;
-      el.innerHTML = '<a href="collection.html"><strong>WINTER SALE · 25% OFF PERSONALIZED JEWELRY</strong><span>Applied automatically • Free US shipping</span>' +
-        (deadlineVerified ? '<span class="site-sale-end" data-site-sale-remaining role="timer" aria-live="off" aria-atomic="true" hidden></span>' : '') + '</a>';
+      el.hidden = !active;
+      if (!active) return;
+      el.innerHTML = '<a href="collection.html"><strong>' + (flash ? "24-HOUR FLASH SALE · UP TO 50% OFF" : "WINTER SALE · 25% OFF PERSONALIZED JEWELRY") + '</strong><span>' +
+        (flash ? "50% necklaces &amp; pendants · 40% keychains · Free US shipping" : "Applied automatically • Free US shipping") + '</span>' +
+        '<span class="site-sale-end" data-site-sale-remaining role="timer" aria-live="off" aria-atomic="true" hidden></span></a>';
     });
     document.querySelectorAll("[data-sale-message]").forEach(function (el) {
       el.hidden = !!banners.length || !active;
-      if (banners.length) return;
-      if (!active) return;
-      el.innerHTML = '<strong>Flash sale · 25% off personalized jewelry</strong>' +
-        '<span class="sale-message-detail">Automatically applied in your cart. No code needed.</span>';
+      if (banners.length || !active) return;
+      el.innerHTML = '<strong>' + (flash ? "Flash sale · Up to 50% off" : "Winter sale · 25% off personalized jewelry") + '</strong>' +
+        '<span class="sale-message-detail">' + (flash ? "50% necklaces and pendants; 40% keychains. " : "") + 'Automatically applied in your cart. No code needed.</span>';
     });
     document.querySelectorAll("[data-intro-price]").forEach(function (el) {
-      el.innerHTML = labelContents(Number(el.getAttribute("data-intro-price")), el.getAttribute("data-intro-from") === "1", el.getAttribute("data-intro-savings") === "1");
+      el.innerHTML = labelContents(Number(el.getAttribute("data-intro-price")), el.getAttribute("data-intro-from") === "1", el.getAttribute("data-intro-savings") === "1", el.getAttribute("data-sale-style"));
     });
-    if (!active) {
-      document.querySelectorAll("[data-intro-offer]").forEach(function(el) { el.textContent = el.getAttribute("data-after-intro") || ""; });
-    }
+    document.querySelectorAll("[data-intro-offer]").forEach(function(el) {
+      el.textContent = active ? pricing.saleText(code) + ", automatically applied in your cart. No code needed. One offer per order." : (verified ? el.getAttribute("data-after-intro") || "" : "");
+    });
   }
-  var active = pricing.introActive();
   function tick() {
-    var next = pricing.introActive();
-    if (active !== next) { active = next; mount(); }
+    var next = pricing.saleCodeAt(), end = pricing.saleEndAt();
+    if (phase !== next || cutoff !== end) { phase = next; cutoff = end; mount(); }
     updateCountdown();
   }
-  function init() {
-    mount(); initCountdown();
-    if (active || document.querySelector("[data-sale-countdown]") || document.querySelector("[data-site-sale-banner]")) setInterval(tick, 1000);
-  }
+  function init() { mount(); initCountdown(); setInterval(tick, 1000); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
