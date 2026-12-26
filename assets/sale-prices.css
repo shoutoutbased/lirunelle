@@ -69,4 +69,13 @@
 .cart-sale-countdown time,.cart-sale-countdown .small{font-size:.82rem}
 [data-sale-expired]{margin:.35rem 0 .8rem}
 
-.site-sale-banner .site-sale-end{font-weight:600;white-space:normal}
+.site-sale-banner .site-sale-end{font-weight:600;white-space:normal;font-variant-numeric:tabular-nums;letter-spacing:.045em}
+.site-sale-banner .site-sale-end[hidden]{display:none}
+.maker:not(.is-building){min-height:max(29rem,calc(100svh - var(--maker-header-height,9rem)))}
+
+.sale-price-row{display:flex;align-items:baseline;gap:.35rem .65rem;flex-wrap:wrap}
+.sale-price-row .sale-regular{display:inline-flex;align-items:baseline;flex-wrap:wrap;gap:.25rem;font-size:.78em;color:var(--muted)}
+.sale-price-row .sale-regular s{text-decoration-thickness:1px}
+.sale-price-row .sale-regular>span{font-size:.8em}
+.sale-price-pending{font-size:.8em;color:var(--muted)}
+.sale-savings{font-size:.72em;font-weight:600;color:var(--ink);flex-basis:100%}
