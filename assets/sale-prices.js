@@ -21,7 +21,7 @@
   function mount() {
     var banners = document.querySelectorAll("[data-site-sale-banner]");
     banners.forEach(function (el) {
-      el.innerHTML = '<a href="collection.html"><strong>' + (automatic ? "FLASH SALE · " : "") + percent + '% OFF PERSONALIZED JEWELRY</strong><span>' + (automatic ? "Automatically applied · Gift cards excluded" : "Use code " + code + " · Gift cards excluded") + '</span></a>';
+      el.innerHTML = '<a href="collection.html"><strong>' + (automatic ? "FLASH SALE · " : "") + percent + '% OFF PERSONALIZED JEWELRY</strong><span>' + (automatic ? "Automatically applied · No code needed" : "Use code " + code + " in your cart") + '</span></a>';
       el.hidden = false;
     });
     document.querySelectorAll("[data-sale-message]").forEach(function (el) {
