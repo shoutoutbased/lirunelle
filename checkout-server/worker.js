@@ -111,6 +111,11 @@ function centsFor(style, metal, chain, carat) {
 }
 function clean(s, max) { return String(s == null ? "" : s).replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, max); }
 
+// Keep in parity with assets/hebrew-input.js. Exact Hebrew letters and single
+// inter-word spaces; no normalization, unsupported marks, or silent truncation.
+function validHebrewName(text) {
+  return typeof text === "string" && /^[\u05D0-\u05EA]+(?: [\u05D0-\u05EA]+)*(?![\s\S])/.test(text) && text.replace(/ /g, "").length <= 10;
+}
 function readLines(raw) {
   if (!Array.isArray(raw) || !raw.length || raw.length > MAX_PIECES) throw new Error("cart");
   let pieces = 0;
@@ -120,7 +125,8 @@ function readLines(raw) {
     if (!MYNSU_LIVE && l && typeof l.style === 'string' && l.style.startsWith('mynsu-')) throw new Error('unavailable');
     const style = STYLES.includes(l.style) ? l.style : null;
     const metal = METALS.includes(l.metal) || (style === "mynsu-heaven" && l.metal === "gold-tone-sterling") ? l.metal : null;
-    const name = clean(l.name, 12);
+    if (style === "hebrew-name" && (l.hebrewReviewed !== "hebrew-v1" || l.design || !validHebrewName(l.name))) throw new Error("hebrew_name");
+    const name = style === "hebrew-name" ? l.name : clean(l.name, 12);
     const gem = style && MYNSU[style];
     if (gem) {
       const carat = gem.carats ? String(l.carat || "") : "";
