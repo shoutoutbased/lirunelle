@@ -5,7 +5,6 @@
 (function () {
   var LETTERS = "אבגדהוזחטיכךלמםנןסעפףצץקרשת".split("");
   var MAX = 10;
-  var GERESH = "\u05F3";
 
   var CSS = ".hebrew-pad{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px;margin:10px 0 4px;max-width:30rem}" +
     ".hebrew-key{font:600 1.15rem/1 'Frank Ruhl Libre','David',serif;padding:9px 0;border:1px solid rgba(0,0,0,.18);border-radius:8px;background:rgba(255,255,255,.7);color:inherit;cursor:pointer;min-height:40px}" +
@@ -24,18 +23,20 @@
     (document.head || document.documentElement).appendChild(st);
   }
   function letters(text) { return String(text || "").replace(/[^\u05D0-\u05EA]/g, "").length; }
-  /* Hebrew letters, geresh marks used in names such as ג׳, and single spaces */
-  function tidy(text) {
-    var out = String(text || "").replace(/['\u05F3\u2019]/g, GERESH).replace(/[^\u05D0-\u05EA\u05F3 ]/g, "").replace(/ +/g, " ").replace(/^ /, "");
-    var n = 0, cut = "";
-    for (var i = 0; i < out.length; i++) {
-      var ch = out[i];
-      if (ch !== " " && ch !== GERESH) { if (n >= MAX) break; n++; }
-      cut += ch;
-    }
-    return cut;
+  /* The supplier supports up to ten Hebrew letters; its published rule
+     excludes spaces from the count. Geresh and other marks are unconfirmed.
+     Do not silently normalize, strip, or truncate a customer's spelling. */
+  function valid(text) {
+    return typeof text === "string" && /^[\u05D0-\u05EA]+(?: [\u05D0-\u05EA]+)*(?![\s\S])/.test(text) && letters(text) <= MAX;
   }
-  function only(text) { return tidy(text).trim(); }
+  function guidance(text) {
+    if (!text) return "Enter up to 10 Hebrew letters. Single spaces between words do not count.";
+    if (/[\u05F3\u05F4'\u2019]/.test(text)) return "Punctuation like geresh is not confirmed for this piece. Contact us to check your spelling; it has not been changed.";
+    if (!/^[\u05D0-\u05EA]+(?: [\u05D0-\u05EA]+)*(?![\s\S])/.test(text)) return "Use Hebrew letters and single spaces between words only. Check your exact spelling; it has not been changed.";
+    if (letters(text) > MAX) return "This spelling has " + letters(text) + " Hebrew letters; the limit is 10. Edit it yourself or contact us.";
+    return letters(text) + " / 10 Hebrew letters. Check the exact spelling before continuing.";
+  }
+  function only(text) { return String(text == null ? "" : text); }
 
   /* Common English given names with a widely used Hebrew spelling.
      Anything else is transliterated from the letters, then left editable. */
@@ -137,14 +138,15 @@
       if (ch === "z") { out += "ז"; take(1); skipDoubled(); continue; }
       take(1);
     }
-    return tidy(out.replace(/מ$/g, "ם").replace(/נ$/g, "ן").replace(/פ$/g, "ף").replace(/כ$/g, "ך").replace(/צ$/g, "ץ"));
+    return out.replace(/מ$/g, "ם").replace(/נ$/g, "ן").replace(/פ$/g, "ף").replace(/כ$/g, "ך").replace(/צ$/g, "ץ");
   }
 
   function transliterate(text) {
-    var src = String(text || "").trim();
+    var src = only(text);
     if (!src) return "";
-    if (letters(src) && !/[A-Za-z]/.test(src)) return only(src);
-    return src.split(/[\s-]+/).map(transliterateWord).filter(Boolean).join(" ").trim();
+    // Hebrew or mixed-script input is shown verbatim so invalid characters can be reviewed.
+    if (letters(src) || !/^[A-Za-z]+(?:[ -][A-Za-z]+)*(?![\s\S])/.test(src)) return src;
+    return src.split(/[ -]/).map(transliterateWord).join(" ");
   }
 
   function attachPad(input, opts) {
@@ -189,22 +191,13 @@
     var note = document.createElement("p");
     note.className = "hebrew-note small muted";
     note.setAttribute("aria-live", "polite");
-    var plain = "Hebrew letters only, up to 10. Use a Hebrew keyboard or tap the letters below.";
-    note.textContent = plain;
-
-    input.addEventListener("input", function () {
-      var before = input.value, after = tidy(before);
-      if (after !== before) input.value = after;
-      var dropped = after.replace(/ /g, "").length < before.replace(/[ \s]/g, "").length;
-      if (dropped && /[A-Za-z]/.test(before)) note.textContent = "Please type the name in Hebrew letters. Tap the letters below if you don't have a Hebrew keyboard.";
-      else if (dropped) note.textContent = "Up to 10 Hebrew letters.";
-      else note.textContent = plain;
-    }, true);
+    function report() { note.textContent = guidance(input.value); input.setAttribute("aria-invalid", String(!!input.value && !valid(input.value))); }
+    input.addEventListener("input", report, true); report();
 
     var anchor = opts.after || input;
     anchor.parentNode.insertBefore(note, anchor.nextSibling);
     attachPad(input, { after: note });
-    if (input.value) input.value = tidy(input.value);
+    // Keep the exact entered spelling, including invalid characters, for correction.
   }
 
   /* English (or mixed) name field plus an editable Hebrew spelling and pad. */
@@ -214,6 +207,7 @@
       return source && source._hebrewTranslator;
     }
     source.setAttribute("data-hebrew-translator", "on");
+    source.removeAttribute("maxlength");
     addStyle();
 
     var box = document.createElement("div");
@@ -231,7 +225,7 @@
     heb.placeholder = "שם בעברית";
     var help = document.createElement("p");
     help.className = "hebrew-translate-help";
-    help.textContent = "Suggested from the letters you typed. Hebrew names can be spelled more than one way, so you can edit this.";
+    help.setAttribute("aria-live", "polite");
     box.appendChild(lab); box.appendChild(heb); box.appendChild(help);
 
     var anchor = opts.after || source;
@@ -246,13 +240,18 @@
       heb.value = transliterate(source.value);
     }
     function syncHebrew() {
-      heb.value = tidy(heb.value);
+      help.textContent = "Review the suggested Hebrew spelling; you can edit it. " + guidance(heb.value);
+      if (heb.value && !valid(heb.value)) {
+        help.textContent += " The preview shows an example until corrected. ";
+        var contact = document.createElement("a"); contact.href = "/contact.html"; contact.textContent = "Contact us"; help.appendChild(contact);
+      }
+      heb.setAttribute("aria-invalid", String(!!heb.value && !valid(heb.value)));
       if (opts.onChange) opts.onChange(only(heb.value), source.value);
     }
     source.addEventListener("input", function () {
       edited = false;
       fillFromSource();
-      if (opts.onChange) opts.onChange(only(heb.value), source.value);
+      syncHebrew();
     });
     heb.addEventListener("input", function () {
       edited = true;
@@ -262,10 +261,10 @@
     var api = {
       hebrewInput: heb,
       value: function () { return only(heb.value); },
-      setHebrew: function (v) { heb.value = only(v); edited = true; }
+      setHebrew: function (v) { heb.value = only(v); edited = true; syncHebrew(); }
     };
     source._hebrewTranslator = api;
-    if (opts.onChange) opts.onChange(only(heb.value), source.value);
+    syncHebrew();
     return api;
   }
 
@@ -275,6 +274,8 @@
     transliterate: transliterate,
     only: only,
     letters: letters,
+    valid: valid,
+    revision: "hebrew-v1",
     MAX: MAX
   };
 })();
