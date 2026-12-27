@@ -380,7 +380,7 @@
         var hf = document.querySelector('[data-option="font"]');
         if (hf) hf.value = "font-1";
         var hl = document.querySelector('label[for="engrave"]');
-        if (hl) hl.textContent = "Type the name in English or Hebrew, up to 10 letters";
+        if (hl) hl.textContent = "Type the name in English or Hebrew. Review the Hebrew spelling (up to 10 letters, spaces do not count).";
       }
       var hebrewPiece = piece === "hebrew-name";
       var labels = {
@@ -437,7 +437,7 @@
       });
       var valueOf = function (key) {
         var el = stepper.querySelector('[data-option="' + key + '"]');
-        return el ? String(el.value || "").trim() : "";
+        return el ? (hebrewPiece && key === "name" ? String(el.value || "") : String(el.value || "").trim()) : "";
       };
       var setValue = function (key, value) {
         var el = stepper.querySelector('[data-option="' + key + '"]');
@@ -447,6 +447,7 @@
         if (key === "giftMessage") return true;
         var value = valueOf(key);
         if (!value) return false;
+        if (key === "name" && hebrewPiece) return !!(window.LirunelleHebrew && window.LirunelleHebrew.valid(value));
         if (key === "name") return piece !== "two-initial-disc" || (/^[A-Z]$/.test(valueOf("firstInitial")) && /^[A-Z]$/.test(valueOf("secondInitial")));
         var panel = stepper.querySelector('[data-step="' + key + '"]');
         return !!panel && Array.prototype.some.call(panel.querySelectorAll("[data-choice]"), function (btn) {
@@ -600,6 +601,7 @@
       }
       if (input) {
         var count = stepper.querySelector("[data-char-count]");
+        if (hebrewPiece) input.removeAttribute("maxlength");
         var max = parseInt(input.getAttribute("maxlength") || "0", 10);
         input.addEventListener("input", function () {
           if (max && input.value.length > max) input.value = input.value.slice(0, max);
@@ -609,6 +611,7 @@
         });
         /* the Hebrew spelling box only belongs on the Hebrew name necklace */
         if (hebrewPiece && window.LirunelleHebrew && window.LirunelleHebrew.attachTranslator) {
+          if (count) count.textContent = "Review the exact Hebrew name below.";
           window.LirunelleHebrew.attachTranslator(input, {
             after: count || input,
             onChange: function (hebrew, typed) { storeEngraveName(hebrew, typed); updateNext(); syncPreview(); }
