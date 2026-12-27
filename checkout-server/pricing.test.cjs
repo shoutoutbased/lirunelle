@@ -45,6 +45,17 @@ for (const metal of ["gold-plated","rose-gold-plated","silver-plated","sterling-
 for(const bad of [{firstInitial:"AB"},{secondInitial:""},{firstInitial:"1"},{secondInitial:"א"},{chainStyle:"figaro"},{chainLength:"15"},{font:"font-1"},{metal:"gold"},{design:"picture"}]) assert.throws(()=>sw.readLines([{...initials(),...bad}]),/initials/);
 clock=start;assert.equal(compare([initials(),row("name-necklace","gold-plated","cable")]).amount_cents,9650);
 clock=end;assert.equal(compare([initials("gold-plated","18",2),row("name-necklace","gold-plated","cable")]).amount_cents,19300); assert.equal(compare([initials(),row("name-necklace","gold-plated","cable",2)]).amount_cents,22490);
+/* Teelaunch double initial heart: steel, three finishes, its own 17 in + 3 in chain, $80, and at least $20 kept at 50% off ($12.50 + $5.95 shipping + Stripe) */
+const heart=(metal="gold-plated",qty=1)=>({qty,style:"initial-heart",metal,chainStyle:"adjustable",chainLength:"17",font:"",name:"SM",firstInitial:"s",secondInitial:"m",design:""});
+let heartChecks=0;
+for(const metal of ["gold-plated","rose-gold-plated","silver-plated"]){
+ assert.equal(P.priceFor("initial-heart",metal,"adjustable"),80);assert.equal(sw.centsFor("initial-heart",metal,"adjustable"),8000);
+ for(const t of [start-1,start,end-1,end]){clock=t;const q=compare([heart(metal)]),ref=compare([{qty:1,style:"heart",metal,chainStyle:"cable",chainLength:"18",font:"font-1",name:"SM",design:""}]);assert.equal(q.code,ref.code);assert.equal(q.amount_cents,Math.round(8000*ref.amount_cents/10500));heartChecks++;}
+ for(const pct of [0,15,20,25,50]){const paid=80*(100-pct)/100;assert.ok(paid-12.5-5.95-(paid*0.029+0.30)>=20,"heart "+metal+" "+pct+"% keeps $20");}
+}
+assert.equal(sw.readLines([heart()]).lines[0].firstInitial,"S");
+for(const bad of [{metal:"sterling-silver"},{chainStyle:"cable"},{chainLength:"18"},{font:"font-1"},{firstInitial:"AB"},{secondInitial:""},{design:"picture"}]) assert.throws(()=>sw.readLines([{...heart(),...bad}]),/initials/);
+clock=end;assert.equal(compare([heart(),heart("silver-plated")]).code,"MULTI15");
 const mix=[row('name-necklace','sterling-silver','figaro',2),row('coin-keychain','gold-plated','cable')];
 const health=async(v)=>{let r=await worker.handler.fetch(new Request('https://worker.example/health'+(v?'?pricing_version='+v:'')),{STRIPE_KEY:'mock'});assert.equal(r.headers.get('Cache-Control'),'no-store');return r.json();};
 function body(q,v=sw.PRICING_VERSION){return{lines:mix,code:q.code==='MULTI20'?'':q.code,pricing_version:v,expected_amount_cents:q.amount_cents};}
