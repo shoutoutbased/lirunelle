@@ -223,3 +223,19 @@ window.PRICING.saleText = function (code) {
   return code === "FLASH50" ? "50% off selected necklaces and pendants, 40% off keychains" : code === "GIFT25" ? "25% off selected personalized jewelry" : "";
 };
 window.PRICING.discountUnit = function (amount, percent) { return Math.round(Math.round(amount * 100) * (100 - percent) / 100) / 100; };
+
+// One printed greeting per Jeweliful parcel. No silent clipping.
+window.PRICING.giftNoteCapability = "printed-greeting-v1";
+window.PRICING.giftNoteText = function (value) {
+  var s = String(value == null ? "" : value).replace(/\r\n?/g, "\n");
+  return s.trim() ? s : "";
+};
+window.PRICING.giftNoteValid = function (value) {
+  var s = window.PRICING.giftNoteText(value), chars = Array.from(s);
+  return chars.length <= 200 && !/[\u0000-\u0009\u000b-\u001f\u007f]/.test(s) &&
+    chars.every(function (c) { var cp = c.codePointAt(0); return cp < 0xd800 || cp > 0xdfff; });
+};
+window.PRICING.giftNoteCount = function (value) { return Array.from(window.PRICING.giftNoteText(value)).length; };
+window.PRICING.giftNoteError = function (value) {
+  return window.PRICING.giftNoteCount(value) > 200 ? "Keep your greeting to 200 characters." : "Use printable text and line breaks.";
+};
