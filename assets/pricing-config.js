@@ -153,32 +153,20 @@ window.PRICING.hasSterling = function (style) {
 /* The fonts a piece may use. Unlisted pieces get none. */
 window.PRICING.fontsFor = function (style) { return (window.PRICING.styleFonts || {})[style] || []; };
 
-/* ============================================================
-   MYNSU MOISSANITE PIECES (draft, Dec 25, 2026)
-   Six 925 sterling silver pendants set with moissanite, made and shipped
-   by MYNSU (partner dropshipping). On sale from Dec 25 at Josh's word
-   ("go live with whatever we can go live with"). Aden at MYNSU confirmed
-   on Dec 25 that all six are in stock and there's no minimum advertised
-   price. While live is false there is no public URL preview or purchase bypass.
-   - Regular prices are set conservatively pending verified actual partner cost.
-   - Each piece is made in one metal on an adjustable 16-17.7 in chain, so
-     the site offers no metal, chain, name or font choice. Romantic Token
-     is the only piece with a choice: its stone size.
-   - GIFT25 applies during the introductory period. Multi-buy excludes these pieces.
-   The checkout server (checkout-server/worker.js) holds the same table.
-   ============================================================ */
+/* Ready-to-ship moissanite, fixed prices; all promos excluded. */
 window.PRICING.mynsu = {
-  live: false,
+  live: true,
+  capability: "mynsu-live-v1",
   /* Suggested seasonal order-by date; holiday and transit delays can still occur. */
   valentine: { until: "2027-01-25T05:00:00Z", end: "2027-02-15T05:00:00Z", before: "Order by January 24 for the best chance of Valentine’s Day delivery.", after: "New orders may arrive after Valentine’s Day." },
-  shipping: "Estimated US delivery: 10–15 business days from order. Holidays and customs can add time.",
+  shipping: "Estimated US delivery: 7–11 business days from order (2–3 for dispatch, 5–8 in transit from China). Customs and holidays may add time.",
   pieces: {
-    "mynsu-truelove":       { sku: "10464", name: "Truelove heart-cut necklace", metal: "sterling-silver", metalLabel: "925 sterling silver", price: 198 },
-    "mynsu-inseparabile":   { sku: "11947", name: "Inseparabile double heart necklace", metal: "sterling-silver", metalLabel: "925 sterling silver", price: 218 },
-    "mynsu-endear":         { sku: "10461", name: "Endear open heart necklace", metal: "sterling-silver", metalLabel: "925 sterling silver", price: 188 },
-    "mynsu-heaven":         { sku: "11961", name: "Heaven winged heart necklace", metal: "gold-plated", metalLabel: "Gold-tone 925 sterling silver", price: 208 },
-    "mynsu-lullaby":        { sku: "10463", name: "Lullaby moon and heart necklace", metal: "sterling-silver", metalLabel: "925 sterling silver", price: 228 },
-    "mynsu-romantic-token": { sku: "10027", name: "Romantic Token solitaire necklace", metal: "sterling-silver", metalLabel: "925 sterling silver", carats: {"1":118,"2":144,"3":198} }
+    "mynsu-truelove":       { sku: "10464", name: "Truelove heart-cut necklace", metal: "sterling-silver", metalLabel: "925 sterling silver", price: 99 },
+    "mynsu-inseparabile":   { sku: "11947", name: "Inseparabile double heart necklace", metal: "sterling-silver", metalLabel: "925 sterling silver", price: 109 },
+    "mynsu-endear":         { sku: "10461", name: "Endear open heart necklace", metal: "sterling-silver", metalLabel: "925 sterling silver", price: 94 },
+    "mynsu-heaven":         { sku: "11961", name: "Heaven winged heart necklace", metal: "gold-tone-sterling", metalLabel: "Gold-tone 925 sterling silver", price: 104 },
+    "mynsu-lullaby":        { sku: "10463", name: "Lullaby moon and heart necklace", metal: "sterling-silver", metalLabel: "925 sterling silver", price: 114 },
+    "mynsu-romantic-token": { sku: "10027", name: "Romantic Token solitaire necklace", metal: "sterling-silver", metalLabel: "925 sterling silver", carats: {"1":59,"2":72,"3":99} }
   }
 };
 (function (P) {

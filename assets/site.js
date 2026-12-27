@@ -122,10 +122,10 @@
       { id: "vertical-bar-pendant", name: "Vertical bar pendant", cover: "assets/covers/vertical-bar-pendant.webp", photo: "assets/styled/vertical-bar-pendant.jpg", shape: "bars", type: "necklaces" },
       { id: "vertical-bar-keychain", name: "Vertical bar keychain", cover: "assets/covers/vertical-bar-keychain.webp", photo: "assets/styled/vertical-bar-keychain.jpg", shape: "bars", type: "keychains" }
     ];
-    /* MYNSU moissanite pieces: only while previewing (see PRICING.mynsu) */
+    /* Ready-to-ship collection. */
     var mynsuOn = !!(window.PRICING && window.PRICING.mynsuOn && window.PRICING.mynsuOn());
-    if (mynsuOn) Object.keys(window.PRICING.mynsu.pieces).reverse().forEach(function (id) {
-      styleCatalog.unshift({ id: id, name: window.PRICING.mynsu.pieces[id].name, cover: "assets/covers/" + id + ".webp", photo: "assets/styled/" + id + ".jpg", shape: "moissanite", type: "necklaces", gem: true });
+    if (mynsuOn) Object.keys(window.PRICING.mynsu.pieces).forEach(function (id) {
+      styleCatalog.push({ id: id, name: window.PRICING.mynsu.pieces[id].name, cover: "assets/covers/" + id + ".webp", photo: "assets/styled/" + id + ".jpg", shape: "moissanite", type: "necklaces", gem: true });
     });
     var query = new URLSearchParams(location.search);
     var sectionWanted = query.get("for");
@@ -138,7 +138,7 @@
     document.querySelectorAll("[data-collection-delivery]").forEach(function (note) {
       var M = window.PRICING.mynsu, vd = M.valentine || {}, now = Date.now();
       note.textContent = (mynsuOn && showWanted === "moissanite" ? M.shipping : "Made-to-order jewelry: see the estimated delivery date on each product.") +
-        (vd.end && now < Date.parse(vd.end) ? " " + (now < Date.parse(vd.until) ? vd.before : vd.after) : "");
+        (!(mynsuOn && showWanted === "moissanite") && vd.end && now < Date.parse(vd.end) ? " " + (now < Date.parse(vd.until) ? vd.before : vd.after) : "");
       note.hidden = false;
     });
     var priceText = function (style) {
@@ -171,7 +171,7 @@
         var src = chosenPhoto ? chosenPhoto.replace("assets/styled/", "assets/styled/sm/") : style.cover;
         var cls = chosenPhoto ? "style-card is-photo" : "style-card";
         /* moissanite pieces open in the home page designer, piece chosen */
-        if (style.gem) return '<a class="' + cls + '" href="index.html?piece=' + style.id + '#create"><img src="' + src + '" width="800" height="800" loading="lazy" alt="' + style.name + (style.id === "mynsu-romantic-token" ? ", 2 ct equivalent example" : "") + '"><div class="card-body"><h3>' + style.name + '</h3><p class="small muted">Ready-to-ship · Lab-created moissanite</p>' + (style.id === "mynsu-romantic-token" ? '<p class="small muted">2 ct equivalent shown</p>' : "") + '<p class="price">' + priceText(style) + "</p></div></a>";
+        if (style.gem) return '<a class="' + cls + '" href="index.html?piece=' + style.id + '#create"><img src="' + src + '" width="800" height="800" loading="lazy" alt="' + style.name + (style.id === "mynsu-romantic-token" ? ", 2 ct equivalent example" : "") + '"><div class="card-body"><h3>' + style.name + '</h3><p class="small muted">Ready-to-ship · Lab-created moissanite · Excluded from promotions</p><p class="small muted">' + window.PRICING.mynsu.pieces[style.id].metalLabel + '</p>' + (style.id === "mynsu-romantic-token" ? '<p class="small muted">2 ct equivalent shown</p>' : "") + '<p class="price">' + priceText(style) + "</p></div></a>";
         return '<a class="' + cls + '" href="' + page + "?style=" + style.id + '"><img src="' + src + '" width="800" height="800" loading="lazy" alt="' + style.name + (chosenPhoto ? (style.id === "two-initial-disc" || style.id === "initial-heart" ? ", shown with example initials" : ", shown with an example name") : "") + '"><div class="card-body"><h3>' + style.name + '</h3><p class="price">' + priceText(style) + "</p></div></a>";
       }).join("");
     });

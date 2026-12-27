@@ -26,7 +26,7 @@ const worker={Date:FakeDate,Request,Response,URL,URLSearchParams,console,fetch:a
 vm.createContext(worker);vm.runInContext(fixed['checkout-server/worker.js'].replace('export default {','globalThis.handler = {')+'\nglobalThis.test={STYLE_PRICES,MYNSU_LIVE,PRICING_VERSION,LEGACY_VERSION,FLASH_START,FLASH_END,INTRO_END,discountPercent,saleCodeAt,saleEndAt,readLines,centsFor,quote,createSession};',worker);
 const sw=worker.test,web=browser(fixed),P=web.PRICING,ui=web.__test;
 assert.equal(P.checkout.pricingVersion,sw.PRICING_VERSION);assert.equal(sw.FLASH_START,start);assert.equal(sw.FLASH_END,end);assert.equal(sw.FLASH_END-sw.FLASH_START,86400000);
-assert.equal(P.mynsuOn(),false);assert.equal(sw.MYNSU_LIVE,false);assert.equal(P.checkout.giftCardSalesPaused,true);assert.equal(ui.typedCode(),'');ui.setTypedCode('GIFT25');assert.equal(ui.typedCode(),'GIFT25');ui.setTypedCode('');
+assert.equal(P.mynsuOn(),true);assert.equal(sw.MYNSU_LIVE,true);assert.equal(P.checkout.giftCardSalesPaused,true);assert.equal(ui.typedCode(),'');ui.setTypedCode('GIFT25');assert.equal(ui.typedCode(),'GIFT25');ui.setTypedCode('');
 const expected={"coin-keychain":71,"vertical-bar-keychain":73,"rectangle-keychain":75,"heart-keychain":77,"coin-pendant":92,"vertical-bar-pendant":95,disc:97,"rectangle-pendant":99,square:99,"vertical-bar":101,"heart-pendant":102,"horizontal-bar":103,heart:105,"name-necklace":107,"hebrew-name":109,"birthstone-bar":111,"name-birthstone":115};
 function row(style,metal,chain,qty=1){return{qty,style,metal,chainStyle:chain,chainLength:'18',font:style==='name-necklace'?'font-2':'font-1',name:'Claire',birthMonth:'7',design:P.styleFonts[style]?.length||style==='hebrew-name'?'':'picture'};}
 function compare(lines,typed=''){const q=sw.quote(sw.readLines(lines).lines,typed,clock),b=ui.cartDeal({lines:lines.map(l=>({qty:l.qty,options:l}))},typed);assert.equal(b.amountCents,q.amount_cents);assert.equal(b.code,q.code);return q;}
@@ -58,7 +58,7 @@ assert.equal(sw.readLines([heart()]).lines[0].firstInitial,"S");
 for(const bad of [{metal:"sterling-silver"},{chainStyle:"cable"},{chainLength:"18"},{font:"font-1"},{firstInitial:"AB"},{secondInitial:""},{design:"picture"}]) assert.throws(()=>sw.readLines([{...heart(),...bad}]),/initials/);
 clock=end;assert.equal(compare([heart(),heart("silver-plated")]).code,"MULTI15");
 const mix=[row('name-necklace','sterling-silver','figaro',2),row('coin-keychain','gold-plated','cable')];
-const health=async(v)=>{let r=await worker.handler.fetch(new Request('https://worker.example/health'+(v?'?pricing_version='+v:'')),{STRIPE_KEY:'mock'});assert.equal(r.headers.get('Cache-Control'),'no-store');return r.json();};
+const health=async(v,cap=true)=>{let r=await worker.handler.fetch(new Request('https://worker.example/health?pricing_version='+(v||'')+(cap?'&catalog_capability=mynsu-live-v1':'')),{STRIPE_KEY:'mock'});assert.equal(r.headers.get('Cache-Control'),'no-store');return r.json();};
 function body(q,v=sw.PRICING_VERSION){return{lines:mix,code:q.code==='MULTI20'?'':q.code,pricing_version:v,expected_amount_cents:q.amount_cents};}
 async function session(q,v){return sw.createSession({STRIPE_KEY:'mock'},body(q,v));}
 async function countdown(h,t,valid){
@@ -104,6 +104,21 @@ async function timeoutRecovery(healthResponse) {
  clock=end;let expired=await health(sw.PRICING_VERSION);assert.equal(expired.sale_code,'');assert.equal(expired.intro_active,false);assert.equal(expired.flash_ends_at,new Date(end).toISOString());
  assert.equal(compare(mix,'').code,'MULTI20');assert.equal(compare(mix,'').amount_cents,29360);assert.equal(compare(mix,'GIFT25').amount_cents,27525);assert.equal(compare(mix,'GIFT25').code,'GIFT25');const uiInvalid=ui.cartDeal({lines:mix.map(l=>({qty:l.qty,options:l}))},'INVALID');assert.equal(uiInvalid.manualStatus,'invalid');assert.equal(uiInvalid.amountCents,29360);assert.equal(uiInvalid.manual,'');const uiExpired=ui.cartDeal({lines:mix.map(l=>({qty:l.qty,options:l}))},'FLASH50');assert.equal(uiExpired.manualStatus,'invalid');assert.equal(uiExpired.amountCents,29360);
  const mixedGift=compare([initials(),row('name-necklace','gold-plated','cable')],'GIFT25');assert.equal(mixedGift.amount_cents,12325);assert.equal(mixedGift.code,'GIFT25'); previous=calls.length;await assert.rejects(session(current),/promo_ended/);assert.equal(calls.length,previous);
- assert.throws(()=>sw.readLines([row('mynsu-truelove','sterling-silver','cable')]),/unavailable/);
+ const gems = Object.entries(P.mynsu.pieces).flatMap(([style,g])=>(g.carats?Object.keys(g.carats):['']).map(carat=>({qty:1,style,metal:g.metal,chainStyle:"cable",chainLength:"16",font:"",name:"",giftMessage:"",carat})));
+ assert.equal(gems.length,8);
+ const gemPrices=[9900,10900,9400,10400,11400,5900,7200,9900];
+ for(const t of [start-1,start,end-1,end]){clock=t;
+ for(const [i,g] of gems.entries()){
+ const amt=gemPrices[i]; assert.equal(P.priceFor(g.style,g.metal,"cable",g.carat)*100,amt); assert.equal(sw.centsFor(g.style,g.metal,"cable",g.carat),amt);
+ for(const code of ["","GIFT25"]){assert.equal(compare([g],code).amount_cents,amt);assert.equal(compare([g],code).code,"");assert.equal(compare([{...g,qty:3}],code).amount_cents,amt*3);assert.equal(compare([g,row("name-necklace","gold-plated","cable",2)],code).amount_cents,amt+compare([row("name-necklace","gold-plated","cable",2)],code).amount_cents);}
+ const mixed=[g,initials(),row("name-necklace","gold-plated","cable")], q=compare(mixed,"GIFT25"), b={lines:mixed,code:"GIFT25",pricing_version:sw.PRICING_VERSION,expected_amount_cents:q.amount_cents}; const prev=calls.length;
+ await assert.rejects(sw.createSession({STRIPE_KEY:"mock"},b),/unavailable/);assert.equal(calls.length,prev);
+ await sw.createSession({STRIPE_KEY:"mock"},{...b,catalog_capability:"mynsu-live-v1"});const f=new URLSearchParams(calls.at(-1).opts.body);assert.equal(f.get("line_items[0][price_data][unit_amount]"),String(amt));assert.doesNotMatch(f.get("line_items[0][price_data][product_data][name]"),/off/);assert.match(f.get("metadata[piece_1]"),new RegExp(P.mynsu.pieces[g.style].sku)); 
+ if(g.style==="mynsu-heaven")assert.match(f.get("line_items[0][price_data][product_data][name]"),/Gold-tone 925 sterling silver/);
+ }}
+ assert.equal((await health(sw.PRICING_VERSION,false)).mynsuLive,false);assert.equal((await health(sw.PRICING_VERSION,true)).catalog_capability,"mynsu-live-v1");
+ for(const bad of [{metal:"gold-plated"},{name:"Demo"},{giftMessage:"note"},{chainStyle:"figaro"},{chainLength:"18"},{carat:"1"},{font:"font-1"}])assert.throws(()=>sw.readLines([{...gems[0],...bad}]),/line/);
+ assert.throws(()=>sw.readLines([{...gems[5],carat:"4"}]),/line/);
+ console.log("PASS 8 MYNSU variants at 4 boundaries, mixed cart and no discounts, exact mocked Stripe amounts, capability gate and stale-client compatibility");
  console.log('PASS manual coupon parity, no auto coupon, unknown/expired codes, legacy prestart compatibility; PASS 24 initials variants × four boundaries, invalid initial/chain/font/metal/length rejection, excluded launch price and mixed cart; PASS',items.length,'style/metal/chain configurations × four time boundaries; mixed 50/40/35 basket, legacy transition, no stacking, server-confirmed timer, mismatch/expiry, mocked Stripe exact line amounts; live Stripe never called.');
 })().catch(e=>{console.error(e);process.exitCode=1});
