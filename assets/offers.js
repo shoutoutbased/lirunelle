@@ -114,7 +114,7 @@
     var style = { cable: "Cable", box: "Box", figaro: "Figaro", paperclip: "Paperclip" };
     var charm = charmPiece(o.style);
     if (charm) {
-      var cr = ["Fixed design, nothing engraved"];
+      var cr = ["Fixed design, no custom engraving"];
       if (o.variant) cr.push("Lettering: style " + o.variant);
       if (o.birthMonth) cr.push("Birth month: " + o.birthMonth);
       cr.push("Metal: " + (metal[o.metal] || o.metal));
@@ -238,16 +238,18 @@
     if (saleCode && saleSave > 0 && saleSave >= autoSave) return {code:saleCode,save:saleSave/100,kind:"automatic",amountCents:total-saleSave};
     return {code:auto,save:autoSave/100,kind:auto?"multi":"",amountCents:total-autoSave};
   }
+  function unavailableCharms(lines) { return lines.some(function(l) { return !!charmPiece(l.options.style); }) && !(P.charmsOn && P.charmsOn()); }
   function goServer(btn) {
     var c = cart();
     if (!c.lines.length) return;
+    if (unavailableCharms(c.lines)) { var blockedNote = document.querySelector("[data-checkout-note]"); if (blockedNote) blockedNote.textContent = "A charm is currently unavailable. Remove it or refresh before checkout. No payment taken."; return; }
     if (!P.saleVerified) { var pendingNote = document.querySelector("[data-checkout-note]"); if (pendingNote) pendingNote.textContent = "Pricing is not verified. Refresh and try again. No payment taken."; return; }
     var deal = cartDeal(c), code = deal.kind === "automatic" ? deal.code : "";
     if (deal.error) { renderPromoNote([deal]); return; }
     var lines = [];
     c.lines.forEach(function (l) { var o = cleanOptions(l.options); lines.push({ qty: l.qty, style: o.style || "horizontal-bar", metal: o.metal, chainStyle: o.chainStyle, chainLength: o.chainLength, font: o.font, name: o.name, firstInitial: o.firstInitial, secondInitial: o.secondInitial, birthMonth: o.birthMonth, giftMessage: o.giftMessage, design: o.design, carat: o.carat, variant: o.variant }); });
     btn.setAttribute("aria-busy", "true"); btn.textContent = "Opening secure checkout…";
-    fetch(SERVER + "/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: lines, code: code, pricing_version: CO.pricingVersion, expected_amount_cents: deal.amountCents }) })
+    fetch(SERVER + "/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: lines, code: code, pricing_version: CO.pricingVersion, charms_capability: P.charmsOn && P.charmsOn() ? P.charmsCapability : "", expected_amount_cents: deal.amountCents }) })
       .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.url || d.url.indexOf("https://checkout.stripe.com/") !== 0) throw new Error(d.error || "checkout"); return d; }); })
       .then(function (d) {
         // Never redirect if the server quote/version differs from what was displayed.
@@ -266,6 +268,7 @@
           return;
         }
         /* a piece in a font Jeweliful doesn't make it in */
+        if (err && err.message === "charm_unavailable") { var cn = document.querySelector("[data-checkout-note]"); if (cn) cn.textContent = "A charm is currently unavailable. Refresh or remove it. No payment taken."; return; }
         if (err && err.message === "initials") { var inf = document.querySelector("[data-checkout-note]"); if (inf) inf.textContent = "Please choose two individual initials, a cable chain and an available length for the intertwined initials necklace. No payment taken."; return; }
         if (err && err.message === "font") {
           var nf = document.querySelector("[data-checkout-note]");
@@ -509,6 +512,7 @@
     var note = document.querySelector("[data-checkout-note]");
     if (!main || !off || !note) return;
     var lines = r.c.lines;
+    if (unavailableCharms(lines)) { main.hidden = true; off.hidden = false; note.textContent = "A charm is currently unavailable. Remove it or refresh before checkout."; return; }
     var live = lines.length > 0 && lines.every(function (l) { return !!payUrl(l.options); });
     if (useServer() && lines.length) {
       main.hidden = false; off.hidden = true; main.href = "#checkout";
@@ -620,6 +624,7 @@
       if (gemPiece && !(P.mynsuOn && P.mynsuOn())) return;
       if (opts.style === "two-initial-disc" && (!/^[A-Z]$/.test(opts.firstInitial) || !/^[A-Z]$/.test(opts.secondInitial) || opts.font !== "font-7" || opts.chainStyle !== "cable")) return;
       var charmOpts = charmPiece(opts.style);
+      if (charmOpts && !(P.charmsOn && P.charmsOn())) return;
       if (charmOpts && (!opts.metal || !opts.chainStyle || !opts.chainLength || (charmOpts.month && !opts.birthMonth) || (charmOpts.variants && !/^[1-5]$/.test(opts.variant || "")))) return;
       if (!gemPiece && !charmOpts && (!opts.metal || !opts.chainStyle || !opts.chainLength || !opts.font)) return;
       if (!gemPiece && !charmOpts && !opts.name && opts.design !== "picture") return;
