@@ -1,0 +1,11 @@
+/* "Worn by you" video strip: below the designer and the collection grid.
+   Videos load only when scrolled into view, play muted, tap for sound. */
+.worn{padding:3.5rem 0 4rem}
+.worn .head{text-align:center;margin:0 auto 1.6rem;max-width:36rem}
+.worn .head h2{margin:.3rem 0 .4rem}
+.worn-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,280px));gap:1rem;justify-content:center}
+.worn-tile{position:relative;aspect-ratio:9/16;border-radius:14px;overflow:hidden;background:#ece6dc}
+.worn-tile video,.worn-tile iframe,.worn-tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border:0;display:block}
+.worn-sound{position:absolute;right:.6rem;bottom:.6rem;border:0;border-radius:999px;padding:.45rem .8rem;font:inherit;font-size:.72rem;letter-spacing:.06em;background:rgba(20,18,16,.62);color:#fff;cursor:pointer}
+.worn-sound:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.worn-shop{display:block;text-align:center;margin-top:.55rem;font-size:.85rem}
