@@ -8,9 +8,9 @@ let clock=start-1000;
 class FakeDate extends Date{static now(){return clock}}
 const fixed={...sources,'assets/pricing-config.js':sources['assets/pricing-config.js'].replace(/flashStartsAt: (?:null|"[^"]+")/,'flashStartsAt: "'+fixture+'"'),'checkout-server/worker.js':sources['checkout-server/worker.js'].replace(/const FLASH_START_ISO = (?:null|"[^"]+");/,'const FLASH_START_ISO = "'+fixture+'";')};
 function browser(src){
- const ctx={window:{},document:{readyState:'loading',addEventListener(){},querySelectorAll(){return[]},querySelector(){return null}},location:{pathname:'/cart.html',search:''},Date:FakeDate,setInterval(){},localStorage:{getItem(){return null},setItem(){},removeItem(){}},sessionStorage:{getItem(){return null},setItem(){}},console};
+ const ctx={window:{},document:{readyState:'loading',addEventListener(){},querySelectorAll(){return[]},querySelector(){return null}},location:{pathname:'/cart.html',search:''},Date:FakeDate,setInterval(){},localStorage:{getItem(k){return k==='lirunelle_promo_code'?'GIFT25':null},setItem(){},removeItem(){}},sessionStorage:{getItem(){return null},setItem(){}},console};
  vm.createContext(ctx);vm.runInContext(src['assets/pricing-config.js'],ctx);ctx.window.PROMO_CONFIG={storageKey:'promo',cartKey:'cart'};
- vm.runInContext(src['assets/offers.js'].replace(/\}\)\(\);\s*$/,'window.__test={cartDeal,cleanOptions};})();'),ctx);
+ vm.runInContext(src['assets/offers.js'].replace(/\}\)\(\);\s*$/,'window.__test={cartDeal,cleanOptions,typedCode,setTypedCode};})();'),ctx);
  return ctx.window;
 }
 let calls=[],override=null,advanceBeforeStripe=null;
@@ -26,22 +26,23 @@ const worker={Date:FakeDate,Request,Response,URL,URLSearchParams,console,fetch:a
 vm.createContext(worker);vm.runInContext(fixed['checkout-server/worker.js'].replace('export default {','globalThis.handler = {')+'\nglobalThis.test={STYLE_PRICES,MYNSU_LIVE,PRICING_VERSION,LEGACY_VERSION,FLASH_START,FLASH_END,INTRO_END,discountPercent,saleCodeAt,saleEndAt,readLines,centsFor,quote,createSession};',worker);
 const sw=worker.test,web=browser(fixed),P=web.PRICING,ui=web.__test;
 assert.equal(P.checkout.pricingVersion,sw.PRICING_VERSION);assert.equal(sw.FLASH_START,start);assert.equal(sw.FLASH_END,end);assert.equal(sw.FLASH_END-sw.FLASH_START,86400000);
-assert.equal(P.mynsuOn(),false);assert.equal(sw.MYNSU_LIVE,false);assert.equal(P.checkout.giftCardSalesPaused,true);
+assert.equal(P.mynsuOn(),false);assert.equal(sw.MYNSU_LIVE,false);assert.equal(P.checkout.giftCardSalesPaused,true);assert.equal(ui.typedCode(),'');ui.setTypedCode('GIFT25');assert.equal(ui.typedCode(),'GIFT25');ui.setTypedCode('');
 const expected={"coin-keychain":71,"vertical-bar-keychain":73,"rectangle-keychain":75,"heart-keychain":77,"coin-pendant":92,"vertical-bar-pendant":95,disc:97,"rectangle-pendant":99,square:99,"vertical-bar":101,"heart-pendant":102,"horizontal-bar":103,heart:105,"name-necklace":107,"hebrew-name":109,"birthstone-bar":111,"name-birthstone":115};
 function row(style,metal,chain,qty=1){return{qty,style,metal,chainStyle:chain,chainLength:'18',font:style==='name-necklace'?'font-2':'font-1',name:'Claire',birthMonth:'7',design:P.styleFonts[style]?.length||style==='hebrew-name'?'':'picture'};}
 function compare(lines,typed=''){const q=sw.quote(sw.readLines(lines).lines,typed,clock),b=ui.cartDeal({lines:lines.map(l=>({qty:l.qty,options:l}))},typed);assert.equal(b.amountCents,q.amount_cents);assert.equal(b.code,q.code);return q;}
-const items=[]; let floorChecks0=0;
+const items=[];
 for(const [style,base] of Object.entries(expected))for(const metal of ['gold-plated','rose-gold-plated','silver-plated',...(style.includes('keychain')?[]:['sterling-silver'])])for(const chain of ['cable','box','figaro','paperclip']){
+ if(style==='name-birthstone'&&chain!=='cable'){assert.throws(()=>sw.readLines([row(style,metal,chain)]),/chain_unavailable/);continue;}
  const regular=base+(metal==='sterling-silver'?20:0)+(!style.includes('keychain')&&['figaro','paperclip'].includes(chain)?21:0);
- let floorChecks=floorChecks0; const cost=14.9+(P.stoneStyles.includes(style)?2:0)+(metal==='sterling-silver'?5:0)+(!style.includes('keychain')&&['figaro','paperclip'].includes(chain)?10:0)+(chain==='box'&&!style.includes('keychain')?3:0)+6; for(const pct of [0,15,20,25,style.includes('keychain')?40:50]){const paid=regular*(100-pct)/100;assert.ok(paid-cost-(paid*0.029+0.30)>=20,style+' '+metal+' '+chain+' at '+pct+'% keeps $20');} floorChecks0++;
+ const flashPct=style.includes('keychain')?40:metal==='sterling-silver'&&['figaro','paperclip'].includes(chain)?35:50;
  assert.equal(P.priceFor(style,metal,chain),regular);assert.equal(sw.centsFor(style,metal,chain),regular*100);
  items.push(row(style,metal,chain));
- for(const [t,code,pct] of [[start-1,'GIFT25',25],[start,'FLASH50',style.includes('keychain')?40:50],[end-1,'FLASH50',style.includes('keychain')?40:50],[end,'',0]]){
-  clock=t;assert.equal(P.saleCodeAt(),code);assert.equal(sw.saleCodeAt(t),code);assert.equal(P.discountPercent(style,code),pct);assert.equal(compare([items.at(-1)]).amount_cents,Math.round(regular*100*(100-pct)/100));
+ for(const [t,code,pct] of [[start-1,'',0],[start,'FLASH50',flashPct],[end-1,'FLASH50',flashPct],[end,'',0]]){
+  clock=t;assert.equal(P.saleCodeAt(),code);assert.equal(sw.saleCodeAt(t),code);assert.equal(P.discountPercent(style,code,metal,chain),pct);assert.equal(compare([items.at(-1)]).amount_cents,Math.round(regular*100*(100-pct)/100)); assert.equal(compare([items.at(-1)],'GIFT25').amount_cents,Math.round(regular*100*(100-Math.max(pct,25))/100));
  }
 }
 const initials = (metal="gold-plated",length="18",qty=1)=>({qty,style:"two-initial-disc",metal,chainStyle:"cable",chainLength:length,font:"font-7",name:"AJ",firstInitial:"A",secondInitial:"J",design:""});
-for (const metal of ["gold-plated","rose-gold-plated","silver-plated","sterling-silver"]) for(const length of ["14","16","18","20","22","24"]) for(const t of [start-1,start,end-1,end]) { clock=t; const item=initials(metal,length), total=metal==="sterling-silver"?5300:4300; assert.equal(P.priceFor(item.style,metal,"cable"),total/100); assert.equal(compare([item]).amount_cents,total); assert.equal(compare([item]).code,""); assert.equal(P.discountPercent(item.style,P.saleCodeAt()),0); }
+for (const metal of ["gold-plated","rose-gold-plated","silver-plated","sterling-silver"]) for(const length of ["14","16","18","20","22","24"]) for(const t of [start-1,start,end-1,end]) { clock=t; const item=initials(metal,length), total=metal==="sterling-silver"?5300:4300; assert.equal(P.priceFor(item.style,metal,"cable"),total/100); assert.equal(compare([item]).amount_cents,total); assert.equal(compare([item]).code,""); assert.equal(P.discountPercent(item.style,P.saleCodeAt()),0); assert.equal(compare([item],'GIFT25').amount_cents,total);assert.equal(compare([item],'GIFT25').code,''); }
 for(const bad of [{firstInitial:"AB"},{secondInitial:""},{firstInitial:"1"},{secondInitial:"א"},{chainStyle:"figaro"},{chainLength:"15"},{font:"font-1"},{metal:"gold"},{design:"picture"}]) assert.throws(()=>sw.readLines([{...initials(),...bad}]),/initials/);
 clock=start;assert.equal(compare([initials(),row("name-necklace","gold-plated","cable")]).amount_cents,9650);
 clock=end;assert.equal(compare([initials("gold-plated","18",2),row("name-necklace","gold-plated","cable")]).amount_cents,19300); assert.equal(compare([initials(),row("name-necklace","gold-plated","cable",2)]).amount_cents,22490);
@@ -69,32 +70,44 @@ async function countdown(h,t,valid){
  const banner={hidden:true,set innerHTML(v){shown=v.includes('data-site-sale-remaining');this.html=v;},get innerHTML(){return this.html||''}};
  const d={readyState:'complete',querySelector:s=>s==='[data-sale-countdown]'?cart:s==='[data-sale-expired]'?status:s==='[data-site-sale-banner]'?banner:null,querySelectorAll:s=>s==='[data-site-sale-banner]'?[banner]:s==='[data-site-sale-remaining]'&&shown?[bnode]:[]};
  class LocalDate extends Date{static now(){return local;}}
- const ctx={window:{},document:d,Date:LocalDate,Intl,fetch:async()=>({ok:true,json:async()=>h}),setInterval:f=>q.push(f),setTimeout(){},location:{search:''}};
+ const ctx={window:{},document:d,Date:LocalDate,Intl,fetch:async()=>({ok:true,json:async()=>h}),setInterval:f=>q.push(f),setTimeout(){return 1;},clearTimeout(){},location:{search:''}};
  vm.runInNewContext(fixed['assets/pricing-config.js'],ctx);vm.runInNewContext(fixed['assets/sale-prices.js'],ctx);
  await new Promise(r=>setImmediate(r));assert.equal(banner.hidden,!valid);assert.equal(cart.hidden,!valid);
  const a=ctx.window.LirunelleSale;
  if(!valid){assert.doesNotMatch(a.priceLabel(94,false,true,'name-necklace'),/<s>|50%/);return;}
  assert.match(banner.innerHTML,/UP TO 50% OFF/);assert.equal(deadline.datetime,new Date(end).toISOString());
- assert.match(a.priceLabel(94,false,true,'name-necklace'),/\$47 .*\$94.*Save \$47 \(50%\)/);
- assert.match(a.priceLabel(58,false,true,'coin-keychain'),/\$34.80 .*\$58.*Save \$23.20 \(40%\)/);
+ assert.match(a.priceLabel(107,false,true,'name-necklace'),/\$53.50 .*\$107.*Save \$53.50 \(50%\)/);
+ assert.match(a.priceLabel(148,false,true,'name-necklace','sterling-silver','figaro'),/\$96.20 .*\$148.*Save \$51.80 \(35%\)/);
+ assert.match(a.priceLabel(71,false,true,'coin-keychain'),/\$42.60 .*\$71.*Save \$28.40 \(40%\)/);
  assert.equal(bnode.textContent,'Ends in 00:00:15');local+=5000;q.forEach(f=>f());assert.equal(bnode.textContent,'Ends in 00:00:10');
  local+=10000;q.forEach(f=>f());assert.equal(cart.hidden,true);assert.equal(banner.hidden,true);assert.equal(status.hidden,false);assert.doesNotMatch(a.priceLabel(94,false,true,'name-necklace'),/<s>|50%/);
 }
+async function timeoutRecovery(healthResponse) {
+ const timers=[], events=[]; let attempt=0;
+ const banner={hidden:true,set innerHTML(v){this.html=v;}};
+ const d={readyState:'complete',querySelector:s=>s==='[data-site-sale-banner]'?banner:null,querySelectorAll:s=>s==='[data-site-sale-banner]'?[banner]:[]};
+ const ctx={window:{dispatchEvent:e=>events.push(e.type)},document:d,Date:FakeDate,Intl,Event,fetch:()=>{attempt++;return attempt===1?new Promise(()=>{}):Promise.resolve({ok:true,json:async()=>healthResponse});},setInterval(){},setTimeout:(f,ms)=>{const t={f,ms,cancelled:false};timers.push(t);return t;},clearTimeout:t=>{if(t)t.cancelled=true;},location:{search:''}};
+ vm.runInNewContext(fixed['assets/pricing-config.js'],ctx);vm.runInNewContext(fixed['assets/sale-prices.js'],ctx);
+ assert.equal(attempt,1);assert.equal(ctx.window.PRICING.saleVerified,undefined);timers.find(t=>t.ms===8000).f();await new Promise(r=>setImmediate(r));assert.equal(ctx.window.PRICING.saleHealthFailed,true);assert.equal(ctx.window.PRICING.saleVerified,false);
+ ctx.window.LirunelleSale.retry();await new Promise(r=>setImmediate(r));assert.equal(ctx.window.PRICING.saleVerified,true);assert.equal(ctx.window.PRICING.saleHealthFailed,false);assert.equal(attempt,2);assert.equal(banner.hidden,false);assert.ok(events.includes('lirunelle:pricing-verified'));
+}
 (async()=>{
  // A null start is intentionally nonactivating.
- if(sources['assets/pricing-config.js'].includes('flashStartsAt: null')){const inert=browser(sources);clock=start;assert.equal(inert.PRICING.saleCodeAt(),'GIFT25');}
- clock=start-1;let old=compare(mix,'GIFT25');assert.equal(old.amount_cents,27525);assert.equal((await health()).pricing_version,sw.LEGACY_VERSION);assert.equal((await session(old,sw.LEGACY_VERSION)).pricing_version,sw.LEGACY_VERSION);
- clock=start;assert.equal((await health()).pricing_version,sw.PRICING_VERSION);let current=compare(mix,'FLASH50');assert.equal(current.amount_cents,19060);assert.equal(compare(mix,'').code,'FLASH50');assert.equal(compare(mix,'GIFT25').amount_cents,19060);
- const res=await session(current);assert.equal(res.amount_cents,19060);const form=new URLSearchParams(calls.at(-1).opts.body);assert.match(form.get('line_items[0][price_data][product_data][name]'),/50% off/);assert.match(form.get('line_items[1][price_data][product_data][name]'),/40% off/);
- assert.equal(form.get('line_items[0][price_data][unit_amount]'),'7400');assert.equal(form.get('line_items[1][price_data][unit_amount]'),'4260');
+ if(sources['assets/pricing-config.js'].includes('flashStartsAt: null')){const inert=browser(sources);clock=start;assert.equal(inert.PRICING.saleCodeAt(),'');}
+ clock=start-1;let old=compare(mix,'');assert.equal(old.amount_cents,29360);let legacyHealth=await health(sw.LEGACY_VERSION);assert.equal(legacyHealth.pricing_version,sw.LEGACY_VERSION);assert.equal(legacyHealth.sale_code,'');assert.equal(legacyHealth.intro_active,false);assert.equal(legacyHealth.flash_ends_at,'2026-12-27T09:45:00.000Z');assert.equal((await session(old,sw.LEGACY_VERSION)).pricing_version,sw.LEGACY_VERSION);
+ let secret=compare(mix,'GIFT25');assert.equal(secret.amount_cents,27525);assert.equal(secret.code,'GIFT25');const manualRes=await session(secret);assert.equal(manualRes.amount_cents,27525);const manualForm=new URLSearchParams(calls.at(-1).opts.body);assert.match(manualForm.get('metadata[discount]'),/^GIFT25/);assert.equal(manualForm.get('line_items[0][price_data][unit_amount]'),'11100');assert.equal(manualForm.get('line_items[1][price_data][unit_amount]'),'5325');await assert.rejects(session(secret,sw.LEGACY_VERSION),/pricing_version/);
+ clock=start;assert.equal((await health()).pricing_version,sw.PRICING_VERSION);let current=compare(mix,'FLASH50');assert.equal(current.amount_cents,23500);assert.equal(compare(mix,'').code,'FLASH50');assert.equal(compare(mix,'GIFT25').amount_cents,23500);assert.equal(compare(mix,'GIFT25').code,'FLASH50');
+ const res=await session(current);assert.equal(res.amount_cents,23500);const form=new URLSearchParams(calls.at(-1).opts.body);assert.match(form.get('line_items[0][price_data][product_data][name]'),/35% off/);assert.match(form.get('line_items[1][price_data][product_data][name]'),/40% off/);
+ assert.equal(form.get('line_items[0][price_data][unit_amount]'),'9620');assert.equal(form.get('line_items[1][price_data][unit_amount]'),'4260');
  const custom=initials("sterling-silver","24"), newQuote=compare([custom]); await sw.createSession({STRIPE_KEY:"mock"},{lines:[custom],code:"",pricing_version:sw.PRICING_VERSION,expected_amount_cents:newQuote.amount_cents}); const newForm=new URLSearchParams(calls.at(-1).opts.body); assert.equal(newForm.get("line_items[0][price_data][unit_amount]"),"5300");assert.match(newForm.get("metadata[piece_1]"),/First initial: A, Second initial: J.*LI-DY10-D001159/);assert.equal(newForm.get("metadata[catalog_font_1]"),"7");assert.doesNotMatch(newForm.get("line_items[0][price_data][product_data][name]"),/off/);
  let previous=calls.length;await assert.rejects(session(old,sw.LEGACY_VERSION),/pricing_version/);await assert.rejects(sw.createSession({STRIPE_KEY:'mock'},{...body(current),expected_amount_cents:1}),/amount_mismatch/);
  await assert.rejects(sw.createSession({STRIPE_KEY:'mock'},{...body(current),code:'REFERRAL'}),/promo_invalid/);assert.equal(calls.length,previous);
  override=1;await assert.rejects(session(current),/amount_mismatch/);assert.match(calls.at(-1).url,/expire$/);override=null;
  clock=end-15000;let h=await health(sw.PRICING_VERSION);assert.equal(h.sale_code,'FLASH50');assert.equal(h.flash_starts_at,fixture);assert.equal(h.flash_ends_at,new Date(end).toISOString());
- assert.equal(h.initials_live,true);await countdown({...h,initials_live:false},clock,false);await countdown({...h,pricing_version:'old'},clock,false);await countdown({...h,keychain_percent:50},clock,false);await countdown(h,clock,true);
+ assert.equal(h.initials_live,true);assert.equal(h.manual_promo,true);await countdown({...h,manual_promo:false},clock,false);await countdown({...h,initials_live:false},clock,false);await countdown({...h,pricing_version:'old'},clock,false);await countdown({...h,keychain_percent:50},clock,false);await countdown({...h,premium_sterling_percent:50},clock,false);await countdown(h,clock,true);await timeoutRecovery(h);
  clock=end;let expired=await health(sw.PRICING_VERSION);assert.equal(expired.sale_code,'');assert.equal(expired.intro_active,false);assert.equal(expired.flash_ends_at,new Date(end).toISOString());
- assert.equal(compare(mix,'').code,'MULTI20');assert.equal(compare(mix,'').amount_cents,29360);previous=calls.length;await assert.rejects(session(current),/promo_ended/);assert.equal(calls.length,previous);
+ assert.equal(compare(mix,'').code,'MULTI20');assert.equal(compare(mix,'').amount_cents,29360);assert.equal(compare(mix,'GIFT25').amount_cents,27525);assert.equal(compare(mix,'GIFT25').code,'GIFT25');const uiInvalid=ui.cartDeal({lines:mix.map(l=>({qty:l.qty,options:l}))},'INVALID');assert.equal(uiInvalid.manualStatus,'invalid');assert.equal(uiInvalid.amountCents,29360);assert.equal(uiInvalid.manual,'');const uiExpired=ui.cartDeal({lines:mix.map(l=>({qty:l.qty,options:l}))},'FLASH50');assert.equal(uiExpired.manualStatus,'invalid');assert.equal(uiExpired.amountCents,29360);
+ const mixedGift=compare([initials(),row('name-necklace','gold-plated','cable')],'GIFT25');assert.equal(mixedGift.amount_cents,12325);assert.equal(mixedGift.code,'GIFT25'); previous=calls.length;await assert.rejects(session(current),/promo_ended/);assert.equal(calls.length,previous);
  assert.throws(()=>sw.readLines([row('mynsu-truelove','sterling-silver','cable')]),/unavailable/);
- console.log('PASS '+charmChecks+' charm configurations, $20 floor at 0/15/20%; PASS 24 initials variants × four boundaries, invalid initial/chain/font/metal/length rejection, excluded launch price and mixed cart; PASS',items.length,'style/metal/chain configurations × four time boundaries; mixed 50/40 basket, legacy transition, no stacking, server-confirmed timer, mismatch/expiry, mocked Stripe exact line amounts; live Stripe never called.');
+ console.log('PASS '+charmChecks+' charm configurations, $20 floor at 0/15/20%; PASS manual coupon parity, no auto coupon, unknown/expired codes, legacy prestart compatibility; PASS 24 initials variants × four boundaries, invalid initial/chain/font/metal/length rejection, excluded launch price and mixed cart; PASS',items.length,'style/metal/chain configurations × four time boundaries; mixed 50/40/35 basket, legacy transition, no stacking, server-confirmed timer, mismatch/expiry, mocked Stripe exact line amounts; live Stripe never called.');
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -1,7 +1,8 @@
 /* ============================================================
    PRICING CONFIG. Change values here only.
-   New regular prices start Jan 4, 2027. Until then the GIFT25 introductory
-   offer would apply automatically until the synchronized proposed cutoff Jan 4 at 05:00 UTC (midnight ET). Release date/cutoff must be approved together before deploying.
+   Current regular prices are unchanged. The dated flash is automatic only
+   within its shared UTC window. The separate manually entered code never
+   auto-applies or starts a countdown. Release Worker and storefront together.
    Checkout Worker holds the same version and price table. Change together.
    ============================================================ */
 window.PRICING = {
@@ -87,13 +88,13 @@ window.PRICING = {
     orderEmail: "josh@launchharbor.co",   /* Josh chose this as the business email, Dec 24 */
     /* Site-issued pricing rules. The Worker bakes the exact verified line prices;
        no Stripe coupon is needed, and the code is valid only on this storefront. */
-    pricingVersion: "2027-flash-v5",
-    flashStartsAt: "2026-12-26T09:45:00.000Z", // Fixed, matching checkout Worker UTC start; never automatically reset.
+    pricingVersion: "2027-flash-v6",
+    flashStartsAt: "2026-12-27T17:05:00.000Z", // Fixed, matching checkout Worker UTC start; never automatically reset.
     introEndsAt: "2027-01-04T05:00:00.000Z",
-    automaticSaleCode: "GIFT25",
+    automaticSaleCode: "FLASH50",
     promoCodes: {
-      GIFT25: { percent: 25, min: 0, intro: true },
-      FLASH50: { percent: 50, keychainPercent: 40, min: 0, intro: true },
+      GIFT25: { percent: 25, min: 0, manual: true },
+      FLASH50: { percent: 50, keychainPercent: 40, premiumSterlingPercent: 35, min: 0, intro: true },
       MULTI15: { percent: 15, min: 0, auto: true },
       MULTI20: { percent: 20, min: 0, auto: true }
     },
@@ -227,22 +228,21 @@ window.PRICING.mynsu = {
 window.PRICING.saleCodeAt = function (now) {
   var P = window.PRICING, t = now == null ? (P.saleClock ? P.saleClock() : Date.now()) : now;
   var start = Date.parse(P.checkout.flashStartsAt);
-  if (Number.isFinite(start) && t >= start) return t < start + 86400000 ? "FLASH50" : "";
-  return t < Date.parse(P.checkout.introEndsAt) ? "GIFT25" : "";
+  return Number.isFinite(start) && t >= start && t < start + 86400000 ? "FLASH50" : "";
 };
 window.PRICING.saleEndAt = function (now) {
   var P = window.PRICING, start = Date.parse(P.checkout.flashStartsAt), code = P.saleCodeAt(now);
-  return code === "FLASH50" ? start + 86400000 : code === "GIFT25" ? Math.min(Date.parse(P.checkout.introEndsAt), Number.isFinite(start) ? start : Infinity) : null;
+  return code === "FLASH50" ? start + 86400000 : null;
 };
 window.PRICING.introActive = function (now) { return !!window.PRICING.saleCodeAt(now); };
-window.PRICING.discountPercent = function (style, code) {
+window.PRICING.discountPercent = function (style, code, metal, chain) {
   var P = window.PRICING, rule = P.checkout.promoCodes[code];
-  if (!rule || style === "two-initial-disc") return 0;
-  if (P.isCharm && P.isCharm(style) && rule.intro) return 0;
-  if (code === "FLASH50") return String(style).indexOf("mynsu-") === 0 ? 0 : String(style).indexOf("keychain") >= 0 ? rule.keychainPercent : rule.percent;
+  if (!rule || style === "two-initial-disc" || String(style).indexOf("mynsu-") === 0) return 0;
+  if (P.isCharm && P.isCharm(style) && (rule.intro || rule.manual)) return 0;
+  if (code === "FLASH50") return String(style).indexOf("keychain") >= 0 ? rule.keychainPercent : metal === "sterling-silver" && (chain === "figaro" || chain === "paperclip") ? rule.premiumSterlingPercent : rule.percent;
   return rule.percent;
 };
 window.PRICING.saleText = function (code) {
-  return code === "FLASH50" ? "50% off selected necklaces and pendants, 40% off keychains" : code === "GIFT25" ? "25% off selected personalized jewelry" : "";
+  return code === "FLASH50" ? "35–50% off selected necklaces and pendants (35% for sterling Figaro or paperclip), 40% off keychains" : "";
 };
 window.PRICING.discountUnit = function (amount, percent) { return Math.round(Math.round(amount * 100) * (100 - percent) / 100) / 100; };

@@ -3,7 +3,7 @@
    together. Each style has its own price, held here on the server (never
    taken from the browser) and sent to Stripe as the line's amount. One
    discount at a time: the multi-buy discount (2 pieces 15%, 3 or more 20%,
-   engraved pieces only) or GIFT25 (all jewelry until the introductory cutoff),
+   engraved pieces only) or the limited flash and manually entered coupon (eligible pieces only),
    whichever saves more. Discount is applied to authoritative line prices.
 
    Settings (Worker > Settings > Variables and Secrets):
@@ -33,7 +33,7 @@ const STYLE_NAMES = {
 /* MYNSU moissanite pieces (draft, Dec 25, 2026). Each comes in one metal on
    an adjustable chain, with no name. Romantic Token is priced by stone size.
    Priced to keep money at a partner cost of half MYNSU's retail; keep in step with
-   PRICING.mynsu in assets/pricing-config.js. GIFT25 applies during intro; multi-buy excludes them. */
+   PRICING.mynsu in assets/pricing-config.js. All promotions exclude these paused pieces. */
 const MYNSU = {
   "mynsu-truelove": { sku: "10464", name: "Truelove heart-cut necklace", metal: "sterling-silver", cents: 19800 },
   "mynsu-inseparabile": { sku: "11947", name: "Inseparabile double heart necklace", metal: "sterling-silver", cents: 21800 },
@@ -76,30 +76,31 @@ const CHAINS = ["cable", "box", "figaro", "paperclip"];
 const LENGTHS = ["14", "16", "18", "20", "22", "24"];
 /* Codes the shop offers, with what each takes off and the order minimum in
    cents that Stripe also checks. Only these are accepted. */
-const LEGACY_VERSION = "2027-intro-v3-countdown";
-const PRICING_VERSION = "2027-flash-v5";
+const LEGACY_VERSION = "2027-flash-v5";
+const PREVIOUS_FLASH_START_ISO = "2026-12-26T09:45:00.000Z";
+const PREVIOUS_FLASH_END = Date.parse(PREVIOUS_FLASH_START_ISO) + 86400000;
+const PRICING_VERSION = "2027-flash-v6";
 const INTRO_END = Date.parse("2027-01-04T05:00:00.000Z");
 /* Coordinated release: one exact UTC instant; never auto-reset. Null disables
-   the flash and leaves the existing introductory offer in place. */
-const FLASH_START_ISO = "2026-12-26T09:45:00.000Z";
+   the flash; manual coupon and ordinary regular/multi-buy prices remain. */
+const FLASH_START_ISO = "2026-12-27T17:05:00.000Z";
 const FLASH_START = Date.parse(FLASH_START_ISO);
 const FLASH_END = FLASH_START + 86400000;
 function saleCodeAt(now) {
-  if (Number.isFinite(FLASH_START) && now >= FLASH_START) return now < FLASH_END ? "FLASH50" : "";
-  return now < INTRO_END ? "GIFT25" : "";
+  return Number.isFinite(FLASH_START) && now >= FLASH_START && now < FLASH_END ? "FLASH50" : "";
 }
 function saleEndAt(now) {
   const sale = saleCodeAt(now);
-  return sale === "FLASH50" ? FLASH_END : sale === "GIFT25" ? Math.min(INTRO_END, Number.isFinite(FLASH_START) ? FLASH_START : INTRO_END) : null;
+  return sale === "FLASH50" ? FLASH_END : null;
 }
-const CODES = { GIFT25: { percent: 25, typed: true }, FLASH50: { percent: 50, keychainPercent: 40, typed: true }, MULTI15: { percent: 15 }, MULTI20: { percent: 20 } };
-function discountPercent(style, code) {
-  if (!code || !CODES[code] || style === "two-initial-disc") return 0;
+const CODES = { GIFT25: { percent: 25, typed: true }, FLASH50: { percent: 50, keychainPercent: 40, premiumSterlingPercent: 35, typed: true }, MULTI15: { percent: 15 }, MULTI20: { percent: 20 } };
+function discountPercent(style, code, metal, chain) {
+  if (!code || !CODES[code] || style === "two-initial-disc" || style.startsWith("mynsu-")) return 0;
   if (CHARMS[style] && CODES[code].typed) return 0;
-  if (code === "FLASH50") return style.startsWith("mynsu-") ? 0 : style.includes("keychain") ? CODES[code].keychainPercent : CODES[code].percent;
+  if (code === "FLASH50") return style.includes("keychain") ? CODES[code].keychainPercent : metal === "sterling-silver" && (chain === "figaro" || chain === "paperclip") ? CODES[code].premiumSterlingPercent : CODES[code].percent;
   return CODES[code].percent;
 }
-function legacyCompatible(now) { return !Number.isFinite(FLASH_START) || now < FLASH_START; }
+function legacyCompatible(now) { return now >= PREVIOUS_FLASH_END && Number.isFinite(FLASH_START) && now < FLASH_START; }
 const MAX_PIECES = 9;
 
 function cors(origin) {
@@ -153,6 +154,7 @@ function readLines(raw) {
       const firstInitial = l.firstInitial.toUpperCase(), secondInitial = l.secondInitial.toUpperCase();
       return { qty, style, metal, name: firstInitial + secondInitial, firstInitial, secondInitial, chain: "cable", length: String(l.chainLength), font: "font-7", month: "", gift: clean(l.giftMessage, 200), picture: false };
     }
+    if (style === "name-birthstone" && l.chainStyle !== "cable") throw new Error("chain_unavailable");
     if (!style || !metal || (!name && l.design !== "picture")) throw new Error("line");
     if (!centsFor(style, metal, "cable")) throw new Error("metal");
     const font = clean(l.font, 10).replace(/[^a-z0-9-]/gi, "");
@@ -176,19 +178,21 @@ function readLines(raw) {
 function pricedUnit(l, code) {
   const base = centsFor(l.style, l.metal, l.chain, l.carat);
   if (!base) throw new Error("price");
-  if (!code || (l.mynsu && code !== "GIFT25")) return base;
-  return Math.round(base * (100 - discountPercent(l.style, code)) / 100);
+  if (!code || l.mynsu) return base;
+  return Math.round(base * (100 - discountPercent(l.style, code, l.metal, l.chain)) / 100);
 }
 function quote(lines, typed, now = Date.now()) {
   const t = String(typed || "").trim().toUpperCase();
   const sale = saleCodeAt(now);
   if (t && t !== "GIFT25" && t !== "FLASH50") throw new Error("promo_invalid");
-  if ((t === "GIFT25" && !sale) || (t === "FLASH50" && sale !== "FLASH50")) throw new Error("promo_ended");
+  if (t === "FLASH50" && sale !== "FLASH50") throw new Error("promo_ended");
   const count = lines.filter(l => !l.mynsu && l.style !== "two-initial-disc").reduce((n,l) => n + l.qty, 0);
   const auto = count >= 3 ? "MULTI20" : count >= 2 ? "MULTI15" : "";
   const subtotal = lines.reduce((n,l) => n + l.qty * pricedUnit(l, ""), 0);
   const totalFor = code => lines.reduce((n,l) => n + l.qty * pricedUnit(l, code), 0);
-  const code = sale && totalFor(sale) < subtotal && totalFor(sale) <= totalFor(auto) ? sale : auto;
+  const candidates = [sale, t === "GIFT25" ? t : "", auto].filter(Boolean);
+  let code = "", best = subtotal;
+  for (const candidate of candidates) { const amount = totalFor(candidate); if (amount < best) { best = amount; code = candidate; } }
   return { code, subtotal_cents: subtotal, amount_cents: totalFor(code) };
 }
 
@@ -224,6 +228,7 @@ async function createSession(env, body) {
   const now = Date.now();
   const acceptedVersion = body.pricing_version;
   if (acceptedVersion !== PRICING_VERSION && !(acceptedVersion === LEGACY_VERSION && legacyCompatible(now))) throw new Error("pricing_version");
+  if (acceptedVersion === LEGACY_VERSION && body.code) throw new Error("pricing_version");
   const { lines, pieces } = readLines(body.lines);
   const q = quote(lines, body.code, now);
   if (!Number.isInteger(body.expected_amount_cents) || body.expected_amount_cents !== q.amount_cents)
@@ -249,7 +254,7 @@ async function createSession(env, body) {
     const label = r.mynsu
       ? MYNSU[r.style].name + ", " + METAL_NAMES[r.metal] + (r.carat ? ", " + r.carat + " ct moissanite" : ", moissanite")
       : STYLE_NAMES[r.style] + ", " + METAL_NAMES[r.metal] + (r.chain ? ", " + r.chain + " chain" : "");
-    const percent = r.mynsu && code !== "GIFT25" ? 0 : discountPercent(r.style, code);
+    const percent = r.mynsu && code !== "GIFT25" ? 0 : discountPercent(r.style, code, r.metal, r.chain);
     const title = label + (percent ? " (" + percent + "% off)" : "");
     form.set(`line_items[${i}][price_data][currency]`, "usd");
     form.set(`line_items[${i}][price_data][unit_amount]`, String(cents));
@@ -270,7 +275,7 @@ async function createSession(env, body) {
   const summary = lines.map((l, k) => (k + 1) + ". " + describe(l)).join("\n");
   form.set("custom_text[submit][message]", ((lines.every((l) => l.mynsu || l.charm) ? "Your order: " : "Engraving: ") + summary).slice(0, 1200));
   form.set("payment_intent_data[description]", ("Lirunelle order: " + lines.map((l) => l.mynsu ? MYNSU[l.style].name : l.charm ? STYLE_NAMES[l.style] : l.name || "Picture").join(", ")).slice(0, 1000));
-  if (code) form.set("metadata[discount]", code + (code === "GIFT25" ? " introductory offer" : " on personalized pieces only"));
+  if (code) form.set("metadata[discount]", code + " on eligible personalized pieces only");
   form.set("metadata[pricing_version]", acceptedVersion);
   form.set("metadata[quoted_amount_cents]", String(q.amount_cents));
   // Recheck the clock just before calling Stripe, and fail closed on mismatch.
@@ -299,15 +304,15 @@ export default {
     if (url.pathname === "/health") {
       const now = Date.now();
       const common = { ok: true, key: !!env.STRIPE_KEY, prices: true, pricing: "per-style", server_time_ms: now, mynsuLive: MYNSU_LIVE, initials_live: true };
-      // Previously cached v3 storefronts remain compatible before the actual start.
-      if (url.searchParams.get("pricing_version") !== PRICING_VERSION && legacyCompatible(now)) {
-        return json({ ...common, pricing_version: LEGACY_VERSION, intro_active: now < INTRO_END, intro_ends_at: new Date(INTRO_END).toISOString() }, 200, origin);
+      // Previously cached v5 storefronts stay compatible at regular prices until the new start.
+      if (url.searchParams.get("pricing_version") === LEGACY_VERSION && legacyCompatible(now)) {
+        return json({ ...common, pricing_version: LEGACY_VERSION, intro_active: false, intro_ends_at: null, legacy_ends_at: new Date(INTRO_END).toISOString(), flash_starts_at: PREVIOUS_FLASH_START_ISO, flash_ends_at: new Date(PREVIOUS_FLASH_END).toISOString(), sale_code: "", necklace_percent: 0, keychain_percent: 0 }, 200, origin);
       }
       const sale = saleCodeAt(now), end = saleEndAt(now);
-      return json({ ...common, pricing_version: PRICING_VERSION, intro_active: !!sale, intro_ends_at: end ? new Date(end).toISOString() : null,
+      return json({ ...common, pricing_version: PRICING_VERSION, manual_promo: true, intro_active: !!sale, intro_ends_at: end ? new Date(end).toISOString() : null,
         legacy_ends_at: new Date(INTRO_END).toISOString(), flash_starts_at: Number.isFinite(FLASH_START) ? new Date(FLASH_START).toISOString() : null,
         flash_ends_at: Number.isFinite(FLASH_END) ? new Date(FLASH_END).toISOString() : null, sale_code: sale,
-        necklace_percent: sale ? discountPercent("name-necklace", sale) : 0, keychain_percent: sale ? discountPercent("coin-keychain", sale) : 0 }, 200, origin);
+        necklace_percent: sale ? discountPercent("name-necklace", sale) : 0, keychain_percent: sale ? discountPercent("coin-keychain", sale) : 0, premium_sterling_percent: sale ? discountPercent("name-necklace", sale, "sterling-silver", "figaro") : 0 }, 200, origin);
     }
     if (url.pathname !== "/checkout" || request.method !== "POST") return json({ error: "not_found" }, 404, origin);
     if (!ALLOWED_ORIGINS.includes(origin)) return json({ error: "origin" }, 403, origin);

@@ -1,11 +1,21 @@
-/* "Worn by you" video strip: below the designer and the collection grid.
-   Videos load only when scrolled into view, play muted, tap for sound. */
+/* Brand-post facades: no social-player request until a visitor chooses it. */
 .worn{padding:3.5rem 0 4rem}
+.worn[hidden]{display:none!important}
 .worn .head{text-align:center;margin:0 auto 1.6rem;max-width:36rem}
 .worn .head h2{margin:.3rem 0 .4rem}
-.worn-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,280px));gap:1rem;justify-content:center}
-.worn-tile{position:relative;aspect-ratio:9/16;border-radius:14px;overflow:hidden;background:#ece6dc}
-.worn-tile video,.worn-tile iframe,.worn-tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border:0;display:block}
-.worn-sound{position:absolute;right:.6rem;bottom:.6rem;border:0;border-radius:999px;padding:.45rem .8rem;font:inherit;font-size:.72rem;letter-spacing:.06em;background:rgba(20,18,16,.62);color:#fff;cursor:pointer}
-.worn-sound:focus-visible{outline:2px solid #fff;outline-offset:2px}
-.worn-shop{display:block;text-align:center;margin-top:.55rem;font-size:.85rem}
+.worn-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),380px));gap:1.25rem;justify-content:center;align-items:start}
+.worn-card{min-width:0}
+.worn-tile{position:relative;border-radius:14px;background:#ece6dc}
+.worn-facade{aspect-ratio:9/16;position:relative;display:grid;place-items:center;border-radius:inherit;overflow:hidden;color:#fff;background:linear-gradient(155deg,#6d5944,#211b17)}
+.worn-facade[hidden],.worn-frame[hidden],.worn-player-status[hidden]{display:none!important}
+.worn-poster{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.worn-facade-content{z-index:1;display:flex;flex-direction:column;align-items:center;gap:.6rem;text-align:center;padding:1.25rem;background:rgba(22,18,15,.74);border-radius:10px;margin:1rem}
+.worn-platform{font-size:.7rem;letter-spacing:.1em;text-transform:uppercase}
+.worn-label{font-size:1rem}
+.worn-play{font:inherit;font-size:.85rem;cursor:pointer;display:inline-block;padding:.65rem 1rem;border-radius:999px;background:#f5f0e9;color:#211b17;border:0;text-decoration:none}
+.worn-play:focus-visible,.worn-post:focus-visible,.worn-shop:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.worn-frame{display:block;border:0;width:100%;border-radius:inherit}
+.worn-tiktok-loaded .worn-frame{aspect-ratio:9/16}
+.worn-instagram-loaded .worn-frame{height:clamp(540px,170vw,720px);min-height:540px;background:#fff}
+.worn-shop,.worn-post,.worn-player-status{display:block;text-align:center;margin:.55rem 0;font-size:.85rem}
+.worn-shop{font-weight:600}

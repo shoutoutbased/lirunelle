@@ -1,63 +1,120 @@
-/* "Worn by you" video strip. Self-hosted, compressed cuts for now; once a
-   video is posted, put its TikTok video id in tiktok or its Instagram Reel
-   code in reel and the tile shows that post instead. */
+/* Social post cards. This list stays empty until Joshua selects a public post
+   for the site, its canonical URL and shoppable destination are verified, and
+   the correct piece is identified. Never paste a share-wrapper URL as a code.
+   Do not download or host the post media. The optional native player is only
+   enabled after the actual official embed and its media permissions are
+   verified; a direct post link works without loading the player.
+   Entry: { platform, postUrl, label, productUrl, productLabel,
+            publicVerified: true, embedVerified: false, poster: "assets/..." }
+   Instagram only: set embedUrl to the verified official same-post iframe URL.
+   TikTok: the official player route is derived from the canonical post ID.
+*/
 (function () {
   var VIDEOS = [];
   var grids = document.querySelectorAll("[data-worn-grid]");
   if (!grids.length) return;
-  /* nothing to show: hide the whole section */
-  if (!VIDEOS.length) { grids.forEach(function (g) { var sec = g.closest(".worn"); if (sec) sec.hidden = true; }); return; }
-  var canObserve = "IntersectionObserver" in window;
-  var watcher = canObserve ? new IntersectionObserver(function (entries) {
-    entries.forEach(function (entry) {
-      var v = entry.target;
-      if (entry.isIntersecting) {
-        if (!v.src) { v.src = v.getAttribute("data-src"); }
-        var p = v.play(); if (p && p.catch) p.catch(function () {});
-      } else if (!v.paused) { v.pause(); }
-    });
-  }, { rootMargin: "200px 0px", threshold: 0.25 }) : null;
-  function embed(item) {
-    var f = document.createElement("iframe");
-    f.loading = "lazy";
-    f.title = item.label;
-    f.allow = "encrypted-media; fullscreen";
-    f.src = item.tiktok ? "https://www.tiktok.com/embed/v2/" + encodeURIComponent(item.tiktok) : "https://www.instagram.com/reel/" + encodeURIComponent(item.reel) + "/embed";
-    return f;
+
+  function post(item) {
+    if (!item || item.publicVerified !== true || typeof item.label !== "string" || !item.label.trim() ||
+        typeof item.productLabel !== "string" || !item.productLabel.trim()) return null;
+    var u, shop;
+    try {
+      u = new URL(item.postUrl);
+      shop = new URL(item.productUrl, "https://lirunelle.com/");
+    } catch (_) { return null; }
+    if (u.protocol !== "https:" || u.username || u.password ||
+        shop.origin !== "https://lirunelle.com" || shop.username || shop.password ||
+        !["/product-engraved.html", "/product-engraved-men.html", "/index.html", "/collection.html"].includes(shop.pathname) ||
+        (shop.pathname === "/index.html" && shop.hash !== "#create")) return null;
+
+    var platform, player = "", path, match;
+    if (item.platform === "tiktok" && u.host === "www.tiktok.com" &&
+        (match = /^\/@([A-Za-z0-9_.]+)\/video\/([0-9]{10,25})\/?$/.exec(u.pathname))) {
+      platform = "TikTok";
+      path = "/@" + match[1] + "/video/" + match[2];
+      if (item.embedVerified === true) player = "https://www.tiktok.com/player/v1/" + match[2] + "?autoplay=0&controls=1&rel=0";
+    } else if (item.platform === "instagram" && u.host === "www.instagram.com" &&
+        (match = /^\/(reel|p)\/([A-Za-z0-9_-]{5,30})\/?$/.exec(u.pathname))) {
+      platform = "Instagram"; path = "/" + match[1] + "/" + match[2] + "/";
+      // Verify the actual official player for this specific post at setup time.
+      if (item.embedVerified === true && item.embedUrl === "https://www.instagram.com" + path + "embed/") player = item.embedUrl;
+    } else return null;
+    var poster = typeof item.poster === "string" && /^\/?assets\/[A-Za-z0-9/_-]+\.(?:webp|jpg|jpeg|png)$/i.test(item.poster) ? "/" + item.poster.replace(/^\//, "") : "";
+    return { label: item.label.trim(), productLabel: item.productLabel.trim(), productUrl: shop.pathname + shop.search + shop.hash,
+      platform: platform, postUrl: u.origin + path, player: player, poster: poster };
   }
-  grids.forEach(function (grid) {
-    VIDEOS.forEach(function (item) {
-      var cell = document.createElement("div");
-      var tile = document.createElement("div");
-      tile.className = "worn-tile";
-      if (item.tiktok || item.reel) {
-        tile.appendChild(embed(item));
-      } else {
-        var v = document.createElement("video");
-        v.muted = true; v.loop = true; v.playsInline = true;
-        v.setAttribute("muted", ""); v.setAttribute("playsinline", ""); v.setAttribute("preload", "none");
-        v.poster = item.poster; v.setAttribute("aria-label", item.label);
-        v.setAttribute("data-src", item.src);
-        var btn = document.createElement("button");
-        btn.type = "button"; btn.className = "worn-sound"; btn.textContent = "Tap for sound";
-        var toggle = function () {
-          if (!v.src) v.src = item.src;
-          v.muted = !v.muted;
-          btn.textContent = v.muted ? "Tap for sound" : "Sound off";
-          var p = v.play(); if (p && p.catch) p.catch(function () {});
+
+  function make(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text) n.textContent = text;
+    return n;
+  }
+  function externalLink(item, label, cls) {
+    var a = make("a", cls, label);
+    a.href = item.postUrl; a.target = "_blank"; a.rel = "noopener noreferrer";
+    return a;
+  }
+
+  function card(item) {
+    var cell = make("article", "worn-card");
+    var tile = make("div", "worn-tile");
+    var preview = make("div", "worn-facade");
+    if (item.poster) {
+      var img = make("img", "worn-poster");
+      img.alt = ""; img.src = item.poster; img.loading = "lazy";
+      preview.appendChild(img);
+    }
+    var cover = make("div", "worn-facade-content");
+    cover.appendChild(make("span", "worn-platform", item.platform));
+    cover.appendChild(make("span", "worn-label", item.label));
+    var status = make("p", "worn-player-status");
+    status.setAttribute("role", "status"); status.hidden = true;
+    if (item.player) {
+      var button = make("button", "worn-play", "Load " + item.platform + " video");
+      button.type = "button";
+      cover.appendChild(button);
+      button.addEventListener("click", function () {
+        if (button.disabled) return;
+        button.disabled = true;
+        var f = make("iframe", "worn-frame");
+        f.title = item.label + " on " + item.platform;
+        f.allow = "encrypted-media; fullscreen";
+        f.setAttribute("allowfullscreen", "");
+        f.referrerPolicy = "strict-origin-when-cross-origin";
+        var fail = function () {
+          f.hidden = true; status.textContent = "Player unavailable. Use the original post link below."; status.hidden = false;
         };
-        btn.addEventListener("click", function (e) { e.stopPropagation(); toggle(); });
-        v.addEventListener("click", toggle);
-        tile.appendChild(v); tile.appendChild(btn);
-        if (watcher) watcher.observe(v); else v.src = item.src;
-      }
-      cell.appendChild(tile);
-      if (item.shop) {
-        var a = document.createElement("a");
-        a.className = "worn-shop"; a.href = item.shop; a.textContent = "Shop the Hebrew name necklace";
-        cell.appendChild(a);
-      }
-      grid.appendChild(cell);
-    });
+        f.addEventListener("error", fail);
+        if (item.platform === "TikTok") {
+          window.addEventListener("message", function (e) {
+            if (e.origin !== "https://www.tiktok.com" || e.source !== f.contentWindow || !e.data || e.data["x-tiktok-player"] !== true) return;
+            if (e.data.type === "onPlayerError" || e.data.type === "onError") fail();
+          });
+        }
+        tile.classList.add(item.platform === "Instagram" ? "worn-instagram-loaded" : "worn-tiktok-loaded");
+        preview.hidden = true;
+        tile.appendChild(f);
+        f.src = item.player;
+      });
+    } else {
+      cover.appendChild(externalLink(item, "Watch on " + item.platform, "worn-play"));
+    }
+    preview.appendChild(cover);
+    tile.appendChild(preview);
+    cell.appendChild(tile);
+    cell.appendChild(status);
+    // These stay accessible if the third-party player fails or is blocked.
+    cell.appendChild(externalLink(item, "Watch on " + item.platform, "worn-post"));
+    var shop = make("a", "worn-shop", "Shop " + item.productLabel);
+    shop.href = item.productUrl; cell.appendChild(shop);
+    return cell;
+  }
+
+  var ready = VIDEOS.map(post).filter(Boolean);
+  grids.forEach(function (grid) {
+    var section = grid.closest(".worn");
+    if (section) section.hidden = !ready.length;
+    ready.forEach(function (item) { grid.appendChild(card(item)); });
   });
 })();
