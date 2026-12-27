@@ -1,0 +1,8 @@
+.memory-box-shelf{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:clamp(1.5rem,5vw,4rem);padding:clamp(1rem,4vw,2.6rem);border:1px solid var(--line,#e1dbd0);border-radius:1rem;background:var(--surface,#fbf7f0);margin:2rem 0 3rem}
+.memory-box-shelf img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:cover;border-radius:.7rem}
+.memory-box-shelf h2{font-size:clamp(1.9rem,4vw,3.2rem);margin:.3rem 0 .75rem;line-height:1.1}
+.memory-box-shelf p{max-width:32rem;line-height:1.65;margin:0 0 1rem}
+.memory-box-shelf .small{font-size:.78rem;color:var(--muted,#71695f)}
+.memory-box-shelf .eyebrow{letter-spacing:.15em}
+.memory-box-shelf .btn{display:inline-flex}
+@media(max-width:650px){.memory-box-shelf{grid-template-columns:1fr;gap:1rem;margin:1.5rem 0 2rem;padding:1rem}.memory-box-shelf h2{font-size:2rem}}
