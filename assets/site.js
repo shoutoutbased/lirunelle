@@ -297,7 +297,7 @@
       var title = document.querySelector("[data-style-title]");
       if (title) title.textContent = styleNames[requestedStyle];
       /* the tab and shared-link title follow the piece, for ad landing pages */
-      if (styleNames[requestedStyle]) document.title = styleNames[requestedStyle] + ", engraved to order · Lirunelle";
+      if (styleNames[requestedStyle]) document.title = styleNames[requestedStyle] + (requestedStyle === "initial-heart" ? ", made to order" : ", engraved to order") + " · Lirunelle";
       var styleDescs = {
         "name-birthstone": "Your name cut from the metal with a ring at each end, and a 6 mm birthstone crystal set in the chain beside it. On a cable chain.",
         "name-necklace": "Your name cut from the metal in a flowing script, with a ring at each end. About 9 to 14 mm tall; the width follows the name, up to about 40 mm.",
@@ -333,7 +333,7 @@
       if (requestedStyle === "initial-heart") {
         /* no 3D model for this one: show the maker's photos instead */
         var stage = document.querySelector("[data-necklace-viewer]");
-        if (stage) { stage.removeAttribute("data-necklace-viewer"); stage.innerHTML = '<img src="assets/styled/initial-heart.jpg" width="800" height="800" alt="Silver double initial heart necklace with S and M initials" style="width:100%;height:auto;display:block">'; }
+        if (stage) { var still = document.createElement("div"); still.className = "viewer-stage viewer-photo"; stage.replaceWith(still); stage = still; stage.innerHTML = '<img src="assets/styled/initial-heart.jpg" width="800" height="800" alt="Silver double initial heart necklace with S and M initials" style="width:100%;height:auto;display:block">'; }
         if (photos) { photos.hidden = false; photos.innerHTML = '<summary>All three finishes</summary><img src="assets/styled/initial-heart-finishes.jpg" width="800" height="800" loading="lazy" alt="Gold, silver and rose gold double initial heart necklaces with example initials"><p class="small muted">Maker\'s photos with example initials. Yours are cut with your own two initials.</p>'; }
       }
       var priced = isPriced(requestedStyle);
