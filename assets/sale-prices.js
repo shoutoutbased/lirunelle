@@ -9,6 +9,7 @@
   function money(n) { return "$" + Number(n).toFixed(2).replace(/\.00$/, ""); }
   function labelContents(amount, from, showSavings, style) {
     var prefix = from ? "From " : "";
+    if (pricing.isCharm && pricing.isCharm(style) && !(pricing.charmsOn && pricing.charmsOn())) return '<span class="sale-price-pending">Currently unavailable</span>';
     if (!verified) return '<span class="sale-price-pending">' + (healthFailed ? "Price temporarily unavailable" : "Checking price…") + '</span>';
     var code = pricing.saleCodeAt(), percent = pricing.discountPercent(style, code);
     if (!percent) return prefix + money(amount) + (style === "two-initial-disc" ? ' <span class="sale-with">launch price</span>' : "");
@@ -75,9 +76,10 @@
             h.necklace_percent !== pricing.discountPercent("name-necklace", code) || h.keychain_percent !== pricing.discountPercent("coin-keychain", code)) throw Error("pricing version");
         var base = clock(), roundTrip = Math.max(0, base - requestedAt);
         pricing.saleClock = function () { return h.server_time_ms + roundTrip + Math.max(0, clock() - base); };
+        pricing.charmsVerified = typeof pricing.charmsCapability === "string" && h.charms_capability === pricing.charmsCapability;
         verified = true; healthFailed = false; pricing.saleVerified = true; pricing.saleHealthFailed = false; timer = node; phase = pricing.saleCodeAt(); cutoff = pricing.saleEndAt();
         mount(); tick(); if (window.dispatchEvent) window.dispatchEvent(new Event("lirunelle:pricing-verified"));
-      }).catch(function () { healthFailed = true; pricing.saleVerified = false; pricing.saleHealthFailed = true; mount(); if (window.dispatchEvent) window.dispatchEvent(new Event("lirunelle:pricing-verified")); if (healthRetries++ < 1) setTimeout(initCountdown, 5000); });
+      }).catch(function () { healthFailed = true; pricing.saleVerified = false; pricing.charmsVerified = false; pricing.saleHealthFailed = true; mount(); if (window.dispatchEvent) window.dispatchEvent(new Event("lirunelle:pricing-verified")); if (healthRetries++ < 1) setTimeout(initCountdown, 5000); });
   }
   window.LirunelleSale = { priceLabel: priceLabel, offerText: offerText, remainingAt: remainingAt };
   function mount() {
