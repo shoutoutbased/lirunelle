@@ -43,10 +43,11 @@ const MYNSU = {
   "mynsu-romantic-token": { sku: "10027", name: "Romantic Token solitaire necklace", metal: "sterling-silver", carats: {"1":11800,"2":14400,"3":19800} }
 };
 const MYNSU_LIVE = false;
-/* Fixed-design charms from Jeweliful's catalog: nothing is engraved. The moon
+/* Fixed-design charms from Jeweliful's catalog: no custom engraving is offered. The moon
    takes a birth month, the word pieces one of Jeweliful's 5 lettering styles.
    Keep in step with PRICING.charms in assets/pricing-config.js. They stay out
    of the timed sales so every sale keeps at least $20. */
+const CHARMS_CAPABILITY = "jeweliful-charms-v1";
 const CHARMS = {
   "moon-birthstone": { sku: "FX104", month: true },
   "soulmate": { sku: "GW82", variants: 5 },
@@ -114,14 +115,17 @@ const METAL_NAMES = { "gold-plated": "gold plated", "rose-gold-plated": "rose go
    more here: at 50% off that still covers the $10. Keep in step with
    chainExtra in assets/pricing-config.js. */
 const CHAIN_EXTRA = { figaro: 2100, paperclip: 2100 };
-function chainExtra(style, chain) { return style === "two-initial-disc" || style.includes("keychain") ? 0 : (CHAIN_EXTRA[chain] || 0); }
+function chainExtra(style, chain, metal) {
+  if (style === "two-initial-disc" || style.includes("keychain")) return 0;
+  return (CHAIN_EXTRA[chain] || 0) + (CHARMS[style] && metal === "sterling-silver" ? ({ figaro: 200, paperclip: 800 })[chain] || 0 : 0);
+}
 function centsFor(style, metal, chain, carat) {
   const m = MYNSU[style];
   if (m) return metal !== m.metal ? 0 : m.carats ? (m.carats[carat] || 0) : m.cents;
   const p = STYLE_PRICES[style];
   if (!p) return 0;
   const base = metal === "sterling-silver" ? (p[1] || 0) : p[0];
-  return base ? base + chainExtra(style, chain) : 0;
+  return base ? base + chainExtra(style, chain, metal) : 0;
 }
 function clean(s, max) { return String(s == null ? "" : s).replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, max); }
 
@@ -215,7 +219,7 @@ function skuFor(l) {
 }
 function describe(l) {
   if (l.mynsu) return [MYNSU[l.style].name, METAL_NAMES[l.metal], l.carat ? l.carat + " ct" : "", l.qty > 1 ? "x" + l.qty : "", skuFor(l), "order from MYNSU"].filter(Boolean).join(", ");
-  if (l.charm) return [STYLE_NAMES[l.style], l.variant ? "lettering style " + l.variant : "", METAL_NAMES[l.metal], l.chain + " " + l.length + "in", l.month ? "birth month " + l.month : "", l.qty > 1 ? "x" + l.qty : "", skuFor(l), "nothing engraved"].filter(Boolean).join(", ");
+  if (l.charm) return [STYLE_NAMES[l.style], l.variant ? "lettering style " + l.variant : "", METAL_NAMES[l.metal], l.chain + " " + l.length + "in", l.month ? "birth month " + l.month : "", l.qty > 1 ? "x" + l.qty : "", skuFor(l), "no custom engraving"].filter(Boolean).join(", ");
   if (l.style === "two-initial-disc") return ["First initial: " + l.firstInitial, "Second initial: " + l.secondInitial, "two-initial disc pendant", METAL_NAMES[l.metal], "cable " + l.length + "in", "Jeweliful catalog font 7", skuFor(l), l.qty > 1 ? "x" + l.qty : ""].filter(Boolean).join(", ");
   return [l.name || "Picture", l.style.replace(/-/g, " "), l.metal.replace(/-/g, " "), l.chain + " " + l.length + "in", l.font && l.style !== "hebrew-name" ? "Jeweliful catalog font " + l.font.replace("font-", "") : "", l.month ? "month " + l.month : "", l.qty > 1 ? "x" + l.qty : "", skuFor(l)].filter(Boolean).join(", ");
 }
@@ -225,6 +229,7 @@ async function createSession(env, body) {
   const acceptedVersion = body.pricing_version;
   if (acceptedVersion !== PRICING_VERSION && !(acceptedVersion === LEGACY_VERSION && legacyCompatible(now))) throw new Error("pricing_version");
   const { lines, pieces } = readLines(body.lines);
+  if (lines.some(l => l.charm) && body.charms_capability !== CHARMS_CAPABILITY) throw new Error("charm_unavailable");
   const q = quote(lines, body.code, now);
   if (!Number.isInteger(body.expected_amount_cents) || body.expected_amount_cents !== q.amount_cents)
     throw new Error("amount_mismatch");
@@ -238,7 +243,7 @@ async function createSession(env, body) {
   /* Group lines that share a style and metal, so Stripe shows one row each. */
   const rows = {};
   lines.forEach((l) => {
-    const extra = chainExtra(l.style, l.chain) ? l.chain : "";
+    const extra = chainExtra(l.style, l.chain, l.metal) ? l.chain : "";
     const k = l.style + "|" + l.metal + "|" + extra + "|" + (l.carat || "");
     rows[k] = rows[k] || { style: l.style, metal: l.metal, chain: extra, carat: l.carat || "", mynsu: !!l.mynsu, qty: 0 }; rows[k].qty += l.qty;
   });
@@ -298,7 +303,7 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === "/health") {
       const now = Date.now();
-      const common = { ok: true, key: !!env.STRIPE_KEY, prices: true, pricing: "per-style", server_time_ms: now, mynsuLive: MYNSU_LIVE, initials_live: true };
+      const common = { ok: true, key: !!env.STRIPE_KEY, prices: true, pricing: "per-style", server_time_ms: now, mynsuLive: MYNSU_LIVE, initials_live: true, charms_capability: CHARMS_CAPABILITY };
       // Previously cached v3 storefronts remain compatible before the actual start.
       if (url.searchParams.get("pricing_version") !== PRICING_VERSION && legacyCompatible(now)) {
         return json({ ...common, pricing_version: LEGACY_VERSION, intro_active: now < INTRO_END, intro_ends_at: new Date(INTRO_END).toISOString() }, 200, origin);

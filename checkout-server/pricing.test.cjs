@@ -50,10 +50,12 @@ const charmBase={"moon-birthstone":66,"soulmate":62,"hope":62,"leo-constellation
 const charm=(style,metal="gold-plated",chain="cable",qty=1)=>({qty,style,metal,chainStyle:chain,chainLength:"18",font:"",name:"",birthMonth:style==="moon-birthstone"?"4":"",variant:style==="soulmate"||style==="hope"?"3":"",design:""});
 let charmChecks=0;
 for(const [style,base] of Object.entries(charmBase))for(const metal of ["gold-plated","rose-gold-plated","silver-plated","sterling-silver"])for(const chain of ["cable","box","figaro","paperclip"]){
- const regular=base+(metal==="sterling-silver"?10:0)+(["figaro","paperclip"].includes(chain)?21:0);
+ const regular=base+(metal==="sterling-silver"?10:0)+(["figaro","paperclip"].includes(chain)?21:0)+(metal==="sterling-silver"?({figaro:2,paperclip:8}[chain]||0):0);
  assert.equal(P.priceFor(style,metal,chain),regular);assert.equal(sw.centsFor(style,metal,chain),regular*100);
  for(const t of [start-1,start,end-1,end]){clock=t;const q=compare([charm(style,metal,chain)]);assert.equal(q.amount_cents,regular*100);assert.equal(q.code,"");charmChecks++;}
- const cost=charmCost[style]+(metal==="sterling-silver"?5:0)+(["figaro","paperclip"].includes(chain)?10:0)+(chain==="box"?3:0)+6;
+ // Actual dashboard costs, all lengths; include single US shipment and packaging after free allowance.
+ const extras = metal==="sterling-silver"?{cable:5,box:8,figaro:30,paperclip:35}:{cable:0,box:3,figaro:10,paperclip:10};
+ const cost=charmCost[style]+extras[chain]+6+1.30;
  for(const pct of [0,15,20]){const paid=regular*(100-pct)/100;assert.ok(paid-cost-(paid*0.029+0.30)>=20,style+" "+metal+" "+chain+" "+pct+"% keeps $20");}
 }
 clock=end;assert.equal(compare([charm("hope"),charm("leo-constellation")]).code,"MULTI15");
@@ -72,6 +74,7 @@ async function countdown(h,t,valid){
  const ctx={window:{},document:d,Date:LocalDate,Intl,fetch:async()=>({ok:true,json:async()=>h}),setInterval:f=>q.push(f),setTimeout(){},location:{search:''}};
  vm.runInNewContext(fixed['assets/pricing-config.js'],ctx);vm.runInNewContext(fixed['assets/sale-prices.js'],ctx);
  await new Promise(r=>setImmediate(r));assert.equal(banner.hidden,!valid);assert.equal(cart.hidden,!valid);
+ assert.equal(ctx.window.PRICING.charmsOn(),valid && h.charms_capability === "jeweliful-charms-v1");
  const a=ctx.window.LirunelleSale;
  if(!valid){assert.doesNotMatch(a.priceLabel(94,false,true,'name-necklace'),/<s>|50%/);return;}
  assert.match(banner.innerHTML,/UP TO 50% OFF/);assert.equal(deadline.datetime,new Date(end).toISOString());
@@ -92,9 +95,13 @@ async function countdown(h,t,valid){
  await assert.rejects(sw.createSession({STRIPE_KEY:'mock'},{...body(current),code:'REFERRAL'}),/promo_invalid/);assert.equal(calls.length,previous);
  override=1;await assert.rejects(session(current),/amount_mismatch/);assert.match(calls.at(-1).url,/expire$/);override=null;
  clock=end-15000;let h=await health(sw.PRICING_VERSION);assert.equal(h.sale_code,'FLASH50');assert.equal(h.flash_starts_at,fixture);assert.equal(h.flash_ends_at,new Date(end).toISOString());
- assert.equal(h.initials_live,true);await countdown({...h,initials_live:false},clock,false);await countdown({...h,pricing_version:'old'},clock,false);await countdown({...h,keychain_percent:50},clock,false);await countdown(h,clock,true);
+ assert.equal(h.initials_live,true);await countdown({...h,initials_live:false},clock,false);await countdown({...h,pricing_version:'old'},clock,false);await countdown({...h,keychain_percent:50},clock,false);await countdown({...h,charms_capability:undefined},clock,true);await countdown(h,clock,true);
  clock=end;let expired=await health(sw.PRICING_VERSION);assert.equal(expired.sale_code,'');assert.equal(expired.intro_active,false);assert.equal(expired.flash_ends_at,new Date(end).toISOString());
  assert.equal(compare(mix,'').code,'MULTI20');assert.equal(compare(mix,'').amount_cents,29360);previous=calls.length;await assert.rejects(session(current),/promo_ended/);assert.equal(calls.length,previous);
+ const charmMix=[charm("soulmate","sterling-silver","paperclip"),charm("hope"),row("name-necklace","gold-plated","cable")];
+ const cq=compare(charmMix);const cb={lines:charmMix,code:"",pricing_version:sw.PRICING_VERSION,expected_amount_cents:cq.amount_cents};
+ previous=calls.length;await assert.rejects(sw.createSession({STRIPE_KEY:"mock"},cb),/charm_unavailable/);assert.equal(calls.length,previous);
+ assert.equal(expired.charms_capability,"jeweliful-charms-v1");await sw.createSession({STRIPE_KEY:"mock"},{...cb,charms_capability:expired.charms_capability});const cf=new URLSearchParams(calls.at(-1).opts.body);assert.match(cf.get("metadata[piece_1]"),/GW82.*no custom engraving/);assert.equal(cf.get("line_items[0][price_data][unit_amount]"),"8080");
  assert.throws(()=>sw.readLines([row('mynsu-truelove','sterling-silver','cable')]),/unavailable/);
  console.log('PASS '+charmChecks+' charm configurations, $20 floor at 0/15/20%; PASS 24 initials variants × four boundaries, invalid initial/chain/font/metal/length rejection, excluded launch price and mixed cart; PASS',items.length,'style/metal/chain configurations × four time boundaries; mixed 50/40 basket, legacy transition, no stacking, server-confirmed timer, mismatch/expiry, mocked Stripe exact line amounts; live Stripe never called.');
 })().catch(e=>{console.error(e);process.exitCode=1});
