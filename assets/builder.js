@@ -389,7 +389,7 @@ function start() {
       var amount = pricing.priceFor ? pricing.priceFor(answers.style, answers.metal, answers.chainStyle, answers.carat) : pricing.products.engraved.price;
       var price = el("p", "maker-price", "$" + amount);
       /* Display the same authoritative introductory price, if active. */
-      if (window.LirunelleSale) price.innerHTML = window.LirunelleSale.priceLabel(amount, false, true, answers.style);
+      if (window.LirunelleSale) price.innerHTML = window.LirunelleSale.priceLabel(amount, false, true, answers.style, answers.metal, answers.chainStyle);
       buy.appendChild(price);
       buy.appendChild(el("p", "maker-ship", "Free US shipping"));
       if (gem) {
