@@ -147,6 +147,9 @@ window.PRICING = {
   }
 };
 window.PRICING.isCharm = function (style) { return !!(window.PRICING.charms || {})[style]; };
+// New catalog capabilities are independent of the unchanged legacy price version.
+window.PRICING.charmsCapability = "jeweliful-charms-v1";
+window.PRICING.charmsOn = function () { return window.PRICING.charmsVerified === true; };
 window.PRICING.tierFor = function (style, metal) {
   var stone = window.PRICING.stoneStyles.indexOf(style) >= 0;
   var sterling = metal === "sterling-silver";
@@ -155,6 +158,7 @@ window.PRICING.tierFor = function (style, metal) {
 window.PRICING.priceFor = function (style, metal, chain) {
   var P = window.PRICING, p = P.stylePrices[style];
   var extra = style !== "two-initial-disc" && String(style).indexOf("keychain") < 0 ? ((P.chainExtra || {})[chain] || 0) : 0;
+  if (P.isCharm(style) && metal === "sterling-silver") extra += ({ figaro: 2, paperclip: 8 })[chain] || 0;
   if (!p) return P.tiers[P.tierFor(style, metal)].price + extra;
   return (metal === "sterling-silver" && p[1] ? p[1] : p[0]) + extra;
 };
