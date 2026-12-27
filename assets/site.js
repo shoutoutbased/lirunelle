@@ -511,7 +511,7 @@
           var chosen = valueOf("metal");
           var amount = PP.priceFor(piece, chosen || "gold-plated", valueOf("chainStyle"));
           var sale = window.LirunelleSale;
-          if (sale) pe.innerHTML = sale.priceLabel(amount, !chosen, !!chosen, piece);
+          if (sale) pe.innerHTML = sale.priceLabel(amount, !chosen, !!chosen, piece, chosen || "gold-plated", valueOf("chainStyle"));
           else pe.textContent = (chosen ? "$" : "From $") + amount;
         }
         var viewer = document.querySelector("[data-necklace-viewer]");

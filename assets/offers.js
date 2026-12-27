@@ -161,9 +161,10 @@
      out per line: the multi-buy code for 2 or 3+ of the same piece, or the
      code the shopper typed, whichever saves more. Never both. */
   var CODES = CO.promoCodes || {};
-  var PROMO_KEY = "lirunelle_promo_code";
-  function typedCode() { try { return (localStorage.getItem(PROMO_KEY) || "").toUpperCase(); } catch (e) { return ""; } }
-  function setTypedCode(v) { try { if (v) localStorage.setItem(PROMO_KEY, v); else localStorage.removeItem(PROMO_KEY); } catch (e) {} }
+  var PROMO_KEY = "lirunelle_manual_promo_v6";
+  var enteredCode = ""; try { enteredCode = (localStorage.getItem(PROMO_KEY) || "").toUpperCase(); } catch(e) {}
+  function typedCode() { return enteredCode; }
+  function setTypedCode(v) { enteredCode = v; try { if (v) localStorage.setItem(PROMO_KEY, v); else localStorage.removeItem(PROMO_KEY); } catch (e) {} }
   function saving(code, amount) {
     var c = CODES[code];
     return c && amount >= c.min ? Math.round(amount * c.percent) / 100 : 0;
@@ -176,7 +177,7 @@
     var typed = P.saleCodeAt();
     var autoSave = auto ? saving(auto, amount) : 0;
     if (typed && CODES[typed]) {
-      var typedSave = line.qty * (Math.round(linePrice(line.options) * 100) - Math.round(P.discountUnit(linePrice(line.options), P.discountPercent(line.options.style, typed)) * 100)) / 100;
+      var typedSave = line.qty * (Math.round(linePrice(line.options) * 100) - Math.round(P.discountUnit(linePrice(line.options), P.discountPercent(line.options.style, typed, line.options.metal, line.options.chainStyle)) * 100)) / 100;
       if (typedSave >= autoSave && typedSave > 0) return { code: typed, save: typedSave, kind: "typed", beat: auto };
       if (auto) return { code: auto, save: autoSave, kind: "multi", beat: typed };
       return { code: typed, save: 0, kind: "short" };
@@ -203,22 +204,25 @@
     function save(code) {
       if (!CODES[code]) return 0;
       return c.lines.reduce(function(n,l){
-        if (code !== "GIFT25" && !dealLine(l)) return n;
+        if (!dealLine(l)) return n;
         var price = linePrice(l.options);
-        return n + l.qty * (Math.round(price * 100) - Math.round(P.discountUnit(price, P.discountPercent(l.options.style, code)) * 100));
+        return n + l.qty * (Math.round(price * 100) - Math.round(P.discountUnit(price, P.discountPercent(l.options.style, code, l.options.metal, l.options.chainStyle)) * 100));
       },0);
     }
     var auto = count >= 3 ? "MULTI20" : count >= 2 ? "MULTI15" : "";
-    var autoSave = save(auto);
-    var saleCode = P.saleCodeAt(), saleSave = save(saleCode);
-    if (saleCode && saleSave > 0 && saleSave >= autoSave) return {code:saleCode,save:saleSave/100,kind:"automatic",amountCents:total-saleSave};
-    return {code:auto,save:autoSave/100,kind:auto?"multi":"",amountCents:total-autoSave};
+    var manual = typed === "GIFT25" ? typed : "", saleCode = P.saleCodeAt(), top = {code:"",save:0,kind:"",amountCents:total};
+    [[saleCode,"automatic"],[manual,"typed"],[auto,"multi"]].forEach(function(pair){
+      var cents=save(pair[0]); if (cents>total-top.amountCents) top={code:pair[0],save:cents/100,kind:pair[1],amountCents:total-cents};
+    });
+    // Do not submit unknown/expired shopper codes. Show a useful message and keep the valid best price.
+    top.manual = manual; top.manualStatus = !typed ? "" : !manual ? "invalid" : !save(manual) ? "ineligible" : top.kind === "typed" ? "applied" : "better";
+    return top;
   }
   function goServer(btn) {
     var c = cart();
     if (!c.lines.length) return;
     if (!P.saleVerified) { var pendingNote = document.querySelector("[data-checkout-note]"); if (pendingNote) pendingNote.textContent = "Pricing is not verified. Refresh and try again. No payment taken."; return; }
-    var deal = cartDeal(c), code = deal.kind === "automatic" ? deal.code : "";
+    var deal = cartDeal(c), code = deal.manual || (deal.kind === "automatic" ? deal.code : "");
     if (deal.error) { renderPromoNote([deal]); return; }
     var lines = [];
     c.lines.forEach(function (l) { var o = cleanOptions(l.options); lines.push({ qty: l.qty, style: o.style || "horizontal-bar", metal: o.metal, chainStyle: o.chainStyle, chainLength: o.chainLength, font: o.font, name: o.name, firstInitial: o.firstInitial, secondInitial: o.secondInitial, birthMonth: o.birthMonth, giftMessage: o.giftMessage, design: o.design, carat: o.carat }); });
@@ -243,6 +247,7 @@
         }
         /* a piece in a font Jeweliful doesn't make it in */
         if (err && err.message === "initials") { var inf = document.querySelector("[data-checkout-note]"); if (inf) inf.textContent = "Please choose two individual initials, a cable chain and an available length for the intertwined initials necklace. No payment taken."; return; }
+        if (err && err.message === "chain_unavailable") { var chf=document.querySelector("[data-checkout-note]"); if(chf) chf.textContent="A selected chain is unavailable for this style. Remove that piece and design it again. No payment taken."; return; }
         if (err && err.message === "font") {
           var nf = document.querySelector("[data-checkout-note]");
           if (nf) nf.textContent = "One piece in your cart has a font that style isn't made in. Please remove it and design it again.";
@@ -424,7 +429,9 @@
       slot.querySelector("[data-cart-offers]").innerHTML = "";
       var main = document.querySelector("[data-checkout-main]"), note = document.querySelector("[data-checkout-note]");
       if (main) main.hidden = true;
-      if (note) note.textContent = P.saleHealthFailed ? "Pricing is temporarily unavailable. Refresh and try again." : "Confirming current pricing.";
+      if (note) { note.textContent = P.saleHealthFailed ? "Could not verify pricing. " : "Checking the price with our checkout server…";
+        if (P.saleHealthFailed && window.LirunelleSale && window.LirunelleSale.retry) { var retry=document.createElement("button"); retry.type="button"; retry.className="btn"; retry.textContent="Retry pricing"; retry.addEventListener("click",function(){window.LirunelleSale.retry();}); note.appendChild(retry); }
+      }
       if (P.saleHealthFailed) slot.querySelector("[data-cart-total]").textContent = "Price unavailable";
       return;
     }
@@ -456,6 +463,7 @@
     var msg = document.querySelector("[data-promo-msg]");
     if (!msg) return;
     var typed = typedCode(), text = "";
+    var manual = deals[0] && deals[0].manualStatus;
     var beat = deals.filter(function (d) { return d.beat === typed && d.kind === "multi"; })[0];
     var used = deals.filter(function (d) { return d.kind === "typed"; })[0];
     if (deals.some(function(d){return d.kind === "automatic";})) text = P.saleText(P.saleCodeAt()) + " applied automatically. No code needed.";
@@ -466,13 +474,24 @@
     else if (used) text = typed + " applied. Only one discount applies, so multi-buy savings don't add to it.";
     else if (deals.some(function (d) { return d.kind === "short"; })) text = typed + " needs a bigger order, so it doesn't apply yet.";
     else if (deals.some(function (d) { return d.kind === "unknown" || d.unknown; })) text = "That code is not available."
+    if (manual === "invalid") text += (text ? " " : "") + "That promo code is not available.";
+    if (manual === "ineligible") text += (text ? " " : "") + "That promo code does not apply to items in this cart.";
+    if (manual === "better") text += (text ? " " : "") + "A better offer is applied. Your entered code is saved; only one offer can apply.";
     if (cart().lines.some(function (l) { return l.options.style === "two-initial-disc"; })) text += (text ? " " : "") + "Intertwined initials launch price is excluded from other offers.";
     msg.textContent = text;
+  }
+  function mountPromoBox() {
+    var row = document.querySelector("[data-discount-row]");
+    if (!row || !row.parentNode || document.querySelector("[data-promo-form]")) return;
+    var f = document.createElement("form"); f.className = "promo-box"; f.setAttribute("data-promo-form", ""); f.noValidate = true;
+    f.innerHTML = '<label class="small" for="promo-code">Promo code</label><div class="promo-box-row"><input id="promo-code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40"><button class="btn" type="submit">Apply</button></div><p class="small muted" data-promo-msg aria-live="polite"></p>';
+    row.parentNode.insertBefore(f,row); var input=f.querySelector("input"); input.value=typedCode();
+    f.addEventListener("submit",function(e){e.preventDefault(); var code=input.value.trim().toUpperCase(); setTypedCode(code); input.value=code; renderAll();});
   }
   function mountPromoHint() {
     var total = document.querySelector("[data-cart-total]");
     if (!total || !total.parentNode || document.querySelector(".promo-hint")) return;
-    // Verified server offers are automatic. No customer-entered codes are enabled.
+    // Verified server offers and explicitly-entered promo codes use the same quote.
     var hint = document.createElement("p");
     hint.className = "small muted promo-hint";
     hint.textContent = "Checking the current checkout offer.";
@@ -545,6 +564,7 @@
         slot.parentNode.insertBefore(up, slot.nextSibling);
       }
       maybeStartBogo(cart());
+      mountPromoBox();
       mountPromoHint();
       renderAll();
       window.addEventListener("lirunelle:pricing-verified", renderAll);
