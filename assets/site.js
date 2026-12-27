@@ -389,7 +389,7 @@
         chainLength: { "14": "14 inches", "16": "16 inches", "18": "18 inches", "20": "20 inches", "22": "22 inches", "24": "24 inches" },
         birthMonth: { "1": "January", "2": "February", "3": "March", "4": "April", "5": "May", "6": "June", "7": "July", "8": "August", "9": "September", "10": "October", "11": "November", "12": "December" }
       };
-      var titles = { metal: "Metal", birthMonth: "Birth month", chainStyle: "Chain style", chainLength: "Chain length", font: "Font", name: "Name", giftMessage: "Gift message" }; if (piece === "two-initial-disc") titles.name = "Initials";
+      var titles = { metal: "Metal", birthMonth: "Birth month", chainStyle: "Chain style", chainLength: "Chain length", font: "Font", name: "Name", giftMessage: "Printed gift note" }; if (piece === "two-initial-disc") titles.name = "Initials";
       /* only the fonts Jeweliful offers for this exact piece */
       var fontNumbers = window.PRICING && window.PRICING.fontsFor ? window.PRICING.fontsFor(piece) : [];
       var fontBox = stepper.querySelector("[data-font-choices]");
@@ -437,14 +437,14 @@
       });
       var valueOf = function (key) {
         var el = stepper.querySelector('[data-option="' + key + '"]');
-        return el ? String(el.value || "").trim() : "";
+        return el ? (key === "giftMessage" ? window.PRICING.giftNoteText(el.value) : String(el.value || "").trim()) : "";
       };
       var setValue = function (key, value) {
         var el = stepper.querySelector('[data-option="' + key + '"]');
         if (el) el.value = value;
       };
       var validStep = function (key) {
-        if (key === "giftMessage") return true;
+        if (key === "giftMessage") return window.PRICING.giftNoteValid(valueOf(key));
         var value = valueOf(key);
         if (!value) return false;
         if (key === "name") return piece !== "two-initial-disc" || (/^[A-Z]$/.test(valueOf("firstInitial")) && /^[A-Z]$/.test(valueOf("secondInitial")));
@@ -457,6 +457,8 @@
         var panel = stepper.querySelector('[data-step="' + current + '"]');
         var next = panel && panel.querySelector("[data-step-continue]");
         if (next) next.disabled = !validStep(current);
+         var giftCount = stepper.querySelector("[data-gift-note-count]");
+         if (giftCount && current === "giftMessage") { var note = valueOf("giftMessage"), ok = window.PRICING.giftNoteValid(note); giftCount.textContent = window.PRICING.giftNoteCount(note) + " / 200 characters" + (ok ? "" : " · " + window.PRICING.giftNoteError(note)); }
       };
       function escapeText(value) { return String(value).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
       var displayOf = function (key) {
@@ -486,7 +488,7 @@
             if (!finished && steps.indexOf(current) < steps.indexOf("giftMessage")) return;
             if (!finished && current === "giftMessage") return;
           } else if (!shown) return;
-          rows.push('<li><span>' + titles[key] + '</span><b>' + escapeText(shown || "None") + '</b><button type="button" data-change-step="' + key + '">Change</button></li>');
+          rows.push('<li><span>' + titles[key] + '</span><b' + (key === "giftMessage" ? ' style="white-space:pre-wrap"' : '') + '>' + escapeText(shown || "None") + '</b><button type="button" data-change-step="' + key + '">Change</button></li>');
         });
         summary.innerHTML = rows.join("");
         summary.hidden = !rows.length;
@@ -617,6 +619,7 @@
           setValue("name", input.value.trim());
         }
       }
+      var giftInput = stepper.querySelector('[data-option="giftMessage"]'); if (giftInput) giftInput.addEventListener("input", updateNext);
       render();
     }
 
