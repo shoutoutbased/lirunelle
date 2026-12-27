@@ -95,7 +95,13 @@
         f.setAttribute("allowfullscreen", "");
         f.referrerPolicy = "strict-origin-when-cross-origin";
         var fail = function () {
-          f.hidden = true; status.textContent = "Player unavailable. Use the original post link below."; status.hidden = false;
+          if (f.hidden) return;
+          f.hidden = true;
+          preview.hidden = false;
+          button.textContent = "Player unavailable";
+          cover.appendChild(externalLink(item, "Watch on " + item.platform, "worn-play"));
+          status.textContent = "Player unavailable. Use the original post link below.";
+          status.hidden = false;
         };
         f.addEventListener("error", fail);
         if (item.platform === "TikTok") {
@@ -129,17 +135,5 @@
     if (section) section.hidden = !ready.length;
     ready.forEach(function (item) { grid.appendChild(card(item)); });
   });
-  /* Instagram's own player shows the post's cover, so load it once the
-     section is near the screen instead of showing a blank tile. */
-  if ("IntersectionObserver" in window) {
-    var near = new IntersectionObserver(function (entries) {
-      entries.forEach(function (e) {
-        if (!e.isIntersecting) return;
-        near.unobserve(e.target);
-        var b = e.target.querySelector(".worn-play");
-        if (b && b.tagName === "BUTTON" && /Instagram/.test(b.textContent)) b.click();
-      });
-    }, { rootMargin: "300px 0px" });
-    document.querySelectorAll(".worn-card").forEach(function (c) { near.observe(c); });
-  }
+  // Keep third-party players opt-in; scrolling must never load a frame.
 })();
