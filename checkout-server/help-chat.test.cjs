@@ -1,0 +1,20 @@
+/* Offline policy/FAQ regression, no personal data or network requests. */
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm"),path=require("node:path");
+const source=process.argv[2]||fs.readFileSync(path.resolve(__dirname,"../assets/help-chat.js"),"utf8");
+const p={saleVerified:true,mynsuOn:()=>true,mynsu:{capability:"mynsu-live-v1"}},w={PRICING:p};
+vm.runInNewContext(source,{window:w,document:{readyState:"loading",addEventListener(){}}});
+const ask=q=>w.LirunelleFAQ.answer(q,Date.parse("2026-12-27T17:05:00Z"));
+assert.match(ask("moissanite certificate").text,/not lab-grown or natural diamonds.*main stone only, not accent stones/);
+assert.match(ask("moissanite Valentine delivery").text,/7–11 business days.*2–3 for dispatch, 5–8 in transit.*No Valentine’s Day cutoff/);
+assert.doesNotMatch(ask("moissanite Valentine delivery").text,/January 24/);
+assert.match(ask("Valentine's Day").text,/personalized jewelry by January 24/);
+assert.match(ask("shipping").text,/7–12.*7–11/);
+assert.match(ask("moissanite arrived damaged").text,/3 calendar days.*photo or video.*30-day remedy/);
+assert.match(ask("moissanite package lost").text,/30 days of shipment.*does not shorten/);
+for(const q of ["moissanite order status","moissanite arrived damaged","moissanite package lost","moissanite order issue","my order is wrong"])assert.equal(ask(q).link.url,"/contact.html");
+assert.match(ask("gift packaging moissanite").text,/unbranded packaging/);
+assert.match(ask("gold moissanite").text,/gold-tone 925/);
+assert.match(ask("moissanite coupon").text,/excluded from all promotional offers/);
+p.saleVerified=false;assert.match(ask("moissanite certificate").text,/not available to order/);assert.doesNotMatch(ask("shipping").text,/7–11/);
+p.saleVerified=true;p.mynsu.capability="other";assert.match(ask("moissanite certificate").text,/not available to order/);
+console.log("PASS capability-gated FAQ, accurate gemstones, separate estimates and support routing");

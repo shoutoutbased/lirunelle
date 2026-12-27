@@ -50,7 +50,7 @@
     var gem = mynsuPiece(o.style);
     if (gem) return {
       name: "", font: "", metal: gem.metal, chainStyle: "cable", chainLength: "16",
-      giftMessage: String(o.giftMessage || "").trim(), style: o.style, birthMonth: "", design: "",
+      giftMessage: "", style: o.style, birthMonth: "", design: "",
       carat: gem.carats ? (gem.carats[String(o.carat)] ? String(o.carat) : "2") : ""
     };
     var name = String(o.name || "").trim().slice(0, o.style === "name-necklace" ? 11 : 10);
@@ -104,9 +104,11 @@
     var gem = mynsuPiece(o.style);
     if (gem) {
       var gr = [];
-      if (o.carat) gr.push("Stone: " + o.carat + " ct moissanite");
+      if (o.carat) gr.push("Stone: " + o.carat + " ct equivalent moissanite (2 ct reference photo)");
       gr.push("Metal: " + gem.metalLabel);
-      gr.push("Chain: adjustable, 16 to 17.7 inches");
+      gr.push("Ready-to-ship · fixed design");
+      if (o.style === "mynsu-romantic-token") gr.push("Adjustable chain, 16–17.7 inches");
+      gr.push("Estimated US delivery: 7–11 business days · ships separately, unbranded packaging");
       if (o.giftMessage) gr.push("Gift message: " + o.giftMessage);
       return gr;
     }
@@ -251,7 +253,7 @@
     var lines = [];
     c.lines.forEach(function (l) { var o = cleanOptions(l.options); lines.push({ qty: l.qty, style: o.style || "horizontal-bar", metal: o.metal, chainStyle: o.chainStyle, chainLength: o.chainLength, font: o.font, name: o.name, firstInitial: o.firstInitial, secondInitial: o.secondInitial, birthMonth: o.birthMonth, giftMessage: o.giftMessage, design: o.design, carat: o.carat, variant: o.variant }); });
     btn.setAttribute("aria-busy", "true"); btn.textContent = "Opening secure checkout…";
-    fetch(SERVER + "/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: lines, code: code, pricing_version: CO.pricingVersion, expected_amount_cents: deal.amountCents }) })
+    fetch(SERVER + "/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: lines, code: code, pricing_version: CO.pricingVersion, catalog_capability: P.mynsuOn() ? P.mynsu.capability : null, expected_amount_cents: deal.amountCents }) })
       .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.url || d.url.indexOf("https://checkout.stripe.com/") !== 0) throw new Error(d.error || "checkout"); return d; }); })
       .then(function (d) {
         // Never redirect if the server quote/version differs from what was displayed.
@@ -271,6 +273,7 @@
         }
         /* a piece in a font Jeweliful doesn't make it in */
         if (err && err.message === "initials") { var inf = document.querySelector("[data-checkout-note]"); if (inf) inf.textContent = "Please choose two individual initials, a cable chain and an available length for the intertwined initials necklace. No payment taken."; return; }
+        if (err && err.message === "unavailable") { var un=document.querySelector("[data-checkout-note]"); if(un) un.textContent="A selected design is unavailable. Refresh and review your cart. No payment taken."; return; }
         if (err && err.message === "chain_unavailable") { var chf=document.querySelector("[data-checkout-note]"); if(chf) chf.textContent="A selected chain is unavailable for this style. Remove that piece and design it again. No payment taken."; return; }
         if (err && err.message === "font") {
           var nf = document.querySelector("[data-checkout-note]");
@@ -437,14 +440,17 @@
     var slot = document.querySelector("[data-cart-offer]");
     if (!slot) return;
     var r = compute(), s = st();
-    var delivery = document.querySelector("[data-delivery-estimate]");
-    if (delivery) { delivery.hidden = !r.c.lines.length; if (!delivery.hidden && window.LirunelleDelivery) window.LirunelleDelivery.render(delivery); }
+    var delivery = document.querySelector("[data-cart-delivery], [data-delivery-estimate]");
+    if (delivery) { var gems = r.c.lines.some(function(l){return !!mynsuPiece(l.options.style);}); delivery.hidden = !r.c.lines.length; if (gems) delivery.textContent = r.c.lines.every(function(l){return !!mynsuPiece(l.options.style);}) ? P.mynsu.shipping : "Your personalized and ready-to-ship items may arrive separately. See each item’s delivery estimate."; else if (!delivery.hidden && window.LirunelleDelivery) window.LirunelleDelivery.render(delivery); }
     slot.querySelector("[data-cart-subtotal]").textContent = money(r.sub);
     var hint = document.querySelector(".promo-hint");
     if (hint) {
       var includesInitials = r.c.lines.some(function (l) { return l.options.style === "two-initial-disc"; });
+      var includesGems = r.c.lines.some(function(l){return !!mynsuPiece(l.options.style);});
+      var onlyGems = includesGems && r.c.lines.every(function(l){return !!mynsuPiece(l.options.style);});
       var onlyInitials = includesInitials && r.c.lines.every(function (l) { return l.options.style === "two-initial-disc"; });
-      hint.textContent = !P.saleVerified ? "Checking the current checkout offer." : onlyInitials ? "Launch price, excluded from other offers." : P.introActive() ? "Sale savings are included in your total. Only one offer applies." : "Buy 2 eligible personalized pieces for 15% off those pieces, or 3+ for 20% off. One offer per order.";
+      hint.textContent = !P.saleVerified ? "Checking the current checkout offer." : onlyGems ? "Ready-to-ship collection is excluded from promotions." : onlyInitials ? "Launch price, excluded from other offers." : P.introActive() ? "Sale savings are included in your total. Only one offer applies." : "Buy 2 eligible personalized pieces for 15% off those pieces, or 3+ for 20% off. One offer per order.";
+      if (P.saleVerified && includesGems && !onlyGems) hint.textContent += " Ready-to-ship moissanite is excluded from offers.";
       if (P.saleVerified && includesInitials && !onlyInitials) hint.textContent += " Intertwined initials launch price is excluded from other offers.";
     }
     if (!P.saleVerified) {

@@ -71,14 +71,14 @@
     var requestedAt = clock();
     var controller = typeof AbortController === "function" ? new AbortController() : null, timeoutId;
     var requestOpts = { cache: "no-store", credentials: "omit" }; if (controller) requestOpts.signal = controller.signal;
-    var healthRequest = fetch(checkout.serverUrl.replace(/\/$/, "") + "/health?pricing_version=" + encodeURIComponent(checkout.pricingVersion), requestOpts).then(function (r) { if (!r.ok) throw Error("health"); return r.json(); });
+    var healthRequest = fetch(checkout.serverUrl.replace(/\/$/, "") + "/health?pricing_version=" + encodeURIComponent(checkout.pricingVersion) + (pricing.mynsuOn() ? "&catalog_capability=" + encodeURIComponent(pricing.mynsu.capability) : ""), requestOpts).then(function (r) { if (!r.ok) throw Error("health"); return r.json(); });
     var timeout = new Promise(function (_, reject) { timeoutId = setTimeout(function () { if (controller) controller.abort(); reject(Error("health timeout")); }, 8000); });
     Promise.race([healthRequest, timeout])
       .then(function (h) {
         var t = h.server_time_ms, code = pricing.saleCodeAt(t), end = pricing.saleEndAt(t);
         if (!h.ok || !h.key || h.pricing_version !== checkout.pricingVersion || h.legacy_ends_at !== checkout.introEndsAt ||
             h.flash_starts_at !== flashStart || h.flash_ends_at !== flashEnd || !Number.isFinite(t) ||
-            h.mynsuLive !== false || h.initials_live !== true || h.manual_promo !== true || h.sale_code !== code || h.intro_active !== !!code || h.intro_ends_at !== (end ? new Date(end).toISOString() : null) ||
+            h.mynsuLive !== pricing.mynsuOn() || (pricing.mynsuOn() && h.catalog_capability !== pricing.mynsu.capability) || h.initials_live !== true || h.manual_promo !== true || h.sale_code !== code || h.intro_active !== !!code || h.intro_ends_at !== (end ? new Date(end).toISOString() : null) ||
             h.necklace_percent !== pricing.discountPercent("name-necklace", code) || h.keychain_percent !== pricing.discountPercent("coin-keychain", code) || h.premium_sterling_percent !== pricing.discountPercent("name-necklace", code, "sterling-silver", "figaro")) throw Error("pricing version");
         var base = clock(), roundTrip = Math.max(0, base - requestedAt);
         pricing.saleClock = function () { return h.server_time_ms + roundTrip + Math.max(0, clock() - base); };
