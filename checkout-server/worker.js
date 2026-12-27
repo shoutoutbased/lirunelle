@@ -15,11 +15,11 @@ const ALLOWED_ORIGINS = [SITE, "https://www.lirunelle.com"];
 /* Each style's price in cents: [plated, 925 sterling]. null = not made in
    sterling. Keep in step with assets/pricing-config.js. */
 const STYLE_PRICES = {
-  "coin-keychain": [5800, null], "vertical-bar-keychain": [6000, null], "rectangle-keychain": [6200, null], "heart-keychain": [6400, null],
-  "coin-pendant": [7900, 9900], "vertical-bar-pendant": [8200, 10200], "disc": [8400, 10400], "rectangle-pendant": [8600, 10600],
-  "square": [8600, 10600], "vertical-bar": [8800, 10800], "heart-pendant": [8900, 10900], "horizontal-bar": [9000, 11000],
-  "heart": [9200, 11200], "name-necklace": [9400, 11400], "hebrew-name": [9600, 11600], "birthstone-bar": [9800, 11800],
-  "name-birthstone": [10200, 12200], "two-initial-disc": [4300, 5300]
+  "coin-keychain": [7100, null], "vertical-bar-keychain": [7300, null], "rectangle-keychain": [7500, null], "heart-keychain": [7700, null],
+  "coin-pendant": [9200, 11200], "vertical-bar-pendant": [9500, 11500], "disc": [9700, 11700], "rectangle-pendant": [9900, 11900],
+  "square": [9900, 11900], "vertical-bar": [10100, 12100], "heart-pendant": [10200, 12200], "horizontal-bar": [10300, 12300],
+  "heart": [10500, 12500], "name-necklace": [10700, 12700], "hebrew-name": [10900, 12900], "birthstone-bar": [11100, 13100],
+  "name-birthstone": [11500, 13500], "two-initial-disc": [4300, 5300]
 };
 const STYLE_NAMES = {
   "coin-keychain": "Coin keychain", "vertical-bar-keychain": "Vertical bar keychain", "rectangle-keychain": "Rectangle keychain",
@@ -65,7 +65,7 @@ const LENGTHS = ["14", "16", "18", "20", "22", "24"];
 /* Codes the shop offers, with what each takes off and the order minimum in
    cents that Stripe also checks. Only these are accepted. */
 const LEGACY_VERSION = "2027-intro-v3-countdown";
-const PRICING_VERSION = "2027-flash-v4";
+const PRICING_VERSION = "2027-flash-v5";
 const INTRO_END = Date.parse("2027-01-04T05:00:00.000Z");
 /* Coordinated release: one exact UTC instant; never auto-reset. Null disables
    the flash and leaves the existing introductory offer in place. */
@@ -97,9 +97,10 @@ function json(body, status, origin) {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...cors(origin) } });
 }
 const METAL_NAMES = { "gold-plated": "gold plated", "rose-gold-plated": "rose gold plated", "silver-plated": "silver plated", "sterling-silver": "925 sterling silver" };
-/* Figaro and paperclip chains cost $10 more at Jeweliful, so they cost $10
-   more here. Keep in step with chainExtra in assets/pricing-config.js. */
-const CHAIN_EXTRA = { figaro: 1600, paperclip: 1600 };
+/* Figaro and paperclip chains cost $10 more at Jeweliful, so they cost $21
+   more here: at 50% off that still covers the $10. Keep in step with
+   chainExtra in assets/pricing-config.js. */
+const CHAIN_EXTRA = { figaro: 2100, paperclip: 2100 };
 function chainExtra(style, chain) { return style === "two-initial-disc" || style.includes("keychain") ? 0 : (CHAIN_EXTRA[chain] || 0); }
 function centsFor(style, metal, chain, carat) {
   const m = MYNSU[style];

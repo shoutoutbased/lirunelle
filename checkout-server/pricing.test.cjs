@@ -27,12 +27,13 @@ vm.createContext(worker);vm.runInContext(fixed['checkout-server/worker.js'].repl
 const sw=worker.test,web=browser(fixed),P=web.PRICING,ui=web.__test;
 assert.equal(P.checkout.pricingVersion,sw.PRICING_VERSION);assert.equal(sw.FLASH_START,start);assert.equal(sw.FLASH_END,end);assert.equal(sw.FLASH_END-sw.FLASH_START,86400000);
 assert.equal(P.mynsuOn(),false);assert.equal(sw.MYNSU_LIVE,false);assert.equal(P.checkout.giftCardSalesPaused,true);
-const expected={"coin-keychain":58,"vertical-bar-keychain":60,"rectangle-keychain":62,"heart-keychain":64,"coin-pendant":79,"vertical-bar-pendant":82,disc:84,"rectangle-pendant":86,square:86,"vertical-bar":88,"heart-pendant":89,"horizontal-bar":90,heart:92,"name-necklace":94,"hebrew-name":96,"birthstone-bar":98,"name-birthstone":102};
+const expected={"coin-keychain":71,"vertical-bar-keychain":73,"rectangle-keychain":75,"heart-keychain":77,"coin-pendant":92,"vertical-bar-pendant":95,disc:97,"rectangle-pendant":99,square:99,"vertical-bar":101,"heart-pendant":102,"horizontal-bar":103,heart:105,"name-necklace":107,"hebrew-name":109,"birthstone-bar":111,"name-birthstone":115};
 function row(style,metal,chain,qty=1){return{qty,style,metal,chainStyle:chain,chainLength:'18',font:style==='name-necklace'?'font-2':'font-1',name:'Claire',birthMonth:'7',design:P.styleFonts[style]?.length||style==='hebrew-name'?'':'picture'};}
 function compare(lines,typed=''){const q=sw.quote(sw.readLines(lines).lines,typed,clock),b=ui.cartDeal({lines:lines.map(l=>({qty:l.qty,options:l}))},typed);assert.equal(b.amountCents,q.amount_cents);assert.equal(b.code,q.code);return q;}
-const items=[];
+const items=[]; let floorChecks0=0;
 for(const [style,base] of Object.entries(expected))for(const metal of ['gold-plated','rose-gold-plated','silver-plated',...(style.includes('keychain')?[]:['sterling-silver'])])for(const chain of ['cable','box','figaro','paperclip']){
- const regular=base+(metal==='sterling-silver'?20:0)+(!style.includes('keychain')&&['figaro','paperclip'].includes(chain)?16:0);
+ const regular=base+(metal==='sterling-silver'?20:0)+(!style.includes('keychain')&&['figaro','paperclip'].includes(chain)?21:0);
+ let floorChecks=floorChecks0; const cost=14.9+(P.stoneStyles.includes(style)?2:0)+(metal==='sterling-silver'?5:0)+(!style.includes('keychain')&&['figaro','paperclip'].includes(chain)?10:0)+(chain==='box'&&!style.includes('keychain')?3:0)+6; for(const pct of [0,15,20,25,style.includes('keychain')?40:50]){const paid=regular*(100-pct)/100;assert.ok(paid-cost-(paid*0.029+0.30)>=20,style+' '+metal+' '+chain+' at '+pct+'% keeps $20');} floorChecks0++;
  assert.equal(P.priceFor(style,metal,chain),regular);assert.equal(sw.centsFor(style,metal,chain),regular*100);
  items.push(row(style,metal,chain));
  for(const [t,code,pct] of [[start-1,'GIFT25',25],[start,'FLASH50',style.includes('keychain')?40:50],[end-1,'FLASH50',style.includes('keychain')?40:50],[end,'',0]]){
@@ -42,8 +43,8 @@ for(const [style,base] of Object.entries(expected))for(const metal of ['gold-pla
 const initials = (metal="gold-plated",length="18",qty=1)=>({qty,style:"two-initial-disc",metal,chainStyle:"cable",chainLength:length,font:"font-7",name:"AJ",firstInitial:"A",secondInitial:"J",design:""});
 for (const metal of ["gold-plated","rose-gold-plated","silver-plated","sterling-silver"]) for(const length of ["14","16","18","20","22","24"]) for(const t of [start-1,start,end-1,end]) { clock=t; const item=initials(metal,length), total=metal==="sterling-silver"?5300:4300; assert.equal(P.priceFor(item.style,metal,"cable"),total/100); assert.equal(compare([item]).amount_cents,total); assert.equal(compare([item]).code,""); assert.equal(P.discountPercent(item.style,P.saleCodeAt()),0); }
 for(const bad of [{firstInitial:"AB"},{secondInitial:""},{firstInitial:"1"},{secondInitial:"א"},{chainStyle:"figaro"},{chainLength:"15"},{font:"font-1"},{metal:"gold"},{design:"picture"}]) assert.throws(()=>sw.readLines([{...initials(),...bad}]),/initials/);
-clock=start;assert.equal(compare([initials(),row("name-necklace","gold-plated","cable")]).amount_cents,9000);
-clock=end;assert.equal(compare([initials("gold-plated","18",2),row("name-necklace","gold-plated","cable")]).amount_cents,18000); assert.equal(compare([initials(),row("name-necklace","gold-plated","cable",2)]).amount_cents,20280);
+clock=start;assert.equal(compare([initials(),row("name-necklace","gold-plated","cable")]).amount_cents,9650);
+clock=end;assert.equal(compare([initials("gold-plated","18",2),row("name-necklace","gold-plated","cable")]).amount_cents,19300); assert.equal(compare([initials(),row("name-necklace","gold-plated","cable",2)]).amount_cents,22490);
 const mix=[row('name-necklace','sterling-silver','figaro',2),row('coin-keychain','gold-plated','cable')];
 const health=async(v)=>{let r=await worker.handler.fetch(new Request('https://worker.example/health'+(v?'?pricing_version='+v:'')),{STRIPE_KEY:'mock'});assert.equal(r.headers.get('Cache-Control'),'no-store');return r.json();};
 function body(q,v=sw.PRICING_VERSION){return{lines:mix,code:q.code==='MULTI20'?'':q.code,pricing_version:v,expected_amount_cents:q.amount_cents};}
@@ -67,10 +68,10 @@ async function countdown(h,t,valid){
 (async()=>{
  // A null start is intentionally nonactivating.
  if(sources['assets/pricing-config.js'].includes('flashStartsAt: null')){const inert=browser(sources);clock=start;assert.equal(inert.PRICING.saleCodeAt(),'GIFT25');}
- clock=start-1;let old=compare(mix,'GIFT25');assert.equal(old.amount_cents,23850);assert.equal((await health()).pricing_version,sw.LEGACY_VERSION);assert.equal((await session(old,sw.LEGACY_VERSION)).pricing_version,sw.LEGACY_VERSION);
- clock=start;assert.equal((await health()).pricing_version,sw.PRICING_VERSION);let current=compare(mix,'FLASH50');assert.equal(current.amount_cents,16480);assert.equal(compare(mix,'').code,'FLASH50');assert.equal(compare(mix,'GIFT25').amount_cents,16480);
- const res=await session(current);assert.equal(res.amount_cents,16480);const form=new URLSearchParams(calls.at(-1).opts.body);assert.match(form.get('line_items[0][price_data][product_data][name]'),/50% off/);assert.match(form.get('line_items[1][price_data][product_data][name]'),/40% off/);
- assert.equal(form.get('line_items[0][price_data][unit_amount]'),'6500');assert.equal(form.get('line_items[1][price_data][unit_amount]'),'3480');
+ clock=start-1;let old=compare(mix,'GIFT25');assert.equal(old.amount_cents,27525);assert.equal((await health()).pricing_version,sw.LEGACY_VERSION);assert.equal((await session(old,sw.LEGACY_VERSION)).pricing_version,sw.LEGACY_VERSION);
+ clock=start;assert.equal((await health()).pricing_version,sw.PRICING_VERSION);let current=compare(mix,'FLASH50');assert.equal(current.amount_cents,19060);assert.equal(compare(mix,'').code,'FLASH50');assert.equal(compare(mix,'GIFT25').amount_cents,19060);
+ const res=await session(current);assert.equal(res.amount_cents,19060);const form=new URLSearchParams(calls.at(-1).opts.body);assert.match(form.get('line_items[0][price_data][product_data][name]'),/50% off/);assert.match(form.get('line_items[1][price_data][product_data][name]'),/40% off/);
+ assert.equal(form.get('line_items[0][price_data][unit_amount]'),'7400');assert.equal(form.get('line_items[1][price_data][unit_amount]'),'4260');
  const custom=initials("sterling-silver","24"), newQuote=compare([custom]); await sw.createSession({STRIPE_KEY:"mock"},{lines:[custom],code:"",pricing_version:sw.PRICING_VERSION,expected_amount_cents:newQuote.amount_cents}); const newForm=new URLSearchParams(calls.at(-1).opts.body); assert.equal(newForm.get("line_items[0][price_data][unit_amount]"),"5300");assert.match(newForm.get("metadata[piece_1]"),/First initial: A, Second initial: J.*LI-DY10-D001159/);assert.equal(newForm.get("metadata[catalog_font_1]"),"7");assert.doesNotMatch(newForm.get("line_items[0][price_data][product_data][name]"),/off/);
  let previous=calls.length;await assert.rejects(session(old,sw.LEGACY_VERSION),/pricing_version/);await assert.rejects(sw.createSession({STRIPE_KEY:'mock'},{...body(current),expected_amount_cents:1}),/amount_mismatch/);
  await assert.rejects(sw.createSession({STRIPE_KEY:'mock'},{...body(current),code:'REFERRAL'}),/promo_invalid/);assert.equal(calls.length,previous);
@@ -78,7 +79,7 @@ async function countdown(h,t,valid){
  clock=end-15000;let h=await health(sw.PRICING_VERSION);assert.equal(h.sale_code,'FLASH50');assert.equal(h.flash_starts_at,fixture);assert.equal(h.flash_ends_at,new Date(end).toISOString());
  assert.equal(h.initials_live,true);await countdown({...h,initials_live:false},clock,false);await countdown({...h,pricing_version:'old'},clock,false);await countdown({...h,keychain_percent:50},clock,false);await countdown(h,clock,true);
  clock=end;let expired=await health(sw.PRICING_VERSION);assert.equal(expired.sale_code,'');assert.equal(expired.intro_active,false);assert.equal(expired.flash_ends_at,new Date(end).toISOString());
- assert.equal(compare(mix,'').code,'MULTI20');assert.equal(compare(mix,'').amount_cents,25440);previous=calls.length;await assert.rejects(session(current),/promo_ended/);assert.equal(calls.length,previous);
+ assert.equal(compare(mix,'').code,'MULTI20');assert.equal(compare(mix,'').amount_cents,29360);previous=calls.length;await assert.rejects(session(current),/promo_ended/);assert.equal(calls.length,previous);
  assert.throws(()=>sw.readLines([row('mynsu-truelove','sterling-silver','cable')]),/unavailable/);
  console.log('PASS 24 initials variants × four boundaries, invalid initial/chain/font/metal/length rejection, excluded launch price and mixed cart; PASS',items.length,'style/metal/chain configurations × four time boundaries; mixed 50/40 basket, legacy transition, no stacking, server-confirmed timer, mismatch/expiry, mocked Stripe exact line amounts; live Stripe never called.');
 })().catch(e=>{console.error(e);process.exitCode=1});
