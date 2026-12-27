@@ -1,63 +1,49 @@
-/* "Worn by you" video strip. Self-hosted, compressed cuts for now; once a
-   video is posted, put its TikTok video id in tiktok or its Instagram Reel
-   code in reel and the tile shows that post instead. */
+/* "Worn by you": Lirunelle's own posted videos. The TikTok profile embed
+   shows the account's latest videos; add Instagram post or Reel links to
+   INSTAGRAM to show those too. Nothing loads from TikTok or Instagram
+   until the section is scrolled near. */
 (function () {
-  var VIDEOS = [];
+  var TIKTOK_USER = "lirunelle";
+  var INSTAGRAM = []; /* e.g. "https://www.instagram.com/reel/XXXXXXXX/" */
   var grids = document.querySelectorAll("[data-worn-grid]");
   if (!grids.length) return;
-  /* nothing to show: hide the whole section */
-  if (!VIDEOS.length) { grids.forEach(function (g) { var sec = g.closest(".worn"); if (sec) sec.hidden = true; }); return; }
-  var canObserve = "IntersectionObserver" in window;
-  var watcher = canObserve ? new IntersectionObserver(function (entries) {
-    entries.forEach(function (entry) {
-      var v = entry.target;
-      if (entry.isIntersecting) {
-        if (!v.src) { v.src = v.getAttribute("data-src"); }
-        var p = v.play(); if (p && p.catch) p.catch(function () {});
-      } else if (!v.paused) { v.pause(); }
-    });
-  }, { rootMargin: "200px 0px", threshold: 0.25 }) : null;
-  function embed(item) {
-    var f = document.createElement("iframe");
-    f.loading = "lazy";
-    f.title = item.label;
-    f.allow = "encrypted-media; fullscreen";
-    f.src = item.tiktok ? "https://www.tiktok.com/embed/v2/" + encodeURIComponent(item.tiktok) : "https://www.instagram.com/reel/" + encodeURIComponent(item.reel) + "/embed";
-    return f;
+  if (!TIKTOK_USER && !INSTAGRAM.length) { grids.forEach(function (g) { var sec = g.closest(".worn"); if (sec) sec.hidden = true; }); return; }
+  function loadScript(src) {
+    if (document.querySelector('script[src="' + src + '"]')) return;
+    var s = document.createElement("script"); s.async = true; s.src = src; document.body.appendChild(s);
   }
-  grids.forEach(function (grid) {
-    VIDEOS.forEach(function (item) {
-      var cell = document.createElement("div");
-      var tile = document.createElement("div");
-      tile.className = "worn-tile";
-      if (item.tiktok || item.reel) {
-        tile.appendChild(embed(item));
-      } else {
-        var v = document.createElement("video");
-        v.muted = true; v.loop = true; v.playsInline = true;
-        v.setAttribute("muted", ""); v.setAttribute("playsinline", ""); v.setAttribute("preload", "none");
-        v.poster = item.poster; v.setAttribute("aria-label", item.label);
-        v.setAttribute("data-src", item.src);
-        var btn = document.createElement("button");
-        btn.type = "button"; btn.className = "worn-sound"; btn.textContent = "Tap for sound";
-        var toggle = function () {
-          if (!v.src) v.src = item.src;
-          v.muted = !v.muted;
-          btn.textContent = v.muted ? "Tap for sound" : "Sound off";
-          var p = v.play(); if (p && p.catch) p.catch(function () {});
-        };
-        btn.addEventListener("click", function (e) { e.stopPropagation(); toggle(); });
-        v.addEventListener("click", toggle);
-        tile.appendChild(v); tile.appendChild(btn);
-        if (watcher) watcher.observe(v); else v.src = item.src;
-      }
-      cell.appendChild(tile);
-      if (item.shop) {
-        var a = document.createElement("a");
-        a.className = "worn-shop"; a.href = item.shop; a.textContent = "Shop the Hebrew name necklace";
-        cell.appendChild(a);
-      }
-      grid.appendChild(cell);
+  function fill(grid) {
+    if (grid.getAttribute("data-filled")) return;
+    grid.setAttribute("data-filled", "1");
+    if (TIKTOK_USER) {
+      var q = document.createElement("blockquote");
+      q.className = "tiktok-embed";
+      q.setAttribute("cite", "https://www.tiktok.com/@" + TIKTOK_USER);
+      q.setAttribute("data-unique-id", TIKTOK_USER);
+      q.setAttribute("data-embed-type", "creator");
+      q.style.maxWidth = "780px"; q.style.minWidth = "288px"; q.style.margin = "0 auto";
+      var sec = document.createElement("section");
+      var a = document.createElement("a"); a.target = "_blank"; a.rel = "noopener"; a.href = "https://www.tiktok.com/@" + TIKTOK_USER + "?refer=creator_embed"; a.textContent = "@" + TIKTOK_USER + " on TikTok";
+      sec.appendChild(a); q.appendChild(sec);
+      var wrap = document.createElement("div"); wrap.className = "worn-embed"; wrap.appendChild(q);
+      grid.appendChild(wrap);
+      loadScript("https://www.tiktok.com/embed.js");
+    }
+    INSTAGRAM.forEach(function (url) {
+      var b = document.createElement("blockquote");
+      b.className = "instagram-media"; b.setAttribute("data-instgrm-permalink", url); b.setAttribute("data-instgrm-version", "14");
+      var w = document.createElement("div"); w.className = "worn-embed"; w.appendChild(b);
+      grid.appendChild(w);
     });
-  });
+    if (INSTAGRAM.length) {
+      if (window.instgrm && window.instgrm.Embeds) window.instgrm.Embeds.process();
+      else loadScript("https://www.instagram.com/embed.js");
+    }
+  }
+  if ("IntersectionObserver" in window) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) { if (e.isIntersecting) { fill(e.target); io.unobserve(e.target); } });
+    }, { rootMargin: "400px 0px" });
+    grids.forEach(function (g) { io.observe(g); });
+  } else grids.forEach(fill);
 })();

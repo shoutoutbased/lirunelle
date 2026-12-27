@@ -9,3 +9,6 @@
 .worn-sound{position:absolute;right:.6rem;bottom:.6rem;border:0;border-radius:999px;padding:.45rem .8rem;font:inherit;font-size:.72rem;letter-spacing:.06em;background:rgba(20,18,16,.62);color:#fff;cursor:pointer}
 .worn-sound:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .worn-shop{display:block;text-align:center;margin-top:.55rem;font-size:.85rem}
+.worn-grid:has(.worn-embed){display:flex;flex-wrap:wrap;gap:1rem;justify-content:center}
+.worn-embed{width:min(780px,100%)}
+.worn-embed blockquote{margin:0 auto}
