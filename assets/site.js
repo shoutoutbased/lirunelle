@@ -120,7 +120,7 @@
       { id: "vertical-bar", name: "Vertical bar", cover: "assets/covers/vertical-bar.webp", photo: "assets/styled/vertical-bar.jpg", shape: "bars", type: "necklaces" },
       { id: "vertical-bar-pendant", name: "Vertical bar pendant", cover: "assets/covers/vertical-bar-pendant.webp", photo: "assets/styled/vertical-bar-pendant.jpg", shape: "bars", type: "necklaces" },
       { id: "vertical-bar-keychain", name: "Vertical bar keychain", cover: "assets/covers/vertical-bar-keychain.webp", photo: "assets/styled/vertical-bar-keychain.jpg", shape: "bars", type: "keychains" },
-      /* fixed-design charms, nothing engraved: they open in the home page designer */
+      /* fixed-design charms, no custom engraving: they open in the home page designer */
       { id: "moon-birthstone", name: "Moon with birthstone", cover: "assets/covers/moon-birthstone.webp", photo: "assets/styled/moon-birthstone.jpg", shape: "charms", type: "necklaces", charm: true },
       { id: "soulmate", name: "Soulmate", cover: "assets/covers/soulmate.webp", photo: "assets/styled/soulmate.jpg", shape: "charms", type: "necklaces", charm: true },
       { id: "hope", name: "Hope", cover: "assets/covers/hope.webp", photo: "assets/styled/hope.jpg", shape: "charms", type: "necklaces", charm: true },
@@ -138,6 +138,7 @@
     var FILTERS = [["", "All"], ["necklaces", "Necklaces"], ["keychains", "Keychains"], ["hearts", "Hearts"], ["circles", "Circles"], ["squares", "Squares"], ["bars", "Bars"], ["charms", "Charms"]];
     if (mynsuOn) FILTERS.splice(3, 0, ["moissanite", "Moissanite"]);
     var showWanted = query.get("show") || "";
+    function charmsReady() { return !!(window.PRICING && window.PRICING.charmsOn && window.PRICING.charmsOn()); }
     if (!FILTERS.some(function (f) { return f[0] === showWanted; })) showWanted = "";
     document.querySelectorAll("[data-collection-delivery]").forEach(function (note) {
       var M = window.PRICING.mynsu, vd = M.valentine || {}, now = Date.now();
@@ -152,8 +153,9 @@
       if (style.gem) return sale ? sale.priceLabel(amount, !!P.mynsu.pieces[style.id].carats, false, style.id) : (P.mynsu.pieces[style.id].carats ? "From $" : "$") + amount;
       return sale && P.stylePrices && P.stylePrices[style.id] ? sale.priceLabel(amount, true, false, style.id) : "From $" + amount;
     };
+    function renderCollection() {
     document.querySelectorAll("[data-style-filter]").forEach(function (bar) {
-      bar.innerHTML = FILTERS.map(function (f) {
+      bar.innerHTML = FILTERS.filter(function(f) { return f[0] !== "charms" || charmsReady(); }).map(function (f) {
         var q = new URLSearchParams();
         if (sectionWanted === "men") q.set("for", "men");
         if (f[0]) q.set("show", f[0]);
@@ -166,20 +168,25 @@
       var page = section === "men" ? "product-engraved-men.html" : "product-engraved.html";
       var demo = section === "men" ? "Marcus" : "Claire";
       grid.innerHTML = styleCatalog.filter(function (style) {
+        if (style.charm && !charmsReady()) return false;
         if ((style.gem || style.charm) && section === "men") return false;
-        return !showWanted || style.type === showWanted || style.shape === showWanted;
+        var activeFilter = showWanted === "charms" && !charmsReady() ? "" : showWanted;
+        return !activeFilter || style.type === activeFilter || style.shape === activeFilter;
       }).map(function (style) {
         var useMen = section === "men";
         /* cards use the 600px copy of each styled photo, for speed on phones */
         var chosenPhoto = style.id === "two-initial-disc" ? style.photo : useMen ? "assets/styled/men/" + style.id + ".jpg" : style.photo;
         var src = chosenPhoto ? chosenPhoto.replace("assets/styled/", "assets/styled/sm/") : style.cover;
         var cls = chosenPhoto ? "style-card is-photo" : "style-card";
-        if (style.charm) return '<a class="' + cls + '" href="index.html?piece=' + style.id + '#create"><img src="' + src + '" width="800" height="800" loading="lazy" alt="' + style.name + ' necklace"><div class="card-body"><h3>' + style.name + '</h3><p class="small muted">Fixed design · Nothing engraved</p><p class="price">' + priceText(style) + "</p></div></a>";
+        if (style.charm) return '<a class="' + cls + '" href="index.html?piece=' + style.id + '#create"><img src="' + src + '" width="800" height="800" loading="lazy" alt="' + style.name + ' necklace"><div class="card-body"><h3>' + style.name + '</h3><p class="small muted">Fixed design · No custom engraving</p><p class="price">' + priceText(style) + "</p></div></a>";
         /* moissanite pieces open in the home page designer, piece chosen */
         if (style.gem) return '<a class="' + cls + '" href="index.html?piece=' + style.id + '#create"><img src="' + src + '" width="800" height="800" loading="lazy" alt="' + style.name + (style.id === "mynsu-romantic-token" ? ", 2 ct equivalent example" : "") + '"><div class="card-body"><h3>' + style.name + '</h3><p class="small muted">Ready-to-ship · Lab-created moissanite</p>' + (style.id === "mynsu-romantic-token" ? '<p class="small muted">2 ct equivalent shown</p>' : "") + '<p class="price">' + priceText(style) + "</p></div></a>";
         return '<a class="' + cls + '" href="' + page + "?style=" + style.id + '"><img src="' + src + '" width="800" height="800" loading="lazy" alt="' + style.name + (chosenPhoto ? (style.id === "two-initial-disc" ? ", shown with example initials" : ", shown with an example name") : "") + '"><div class="card-body"><h3>' + style.name + '</h3><p class="price">' + priceText(style) + "</p></div></a>";
       }).join("");
     });
+    }
+    renderCollection();
+    window.addEventListener("lirunelle:pricing-verified", renderCollection);
     {
       /* one grid at a time: women's unless men's is asked for */
       var sectionShown = sectionWanted === "men" ? "men" : "women";
