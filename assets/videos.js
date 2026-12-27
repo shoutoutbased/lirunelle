@@ -3,8 +3,7 @@
    code in reel and the tile shows that post instead. */
 (function () {
   var VIDEOS = [
-    { src: "assets/video/valentines-dinner.mp4", poster: "assets/video/valentines-dinner.jpg", label: "Valentine's dinner fit with the Hebrew name necklace", shop: "product-engraved.html?style=hebrew-name", tiktok: "", reel: "" },
-    { src: "assets/video/staying-in.mp4", poster: "assets/video/staying-in.jpg", label: "Staying in with the Hebrew name necklace", shop: "product-engraved.html?style=hebrew-name", tiktok: "", reel: "" }
+    { src: "assets/video/valentines-dinner.mp4", poster: "assets/video/valentines-dinner.jpg", label: "Valentine's dinner fit with the Hebrew name necklace", shop: "product-engraved.html?style=hebrew-name", tiktok: "", reel: "" }
   ];
   var grids = document.querySelectorAll("[data-worn-grid]");
   if (!grids.length) return;
