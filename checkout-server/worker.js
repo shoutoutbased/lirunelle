@@ -30,19 +30,17 @@ const STYLE_NAMES = {
   "two-initial-disc": "Intertwined initials disc necklace", "birthstone-bar": "Bar with birthstone", "name-birthstone": "Name necklace with birthstone",
   "moon-birthstone": "Moon necklace with birthstone", "soulmate": "Soulmate necklace", "hope": "Hope necklace", "leo-constellation": "Leo constellation necklace"
 };
-/* MYNSU moissanite pieces (draft, Dec 25, 2026). Each comes in one metal on
-   an adjustable chain, with no name. Romantic Token is priced by stone size.
-   Priced to keep money at a partner cost of half MYNSU's retail; keep in step with
-   PRICING.mynsu in assets/pricing-config.js. All promotions exclude these paused pieces. */
+/* Ready-to-ship moissanite; separate catalog capability, not discount-eligible. */
 const MYNSU = {
-  "mynsu-truelove": { sku: "10464", name: "Truelove heart-cut necklace", metal: "sterling-silver", cents: 19800 },
-  "mynsu-inseparabile": { sku: "11947", name: "Inseparabile double heart necklace", metal: "sterling-silver", cents: 21800 },
-  "mynsu-endear": { sku: "10461", name: "Endear open heart necklace", metal: "sterling-silver", cents: 18800 },
-  "mynsu-heaven": { sku: "11961", name: "Heaven winged heart necklace", metal: "gold-plated", cents: 20800 },
-  "mynsu-lullaby": { sku: "10463", name: "Lullaby moon and heart necklace", metal: "sterling-silver", cents: 22800 },
-  "mynsu-romantic-token": { sku: "10027", name: "Romantic Token solitaire necklace", metal: "sterling-silver", carats: {"1":11800,"2":14400,"3":19800} }
+  "mynsu-truelove": { sku: "10464", name: "Truelove heart-cut necklace", metal: "sterling-silver", cents: 9900 },
+  "mynsu-inseparabile": { sku: "11947", name: "Inseparabile double heart necklace", metal: "sterling-silver", cents: 10900 },
+  "mynsu-endear": { sku: "10461", name: "Endear open heart necklace", metal: "sterling-silver", cents: 9400 },
+  "mynsu-heaven": { sku: "11961", name: "Heaven winged heart necklace", metal: "gold-tone-sterling", cents: 10400 },
+  "mynsu-lullaby": { sku: "10463", name: "Lullaby moon and heart necklace", metal: "sterling-silver", cents: 11400 },
+  "mynsu-romantic-token": { sku: "10027", name: "Romantic Token solitaire necklace", metal: "sterling-silver", carats: {"1":5900,"2":7200,"3":9900} }
 };
-const MYNSU_LIVE = false;
+const MYNSU_LIVE = true;
+const MYNSU_CAPABILITY = 'mynsu-live-v1';
 /* Fixed-design charms from Jeweliful's catalog: nothing is engraved. The moon
    takes a birth month, the word pieces one of Jeweliful's 5 lettering styles.
    Keep in step with PRICING.charms in assets/pricing-config.js. They stay out
@@ -110,7 +108,7 @@ function cors(origin) {
 function json(body, status, origin) {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...cors(origin) } });
 }
-const METAL_NAMES = { "gold-plated": "gold plated", "rose-gold-plated": "rose gold plated", "silver-plated": "silver plated", "sterling-silver": "925 sterling silver" };
+const METAL_NAMES = { "gold-tone-sterling": "Gold-tone 925 sterling silver", "gold-plated": "gold plated", "rose-gold-plated": "rose gold plated", "silver-plated": "silver plated", "sterling-silver": "925 sterling silver" };
 /* Figaro and paperclip chains cost $10 more at Jeweliful, so they cost $21
    more here: at 50% off that still covers the $10. Keep in step with
    chainExtra in assets/pricing-config.js. */
@@ -134,12 +132,12 @@ function readLines(raw) {
     pieces += qty;
     if (!MYNSU_LIVE && l && typeof l.style === 'string' && l.style.startsWith('mynsu-')) throw new Error('unavailable');
     const style = STYLES.includes(l.style) ? l.style : null;
-    const metal = METALS.includes(l.metal) ? l.metal : null;
+    const metal = METALS.includes(l.metal) || (style === "mynsu-heaven" && l.metal === "gold-tone-sterling") ? l.metal : null;
     const name = clean(l.name, 12);
     const gem = style && MYNSU[style];
     if (gem) {
       const carat = gem.carats ? String(l.carat || "") : "";
-      if (metal !== gem.metal || (gem.carats && !gem.carats[carat])) throw new Error("line");
+      if (metal !== gem.metal || (gem.carats && !gem.carats[carat]) || (!gem.carats && l.carat) || l.name || l.giftMessage || l.design || l.font || l.firstInitial || l.secondInitial || l.chainStyle !== "cable" || String(l.chainLength) !== "16") throw new Error("line");
       return { qty, style, metal, name: "", chain: "cable", length: "16", font: "", month: "", gift: clean(l.giftMessage, 200), picture: false, carat, mynsu: true };
     }
     const charm = style && CHARMS[style];
@@ -173,8 +171,7 @@ function readLines(raw) {
   return { lines, pieces };
 }
 
-/* One offer per cart; GIFT25 covers all jewelry, volume codes only engraved
-   jewelry. The Worker owns both the date and the discounted unit cents. */
+/* One offer per cart; all offers exclude fixed-price supplier and introductory pieces. The Worker owns both the date and the discounted unit cents. */
 function pricedUnit(l, code) {
   const base = centsFor(l.style, l.metal, l.chain, l.carat);
   if (!base) throw new Error("price");
@@ -218,7 +215,7 @@ function skuFor(l) {
   return "";
 }
 function describe(l) {
-  if (l.mynsu) return [MYNSU[l.style].name, METAL_NAMES[l.metal], l.carat ? l.carat + " ct" : "", l.qty > 1 ? "x" + l.qty : "", skuFor(l), "order from MYNSU"].filter(Boolean).join(", ");
+  if (l.mynsu) return [MYNSU[l.style].name, METAL_NAMES[l.metal], l.carat ? l.carat + " ct equivalent" : "", l.qty > 1 ? "x" + l.qty : "", skuFor(l), "order from MYNSU"].filter(Boolean).join(", ");
   if (l.charm) return [STYLE_NAMES[l.style], l.variant ? "lettering style " + l.variant : "", METAL_NAMES[l.metal], l.chain + " " + l.length + "in", l.month ? "birth month " + l.month : "", l.qty > 1 ? "x" + l.qty : "", skuFor(l), "nothing engraved"].filter(Boolean).join(", ");
   if (l.style === "two-initial-disc") return ["First initial: " + l.firstInitial, "Second initial: " + l.secondInitial, "two-initial disc pendant", METAL_NAMES[l.metal], "cable " + l.length + "in", "Jeweliful catalog font 7", skuFor(l), l.qty > 1 ? "x" + l.qty : ""].filter(Boolean).join(", ");
   return [l.name || "Picture", l.style.replace(/-/g, " "), l.metal.replace(/-/g, " "), l.chain + " " + l.length + "in", l.font && l.style !== "hebrew-name" ? "Jeweliful catalog font " + l.font.replace("font-", "") : "", l.month ? "month " + l.month : "", l.qty > 1 ? "x" + l.qty : "", skuFor(l)].filter(Boolean).join(", ");
@@ -230,6 +227,7 @@ async function createSession(env, body) {
   if (acceptedVersion !== PRICING_VERSION && !(acceptedVersion === LEGACY_VERSION && legacyCompatible(now))) throw new Error("pricing_version");
   if (acceptedVersion === LEGACY_VERSION && body.code) throw new Error("pricing_version");
   const { lines, pieces } = readLines(body.lines);
+  if (lines.some(l => l.mynsu) && (acceptedVersion !== PRICING_VERSION || body.catalog_capability !== MYNSU_CAPABILITY)) throw new Error("unavailable");
   const q = quote(lines, body.code, now);
   if (!Number.isInteger(body.expected_amount_cents) || body.expected_amount_cents !== q.amount_cents)
     throw new Error("amount_mismatch");
@@ -252,9 +250,9 @@ async function createSession(env, body) {
   for (const r of Object.values(rows)) {
     const cents = pricedUnit(r, code);
     const label = r.mynsu
-      ? MYNSU[r.style].name + ", " + METAL_NAMES[r.metal] + (r.carat ? ", " + r.carat + " ct moissanite" : ", moissanite")
+      ? MYNSU[r.style].name + ", " + METAL_NAMES[r.metal] + (r.carat ? ", " + r.carat + " ct equivalent moissanite" : ", moissanite")
       : STYLE_NAMES[r.style] + ", " + METAL_NAMES[r.metal] + (r.chain ? ", " + r.chain + " chain" : "");
-    const percent = r.mynsu && code !== "GIFT25" ? 0 : discountPercent(r.style, code, r.metal, r.chain);
+    const percent = r.mynsu ? 0 : discountPercent(r.style, code, r.metal, r.chain);
     const title = label + (percent ? " (" + percent + "% off)" : "");
     form.set(`line_items[${i}][price_data][currency]`, "usd");
     form.set(`line_items[${i}][price_data][unit_amount]`, String(cents));
@@ -273,7 +271,7 @@ async function createSession(env, body) {
   });
   form.set("metadata[pieces]", String(pieces));
   const summary = lines.map((l, k) => (k + 1) + ". " + describe(l)).join("\n");
-  form.set("custom_text[submit][message]", ((lines.every((l) => l.mynsu || l.charm) ? "Your order: " : "Engraving: ") + summary).slice(0, 1200));
+  form.set("custom_text[submit][message]", (((lines.some((l) => l.mynsu) || lines.every((l) => l.charm)) ? "Your order: " : "Engraving: ") + summary).slice(0, 1200));
   form.set("payment_intent_data[description]", ("Lirunelle order: " + lines.map((l) => l.mynsu ? MYNSU[l.style].name : l.charm ? STYLE_NAMES[l.style] : l.name || "Picture").join(", ")).slice(0, 1000));
   if (code) form.set("metadata[discount]", code + " on eligible personalized pieces only");
   form.set("metadata[pricing_version]", acceptedVersion);
@@ -303,7 +301,7 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === "/health") {
       const now = Date.now();
-      const common = { ok: true, key: !!env.STRIPE_KEY, prices: true, pricing: "per-style", server_time_ms: now, mynsuLive: MYNSU_LIVE, initials_live: true };
+      const common = { ok: true, key: !!env.STRIPE_KEY, prices: true, pricing: "per-style", server_time_ms: now, mynsuLive: MYNSU_LIVE && url.searchParams.get("catalog_capability") === MYNSU_CAPABILITY, catalog_capability: MYNSU_LIVE && url.searchParams.get("catalog_capability") === MYNSU_CAPABILITY ? MYNSU_CAPABILITY : null, initials_live: true };
       // Previously cached v5 storefronts stay compatible at regular prices until the new start.
       if (url.searchParams.get("pricing_version") === LEGACY_VERSION && legacyCompatible(now)) {
         return json({ ...common, pricing_version: LEGACY_VERSION, intro_active: false, intro_ends_at: null, legacy_ends_at: new Date(INTRO_END).toISOString(), flash_starts_at: PREVIOUS_FLASH_START_ISO, flash_ends_at: new Date(PREVIOUS_FLASH_END).toISOString(), sale_code: "", necklace_percent: 0, keychain_percent: 0 }, 200, origin);
