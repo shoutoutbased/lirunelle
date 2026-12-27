@@ -262,7 +262,7 @@
         btn.removeAttribute("aria-busy"); btn.textContent = "Checkout";
         if (err && ["pricing_version","amount_mismatch","promo_ended","promo_invalid"].indexOf(err.message) >= 0) {
           var priceNote = document.querySelector("[data-checkout-note]");
-          if (priceNote) priceNote.textContent = err.message === "promo_ended" ? "This promotion has ended. Clear the code and review your new total before paying. No payment taken." : err.message === "promo_invalid" ? "This promo code is unavailable. Clear it and check your total. No payment taken." : "We couldn't confirm your price. Refresh the page and review your new total before payment. No payment taken.";
+          if (priceNote) priceNote.textContent = err.message === "promo_ended" ? "This promotion has ended. Refresh and review your new total before paying. No payment taken." : err.message === "promo_invalid" ? "This promotion is unavailable. Refresh and check your total. No payment taken." : "We couldn't confirm your price. Refresh the page and review your new total before payment. No payment taken.";
           return;
         }
         /* a piece in a font Jeweliful doesn't make it in */
@@ -436,7 +436,12 @@
     if (delivery) { delivery.hidden = !r.c.lines.length; if (!delivery.hidden && window.LirunelleDelivery) window.LirunelleDelivery.render(delivery); }
     slot.querySelector("[data-cart-subtotal]").textContent = money(r.sub);
     var hint = document.querySelector(".promo-hint");
-    if (hint) hint.textContent = P.saleVerified && r.c.lines.length && r.c.lines.every(function (l) { return l.options.style === "two-initial-disc"; }) ? "Launch price, excluded from other offers." : P.saleVerified && P.introActive() ? "Sale savings are included in your total. Only one offer applies." : P.saleVerified ? "Buy 2 eligible personalized pieces for 15% off those pieces, or 3+ for 20% off. One offer per order." : "Checking the current checkout offer.";
+    if (hint) {
+      var includesInitials = r.c.lines.some(function (l) { return l.options.style === "two-initial-disc"; });
+      var onlyInitials = includesInitials && r.c.lines.every(function (l) { return l.options.style === "two-initial-disc"; });
+      hint.textContent = !P.saleVerified ? "Checking the current checkout offer." : onlyInitials ? "Launch price, excluded from other offers." : P.introActive() ? "Sale savings are included in your total. Only one offer applies." : "Buy 2 eligible personalized pieces for 15% off those pieces, or 3+ for 20% off. One offer per order.";
+      if (P.saleVerified && includesInitials && !onlyInitials) hint.textContent += " Intertwined initials launch price is excluded from other offers.";
+    }
     if (!P.saleVerified) {
       slot.querySelector("[data-cart-total]").textContent = "Checking price…";
       var dr = slot.querySelector("[data-discount-row]"); if (dr) dr.hidden = true;
@@ -488,26 +493,14 @@
     if (cart().lines.some(function (l) { return l.options.style === "two-initial-disc"; })) text += (text ? " " : "") + "Intertwined initials launch price is excluded from other offers.";
     msg.textContent = text;
   }
-  function mountPromoBox() {
-    var row = document.querySelector("[data-discount-row]");
-    if (!row || document.querySelector("[data-promo-form]")) return;
-    var f = document.createElement("form");
-    f.className = "promo-box"; f.setAttribute("data-promo-form", ""); f.noValidate = true;
-    f.innerHTML = '<label class="small" for="promo-code">Promo code</label><div class="promo-box-row"><input id="promo-code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40"><button class="btn" type="submit">Apply</button></div><p class="small muted" data-promo-msg aria-live="polite"></p>';
-    row.parentNode.insertBefore(f, row);
-    var input = f.querySelector("input");
-    input.value = typedCode();
-    f.addEventListener("submit", function (e) {
-      e.preventDefault();
-      setTypedCode(input.value.replace(/[^A-Za-z0-9_-]/g, "").toUpperCase());
-      input.value = typedCode();
-      renderAll();
-    });
+  function mountPromoHint() {
+    var total = document.querySelector("[data-cart-total]");
+    if (!total || !total.parentNode || document.querySelector(".promo-hint")) return;
+    // Verified server offers are automatic. No customer-entered codes are enabled.
     var hint = document.createElement("p");
     hint.className = "small muted promo-hint";
-    hint.textContent = P.introActive() ? "Sale savings are already included in your total. Only one offer applies." : "Buy 2 eligible personalized pieces for 15% off those pieces, or 3+ for 20% off. One offer per order." ;
-    var total = document.querySelector("[data-cart-total]");
-    if (total && total.parentNode) total.parentNode.parentNode.insertBefore(hint, total.parentNode.nextSibling);
+    hint.textContent = "Checking the current checkout offer.";
+    total.parentNode.parentNode.insertBefore(hint, total.parentNode.nextSibling);
   }
 
   function renderCheckout(r) {
@@ -576,7 +569,7 @@
         slot.parentNode.insertBefore(up, slot.nextSibling);
       }
       maybeStartBogo(cart());
-      mountPromoBox();
+      mountPromoHint();
       renderAll();
       window.addEventListener("lirunelle:pricing-verified", renderAll);
       document.addEventListener("click", function (e) {
