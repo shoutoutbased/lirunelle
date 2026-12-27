@@ -364,7 +364,10 @@
         initialsPanel.querySelector(".name-field").innerHTML = '<label for="first-initial">First initial</label><input id="first-initial" maxlength="1" type="text" autocomplete="off" autocapitalize="characters" placeholder="A"><label for="second-initial">Second initial</label><input id="second-initial" maxlength="1" type="text" autocomplete="off" autocapitalize="characters" placeholder="J"><p class="char-count">One English letter in each field. Fixed overlapping serif lettering.</p>';
       }
       if (piece === "initial-heart") {
-        steps = ["name", "metal", "giftMessage"];
+        /* Teelaunch ships unbranded with no gift card, so no gift message step */
+        steps = ["name", "metal"];
+        var metalTitle = stepper.querySelector('[data-step="metal"] .choice-title');
+        if (metalTitle) metalTitle.textContent = "Finish";
         [["chainStyle", "adjustable"], ["chainLength", "17"], ["font", ""]].forEach(function (f) { var el = stepper.querySelector('[data-option="' + f[0] + '"]') || document.querySelector('[data-option="' + f[0] + '"]'); if (el) el.value = f[1]; });
         var heartPanel = stepper.querySelector('[data-step="name"]');
         heartPanel.querySelector(".choice-title").textContent = "Your two initials";

@@ -37,7 +37,7 @@
     /* Teelaunch heart: two initials, steel in three finishes, its own chain */
     if (o.style === "initial-heart") {
       var f1 = /^[A-Za-z]$/.test(o.firstInitial || "") ? o.firstInitial.toUpperCase() : "", f2 = /^[A-Za-z]$/.test(o.secondInitial || "") ? o.secondInitial.toUpperCase() : "";
-      return { name: f1 + f2, firstInitial: f1, secondInitial: f2, font: "", metal: o.metal === "sterling-silver" ? "gold-plated" : o.metal, chainStyle: "adjustable", chainLength: "17", giftMessage: String(o.giftMessage || "").trim(), style: o.style, birthMonth: "", design: "", carat: "" };
+      return { name: f1 + f2, firstInitial: f1, secondInitial: f2, font: "", metal: o.metal === "sterling-silver" ? "gold-plated" : o.metal, chainStyle: "adjustable", chainLength: "17", giftMessage: "", style: o.style, birthMonth: "", design: "", carat: "" };
     }
     var gem = mynsuPiece(o.style);
     if (gem) return {

@@ -139,7 +139,7 @@ function readLines(raw) {
     if (style === "initial-heart") {
       if (!metal || metal === "sterling-silver" || l.chainStyle !== "adjustable" || String(l.chainLength) !== "17" || l.font || l.design || !/^[A-Za-z]$/.test(l.firstInitial || "") || !/^[A-Za-z]$/.test(l.secondInitial || "")) throw new Error("initials");
       const firstInitial = l.firstInitial.toUpperCase(), secondInitial = l.secondInitial.toUpperCase();
-      return { qty, style, metal, name: firstInitial + secondInitial, firstInitial, secondInitial, chain: "adjustable", length: "17", font: "", month: "", gift: clean(l.giftMessage, 200), picture: false };
+      return { qty, style, metal, name: firstInitial + secondInitial, firstInitial, secondInitial, chain: "adjustable", length: "17", font: "", month: "", gift: "", picture: false };
     }
     if (!style || !metal || (!name && l.design !== "picture")) throw new Error("line");
     if (!centsFor(style, metal, "cable")) throw new Error("metal");
