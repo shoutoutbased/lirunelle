@@ -2,12 +2,11 @@
    video is posted, put its TikTok video id in tiktok or its Instagram Reel
    code in reel and the tile shows that post instead. */
 (function () {
-  var VIDEOS = [
-    { src: "assets/video/valentines-dinner.mp4", poster: "assets/video/valentines-dinner.jpg", label: "Valentine's dinner fit with the Hebrew name necklace", shop: "product-engraved.html?style=hebrew-name", tiktok: "", reel: "" },
-    { src: "assets/video/staying-in.mp4", poster: "assets/video/staying-in.jpg", label: "Staying in with the Hebrew name necklace", shop: "product-engraved.html?style=hebrew-name", tiktok: "", reel: "" }
-  ];
+  var VIDEOS = [];
   var grids = document.querySelectorAll("[data-worn-grid]");
   if (!grids.length) return;
+  /* nothing to show: hide the whole section */
+  if (!VIDEOS.length) { grids.forEach(function (g) { var sec = g.closest(".worn"); if (sec) sec.hidden = true; }); return; }
   var canObserve = "IntersectionObserver" in window;
   var watcher = canObserve ? new IntersectionObserver(function (entries) {
     entries.forEach(function (entry) {
