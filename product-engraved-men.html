@@ -31,13 +31,13 @@
 <link rel="stylesheet" href="assets/delivery-estimate.css?v=1">
 <script src="assets/hebrew-input.js?v=3"></script>
 <script src="assets/pixels.js?v=1"></script>
-<script src="assets/site.js?v=2027-initials-v1"></script>
-<script src="assets/pricing-config.js?v=2027-flash-v5-prices"></script>
+<script src="assets/site.js?v=2027-greeting-v1"></script>
+<script src="assets/pricing-config.js?v=2027-greeting-v1"></script>
 <script src="assets/delivery-estimate.js?v=3"></script>
-<script src="assets/sale-prices.js?v=2027-initials-v1"></script>
+<script src="assets/sale-prices.js?v=2027-greeting-v1"></script>
 <script src="assets/promo-config.js?v=4"></script>
 <script src="assets/promo.js?v=2"></script>
-<script src="assets/offers.js?v=2027-initials-v1"></script>
+<script src="assets/offers.js?v=2027-greeting-v1"></script>
 <script type="importmap">{"imports":{"three":"./assets/vendor/three.module.js"}}</script>
 <script type="module" src="assets/necklace-3d.js?v=10-initials"></script>
 <link rel="stylesheet" href="/assets/help-chat.css?v=2">
@@ -170,8 +170,8 @@
           <p class="choice-kicker">Gift message</p>
           <h2 class="choice-title">Gift message</h2>
           <div class="field field-boxed">
-            <label for="gift-message">Optional, printed on a gift card</label>
-            <textarea id="gift-message" rows="3" data-option="giftMessage" placeholder="Leave blank for no gift message"></textarea>
+            <label for="gift-message">Optional printed gift note (one per order)</label>
+            <textarea id="gift-message" rows="3" data-option="giftMessage" placeholder="Leave blank for no greeting"></textarea><p class="small muted" data-gift-note-count aria-live="polite">0 / 200 characters</p>
           </div>
           <button type="button" class="btn btn-primary" data-step-continue="giftMessage">Continue</button>
         </div>

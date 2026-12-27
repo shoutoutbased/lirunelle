@@ -32,12 +32,12 @@
     var d = defaultOptions(), o = raw || {};
     if (o.style === "two-initial-disc") {
       var first = /^[A-Za-z]$/.test(o.firstInitial || "") ? o.firstInitial.toUpperCase() : "", second = /^[A-Za-z]$/.test(o.secondInitial || "") ? o.secondInitial.toUpperCase() : "";
-      return { name: first + second, firstInitial: first, secondInitial: second, font: "font-7", metal: o.metal, chainStyle: "cable", chainLength: String(o.chainLength || ""), giftMessage: String(o.giftMessage || "").trim(), style: o.style, birthMonth: "", design: "", carat: "" };
+      return { name: first + second, firstInitial: first, secondInitial: second, font: "font-7", metal: o.metal, chainStyle: "cable", chainLength: String(o.chainLength || ""), giftMessage: P.giftNoteText(o.giftMessage), style: o.style, birthMonth: "", design: "", carat: "" };
     }
     var gem = mynsuPiece(o.style);
     if (gem) return {
       name: "", font: "", metal: gem.metal, chainStyle: "cable", chainLength: "16",
-      giftMessage: String(o.giftMessage || "").trim(), style: o.style, birthMonth: "", design: "",
+      giftMessage: P.giftNoteText(o.giftMessage), style: o.style, birthMonth: "", design: "",
       carat: gem.carats ? (gem.carats[String(o.carat)] ? String(o.carat) : "2") : ""
     };
     var name = String(o.name || "").trim().slice(0, o.style === "name-necklace" ? 11 : 10);
@@ -52,7 +52,7 @@
       metal: metals[o.metal] ? o.metal : d.metal,
       chainStyle: styles[o.chainStyle] ? o.chainStyle : d.chainStyle,
       chainLength: lengths[String(o.chainLength)] ? String(o.chainLength) : d.chainLength,
-      giftMessage: String(o.giftMessage || "").trim(),
+      giftMessage: P.giftNoteText(o.giftMessage),
       style: o.style || d.style,
       birthMonth: o.birthMonth || "",
       design: design,
@@ -78,7 +78,7 @@
       metal: val("metal"),
       chainStyle: val("chainStyle"),
       chainLength: val("chainLength"),
-      giftMessage: String(val("giftMessage") || "").trim(),
+      giftMessage: P.giftNoteText(val("giftMessage")),
       style: style,
       birthMonth: val("birthMonth"),
       design: val("design"),
@@ -93,7 +93,7 @@
       if (o.carat) gr.push("Stone: " + o.carat + " ct moissanite");
       gr.push("Metal: " + gem.metalLabel);
       gr.push("Chain: adjustable, 16 to 17.7 inches");
-      if (o.giftMessage) gr.push("Gift message: " + o.giftMessage);
+      if (o.giftMessage) gr.push("Printed gift note: " + o.giftMessage);
       return gr;
     }
     var metal = { "gold-plated": "Gold plated", "rose-gold-plated": "Rose gold plated", "silver-plated": "Silver plated", "sterling-silver": "925 sterling silver" };
@@ -106,7 +106,7 @@
     else if (o.style !== "hebrew-name" && o.design !== "picture") rows.splice(1, 0, "Font: Font " + String(o.font || "font-1").replace("font-", ""));
     if (String(o.style).indexOf("keychain") < 0) rows.push("Chain: " + (style[o.chainStyle] || o.chainStyle) + ", " + o.chainLength + " inches");
     if (o.birthMonth) rows.push("Birth month: " + o.birthMonth);
-    if (o.giftMessage) rows.push("Gift message: " + o.giftMessage);
+    if (o.giftMessage) rows.push("Printed gift note: " + o.giftMessage);
     return rows;
   }
   /* ---------- Stripe checkout ---------- */
@@ -214,9 +214,17 @@
     if (saleCode && saleSave > 0 && saleSave >= autoSave) return {code:saleCode,save:saleSave/100,kind:"automatic",amountCents:total-saleSave};
     return {code:auto,save:autoSave/100,kind:auto?"multi":"",amountCents:total-autoSave};
   }
+  function giftState(c) {
+    var notes = c.lines.map(function(l){ return P.giftNoteText(l.options.giftMessage); }).filter(Boolean);
+    var unique = Array.from(new Set(notes));
+    return {note:unique.length === 1 ? unique[0] : "", conflict:unique.length > 1, invalid:notes.some(function(n){return !P.giftNoteValid(n);})};
+  }
   function goServer(btn) {
     var c = cart();
     if (!c.lines.length) return;
+    var greeting = giftState(c), editor = document.querySelector("[data-order-greeting-input]");
+    var noteError = greeting.conflict || greeting.invalid ? "Save one valid gift note for this order." : editor && P.giftNoteText(editor.value) !== greeting.note ? "Save your updated gift note before checkout." : greeting.note && P.giftNoteVerified !== true ? "Gift-note checkout is temporarily unavailable. Refresh or save an empty note." : "";
+    if (noteError) { var ng = document.querySelector("[data-checkout-note]"); if (ng) ng.textContent = noteError; return; }
     if (!P.saleVerified) { var pendingNote = document.querySelector("[data-checkout-note]"); if (pendingNote) pendingNote.textContent = "Pricing is not verified. Refresh and try again. No payment taken."; return; }
     var deal = cartDeal(c), code = deal.kind === "automatic" ? deal.code : "";
     if (deal.error) { renderPromoNote([deal]); return; }
@@ -227,7 +235,9 @@
       .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.url || d.url.indexOf("https://checkout.stripe.com/") !== 0) throw new Error(d.error || "checkout"); return d; }); })
       .then(function (d) {
         // Never redirect if the server quote/version differs from what was displayed.
-        var latest = cartDeal(cart());
+        var latestCart = cart(), latestGreeting = giftState(latestCart), latest = cartDeal(latestCart);
+        var latestEditor = document.querySelector("[data-order-greeting-input]");
+        if (latestGreeting.conflict || latestGreeting.invalid || latestGreeting.note !== greeting.note || (latestEditor && P.giftNoteText(latestEditor.value) !== greeting.note) || (greeting.note && d.gift_note_capability !== P.giftNoteCapability)) throw new Error("gift_note");
         if (d.pricing_version !== CO.pricingVersion || d.amount_cents !== deal.amountCents || d.code !== deal.code || latest.error || latest.amountCents !== deal.amountCents || latest.code !== deal.code) throw new Error("amount_mismatch");
         var sub = c.lines.reduce(function (n, l) { return n + l.qty * linePrice(l.options); }, 0);
         try { localStorage.setItem("lirunelle_last_total", String(Math.max(0, sub - deal.save))); } catch (e) {}
@@ -241,6 +251,7 @@
           if (priceNote) priceNote.textContent = err.message === "promo_ended" ? "This promotion has ended. Refresh and review your new total before paying. No payment taken." : err.message === "promo_invalid" ? "This promotion is unavailable. Refresh and check your total. No payment taken." : "We couldn't confirm your price. Refresh the page and review your new total before payment. No payment taken.";
           return;
         }
+        if (err && ["gift_note","gift_note_conflict"].indexOf(err.message) >= 0) { var gn = document.querySelector("[data-checkout-note]"); if (gn) gn.textContent = "We could not confirm your printed note. Save one greeting, then refresh or try checkout again. No payment taken."; return; }
         /* a piece in a font Jeweliful doesn't make it in */
         if (err && err.message === "initials") { var inf = document.querySelector("[data-checkout-note]"); if (inf) inf.textContent = "Please choose two individual initials, a cable chain and an available length for the intertwined initials necklace. No payment taken."; return; }
         if (err && err.message === "font") {
@@ -376,7 +387,7 @@
     c.lines.forEach(function (line, index) {
       var lineStyle = line.options.style || "horizontal-bar";
       var lineName = (P.styleNames && P.styleNames[lineStyle]) || P.products.engraved.name;
-      var opts = optionLabels(line.options).map(function (row) { return "<li>" + esc(row) + "</li>"; }).join("");
+      var opts = optionLabels(line.options).map(function (row) { return '<li style="white-space:pre-wrap">' + esc(row) + "</li>"; }).join("");
       rows.push('<div class="cart-item"><div class="ph ph-photo"><img src="' + (lineStyle === "horizontal-bar" ? "assets/catalog/horizontal-bar.jpg" : "assets/covers/" + esc(lineStyle) + ".webp") + '" alt="" onerror="this.style.visibility=\'hidden\'"></div><div>' +
         '<h3 style="margin:0"><a href="' + (mynsuPiece(lineStyle) ? "index.html?piece=" + esc(lineStyle) + "#create" : "product-engraved.html?style=" + esc(lineStyle)) + '" style="color:var(--ink)">' + esc(lineName) + '</a></h3>' +
         '<ul class="cart-options">' + opts + '</ul>' +
@@ -394,10 +405,20 @@
         '<button type="button" class="promo-skip" data-gift-remove>Remove</button></div></div>');
     }
     if (Array.isArray(c.pausedLines) && c.pausedLines.length) rows.push('<p class="small muted">An unavailable item was removed from checkout. Your other saved selections are unchanged.</p>');
+    if (c.engraved) rows.push('<form data-order-greeting-form style="margin:1.2rem 0"><label for="order-greeting">Printed gift note (one per order)</label><textarea id="order-greeting" data-order-greeting-input rows="3" placeholder="Optional message" style="display:block;width:100%;margin:.5rem 0"></textarea><p class="small muted" data-order-greeting-status aria-live="polite"></p><button type="submit" class="btn">Save note</button></form>');
     if (c.engraved) rows.push('<p class="small muted">Your selections are saved in this browser. You can return to your cart when you’re ready.</p>');
     if (!c.engraved) rows.push('<p class="muted">Your cart is empty. <a href="collection.html">Browse the styles</a></p>');
     rows.push('<a class="link-line" href="collection.html" style="margin-top:1.4rem">Continue shopping</a>');
+    var before = itemsBox.querySelector("[data-order-greeting-input]"), oldState = giftState(c), carry = before && before.getAttribute("data-greeting-dirty") === "1" ? before.value : null;
     itemsBox.innerHTML = rows.join("");
+    var editor = itemsBox.querySelector("[data-order-greeting-input]"), status = itemsBox.querySelector("[data-order-greeting-status]");
+    if (editor && status) {
+      editor.value = carry === null ? oldState.note : carry;
+      if (carry !== null) editor.setAttribute("data-greeting-dirty","1");
+      function updateEditor() { var val = P.giftNoteText(editor.value), ok = P.giftNoteValid(val); status.textContent = (oldState.conflict ? "Different notes were added to this parcel. Save one greeting or clear it. " : oldState.invalid ? "The saved note needs to be revised. " : "") + P.giftNoteCount(val) + " / 200 characters" + (ok ? "" : " · " + P.giftNoteError(val)); }
+      editor.addEventListener("input",function(){ editor.setAttribute("data-greeting-dirty","1"); updateEditor(); }); updateEditor();
+      editor.closest("form").addEventListener("submit",function(e){ e.preventDefault(); var note = P.giftNoteText(editor.value); if (!P.giftNoteValid(note)) { updateEditor(); return; } var current=cart(); current.lines.forEach(function(l,i){ l.options.giftMessage = i === 0 ? note : ""; }); save(CART,current); editor.removeAttribute("data-greeting-dirty"); renderAll(); });
+    }
   }
 
   function tierList() {
@@ -485,6 +506,8 @@
     var note = document.querySelector("[data-checkout-note]");
     if (!main || !off || !note) return;
     var lines = r.c.lines;
+    var greeting = giftState(r.c);
+    if (greeting.conflict || greeting.invalid || (greeting.note && P.giftNoteVerified !== true)) { main.hidden = true; off.hidden = false; note.textContent = greeting.conflict || greeting.invalid ? "Save one valid gift note for this order." : "Gift-note checkout is temporarily unavailable. Refresh or save an empty note."; return; }
     var live = lines.length > 0 && lines.every(function (l) { return !!payUrl(l.options); });
     if (useServer() && lines.length) {
       main.hidden = false; off.hidden = true; main.href = "#checkout";
@@ -592,6 +615,7 @@
       if (k !== "engraved") return;
       if (c.engraved >= 9) { location.href = "cart.html"; return; }
       var opts = readProductOptions();
+      if (!P.giftNoteValid(opts.giftMessage)) return;
       var gemPiece = mynsuPiece(opts.style);
       if (gemPiece && !(P.mynsuOn && P.mynsuOn())) return;
       if (opts.style === "two-initial-disc" && (!/^[A-Z]$/.test(opts.firstInitial) || !/^[A-Z]$/.test(opts.secondInitial) || opts.font !== "font-7" || opts.chainStyle !== "cable")) return;

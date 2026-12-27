@@ -101,7 +101,7 @@ function start() {
     if (key === "font") return /^font-\d+$/.test(v || "") && (!pricing.fontsFor || pricing.fontsFor(answers.style).indexOf(parseInt(v.slice(5),10)) >= 0);
     if (key === "chainStyle") return CHAINS.some(function(c) { return c[0] === v; }) && (answers.style !== "name-birthstone" || v === "cable");
     if (key === "chainLength") return Object.prototype.hasOwnProperty.call(LENGTH_FALL, String(v));
-    if (key === "giftMessage") return typeof v === "string";
+    if (key === "giftMessage") return typeof v === "string" && pricing.giftNoteValid(v);
     return false;
   }
   function updateProgress() {
@@ -141,7 +141,7 @@ function start() {
     if (key === "giftMessage") return v === undefined ? "" : (v ? "Gift note" : "No gift note");
     return v || "";
   }
-  var TITLE = { carat: "Stone", shape: "Shape", style: "Design", birthMonth: "Birthstone", metal: "Metal", name: "Name", font: "Lettering", chainStyle: "Chain", chainLength: "Length", giftMessage: "Gift note" };
+  var TITLE = { carat: "Stone", shape: "Shape", style: "Design", birthMonth: "Birthstone", metal: "Metal", name: "Name", font: "Lettering", chainStyle: "Chain", chainLength: "Length", giftMessage: "Printed gift note" };
 
   function question(key) {
     var n = noun();
@@ -349,16 +349,18 @@ function start() {
     }
     if (key === "giftMessage") {
       var g = el("form", "maker-form");
-      var gl = el("label", "", "Add a note and we'll print it on a gift card"); gl.htmlFor = "maker-gift";
+      var gl = el("label", "", "Optional printed gift note (one per order)"); gl.htmlFor = "maker-gift";
       var area = el("textarea"); area.id = "maker-gift"; area.rows = 3; area.value = answers.giftMessage || ""; area.placeholder = "Your note";
       var row = el("div", "maker-row");
-      var add = el("button", "btn btn-primary", "Next with note"); add.type = "submit"; add.disabled = !area.value.trim();
+      var add = el("button", "btn btn-primary", "Next with note"); add.type = "submit";
+      var count = el("p", "small muted"); count.setAttribute("aria-live", "polite");
       var skip = el("button", "btn", "No note, thanks"); skip.type = "button";
-      area.addEventListener("input", function () { add.disabled = !area.value.trim(); });
-      g.addEventListener("submit", function (e) { e.preventDefault(); if (area.value.trim()) { answers.giftMessage = area.value.trim(); forward(); } });
+      function updateGreeting() { var val = pricing.giftNoteText(area.value); var valid = pricing.giftNoteValid(val); add.disabled = !val || !valid; count.textContent = pricing.giftNoteCount(val) + " / 200 characters" + (valid ? "" : " · " + pricing.giftNoteError(val)); }
+      area.addEventListener("input", updateGreeting); updateGreeting();
+      g.addEventListener("submit", function (e) { e.preventDefault(); var val = pricing.giftNoteText(area.value); if (val && pricing.giftNoteValid(val)) { answers.giftMessage = val; forward(); } });
       skip.addEventListener("click", function () { answers.giftMessage = ""; forward(); });
       row.appendChild(add); row.appendChild(skip);
-      g.appendChild(gl); g.appendChild(area); g.appendChild(row);
+      g.appendChild(gl); g.appendChild(area); g.appendChild(count); g.appendChild(row);
       return g;
     }
     if (key === "review") return review();
@@ -371,7 +373,7 @@ function start() {
       if (k === "review") return;
       var row = el("div");
       row.appendChild(el("dt", "", TITLE[k]));
-      row.appendChild(el("dd", "", k === "giftMessage" ? (answers.giftMessage || "None") : shown(k)));
+      var detail = el("dd", "", k === "giftMessage" ? (answers.giftMessage || "None") : shown(k)); if (k === "giftMessage") detail.style.whiteSpace = "pre-wrap"; row.appendChild(detail);
       var b = el("button", "", "Change"); b.type = "button"; b.setAttribute("data-go", k); b.setAttribute("aria-label", "Change " + TITLE[k].toLowerCase());
       row.appendChild(b);
       list.appendChild(row);

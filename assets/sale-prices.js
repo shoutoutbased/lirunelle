@@ -75,9 +75,10 @@
             h.necklace_percent !== pricing.discountPercent("name-necklace", code) || h.keychain_percent !== pricing.discountPercent("coin-keychain", code)) throw Error("pricing version");
         var base = clock(), roundTrip = Math.max(0, base - requestedAt);
         pricing.saleClock = function () { return h.server_time_ms + roundTrip + Math.max(0, clock() - base); };
+        pricing.giftNoteVerified = typeof pricing.giftNoteCapability === "string" && h.gift_note_capability === pricing.giftNoteCapability;
         verified = true; healthFailed = false; pricing.saleVerified = true; pricing.saleHealthFailed = false; timer = node; phase = pricing.saleCodeAt(); cutoff = pricing.saleEndAt();
         mount(); tick(); if (window.dispatchEvent) window.dispatchEvent(new Event("lirunelle:pricing-verified"));
-      }).catch(function () { healthFailed = true; pricing.saleVerified = false; pricing.saleHealthFailed = true; mount(); if (window.dispatchEvent) window.dispatchEvent(new Event("lirunelle:pricing-verified")); if (healthRetries++ < 1) setTimeout(initCountdown, 5000); });
+      }).catch(function () { healthFailed = true; pricing.saleVerified = false; pricing.giftNoteVerified = false; pricing.saleHealthFailed = true; mount(); if (window.dispatchEvent) window.dispatchEvent(new Event("lirunelle:pricing-verified")); if (healthRetries++ < 1) setTimeout(initCountdown, 5000); });
   }
   window.LirunelleSale = { priceLabel: priceLabel, offerText: offerText, remainingAt: remainingAt };
   function mount() {

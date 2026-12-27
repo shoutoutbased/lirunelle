@@ -112,6 +112,17 @@ function centsFor(style, metal, chain, carat) {
 }
 function clean(s, max) { return String(s == null ? "" : s).replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, max); }
 
+const GIFT_NOTE_CAPABILITY = "printed-greeting-v1";
+function giftNote(value) {
+  if (value != null && typeof value !== "string") throw new Error("gift_note");
+  const s = String(value == null ? "" : value).replace(/\r\n?/g, "\n");
+  if (!s.trim()) return "";
+  const chars = Array.from(s);
+  if (chars.length > 200 || /[\u0000-\u0009\u000b-\u001f\u007f]/.test(s) ||
+      chars.some(c => { const cp = c.codePointAt(0); return cp >= 0xd800 && cp <= 0xdfff; })) throw new Error("gift_note");
+  return s;
+}
+
 function readLines(raw) {
   if (!Array.isArray(raw) || !raw.length || raw.length > MAX_PIECES) throw new Error("cart");
   let pieces = 0;
@@ -126,12 +137,12 @@ function readLines(raw) {
     if (gem) {
       const carat = gem.carats ? String(l.carat || "") : "";
       if (metal !== gem.metal || (gem.carats && !gem.carats[carat])) throw new Error("line");
-      return { qty, style, metal, name: "", chain: "cable", length: "16", font: "", month: "", gift: clean(l.giftMessage, 200), picture: false, carat, mynsu: true };
+      return { qty, style, metal, name: "", chain: "cable", length: "16", font: "", month: "", gift: giftNote(l.giftMessage), picture: false, carat, mynsu: true };
     }
     if (style === "two-initial-disc") {
       if (!metal || l.chainStyle !== "cable" || !LENGTHS.includes(String(l.chainLength)) || l.font !== "font-7" || l.design || !/^[A-Za-z]$/.test(l.firstInitial || "") || !/^[A-Za-z]$/.test(l.secondInitial || "")) throw new Error("initials");
       const firstInitial = l.firstInitial.toUpperCase(), secondInitial = l.secondInitial.toUpperCase();
-      return { qty, style, metal, name: firstInitial + secondInitial, firstInitial, secondInitial, chain: "cable", length: String(l.chainLength), font: "font-7", month: "", gift: clean(l.giftMessage, 200), picture: false };
+      return { qty, style, metal, name: firstInitial + secondInitial, firstInitial, secondInitial, chain: "cable", length: String(l.chainLength), font: "font-7", month: "", gift: giftNote(l.giftMessage), picture: false };
     }
     if (!style || !metal || (!name && l.design !== "picture")) throw new Error("line");
     if (!centsFor(style, metal, "cable")) throw new Error("metal");
@@ -143,12 +154,14 @@ function readLines(raw) {
       length: LENGTHS.includes(String(l.chainLength)) ? String(l.chainLength) : "18",
       font: l.design === "picture" ? "" : font,
       month: /^(1[0-2]|[1-9])$/.test(String(l.birthMonth || "")) ? String(l.birthMonth) : "",
-      gift: clean(l.giftMessage, 200),
+      gift: giftNote(l.giftMessage),
       picture: l.design === "picture"
     };
   });
   if (pieces > MAX_PIECES) throw new Error("count");
-  return { lines, pieces };
+  const greetings = Array.from(new Set(lines.map(l => l.gift).filter(Boolean)));
+  if (greetings.length > 1 || (greetings.length && lines.some(l => l.mynsu))) throw new Error("gift_note_conflict");
+  return { lines, pieces, greeting: greetings[0] || "" };
 }
 
 /* One offer per cart; GIFT25 covers all jewelry, volume codes only engraved
@@ -202,7 +215,7 @@ async function createSession(env, body) {
   const now = Date.now();
   const acceptedVersion = body.pricing_version;
   if (acceptedVersion !== PRICING_VERSION && !(acceptedVersion === LEGACY_VERSION && legacyCompatible(now))) throw new Error("pricing_version");
-  const { lines, pieces } = readLines(body.lines);
+  const { lines, pieces, greeting } = readLines(body.lines);
   const q = quote(lines, body.code, now);
   if (!Number.isInteger(body.expected_amount_cents) || body.expected_amount_cents !== q.amount_cents)
     throw new Error("amount_mismatch");
@@ -242,8 +255,9 @@ async function createSession(env, body) {
        "Catalog font N"). Its product-page picker counts only that product's
        fonts, so the "Font N" there can be a different number. */
     if (l.font && l.style !== "hebrew-name") form.set(`metadata[catalog_font_${k + 1}]`, l.font.replace("font-", ""));
-    if (l.gift) form.set(`metadata[gift_note_${k + 1}]`, l.gift.slice(0, 480));
+    if (l.gift) form.set(`metadata[gift_note_${k + 1}]`, l.gift);
   });
+  if (greeting) form.set("metadata[gift_note]", greeting);
   form.set("metadata[pieces]", String(pieces));
   const summary = lines.map((l, k) => (k + 1) + ". " + describe(l)).join("\n");
   form.set("custom_text[submit][message]", ((lines.every((l) => l.mynsu) ? "Your order: " : "Engraving: ") + summary).slice(0, 1200));
@@ -265,7 +279,7 @@ async function createSession(env, body) {
     }
     throw new Error("amount_mismatch");
   }
-  return { url: session.url, code, amount_cents: q.amount_cents, pricing_version: acceptedVersion };
+  return { url: session.url, code, amount_cents: q.amount_cents, pricing_version: acceptedVersion, gift_note_capability: GIFT_NOTE_CAPABILITY };
 
 }
 
@@ -276,7 +290,7 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === "/health") {
       const now = Date.now();
-      const common = { ok: true, key: !!env.STRIPE_KEY, prices: true, pricing: "per-style", server_time_ms: now, mynsuLive: MYNSU_LIVE, initials_live: true };
+      const common = { ok: true, key: !!env.STRIPE_KEY, prices: true, pricing: "per-style", server_time_ms: now, mynsuLive: MYNSU_LIVE, initials_live: true, gift_note_capability: GIFT_NOTE_CAPABILITY };
       // Previously cached v3 storefronts remain compatible before the actual start.
       if (url.searchParams.get("pricing_version") !== PRICING_VERSION && legacyCompatible(now)) {
         return json({ ...common, pricing_version: LEGACY_VERSION, intro_active: now < INTRO_END, intro_ends_at: new Date(INTRO_END).toISOString() }, 200, origin);

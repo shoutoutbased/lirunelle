@@ -10,7 +10,7 @@ const fixed={...sources,'assets/pricing-config.js':sources['assets/pricing-confi
 function browser(src){
  const ctx={window:{},document:{readyState:'loading',addEventListener(){},querySelectorAll(){return[]},querySelector(){return null}},location:{pathname:'/cart.html',search:''},Date:FakeDate,setInterval(){},localStorage:{getItem(){return null},setItem(){},removeItem(){}},sessionStorage:{getItem(){return null},setItem(){}},console};
  vm.createContext(ctx);vm.runInContext(src['assets/pricing-config.js'],ctx);ctx.window.PROMO_CONFIG={storageKey:'promo',cartKey:'cart'};
- vm.runInContext(src['assets/offers.js'].replace(/\}\)\(\);\s*$/,'window.__test={cartDeal,cleanOptions};})();'),ctx);
+ vm.runInContext(src['assets/offers.js'].replace(/\}\)\(\);\s*$/,'window.__test={cartDeal,cleanOptions,giftState};})();'),ctx);
  return ctx.window;
 }
 let calls=[],override=null,advanceBeforeStripe=null;
@@ -57,6 +57,7 @@ async function countdown(h,t,valid){
  const ctx={window:{},document:d,Date:LocalDate,Intl,fetch:async()=>({ok:true,json:async()=>h}),setInterval:f=>q.push(f),setTimeout(){},location:{search:''}};
  vm.runInNewContext(fixed['assets/pricing-config.js'],ctx);vm.runInNewContext(fixed['assets/sale-prices.js'],ctx);
  await new Promise(r=>setImmediate(r));assert.equal(banner.hidden,!valid);assert.equal(cart.hidden,!valid);
+ assert.equal(ctx.window.PRICING.giftNoteVerified === true,valid && h.gift_note_capability === "printed-greeting-v1");
  const a=ctx.window.LirunelleSale;
  if(!valid){assert.doesNotMatch(a.priceLabel(94,false,true,'name-necklace'),/<s>|50%/);return;}
  assert.match(banner.innerHTML,/UP TO 50% OFF/);assert.equal(deadline.datetime,new Date(end).toISOString());
@@ -77,9 +78,31 @@ async function countdown(h,t,valid){
  await assert.rejects(sw.createSession({STRIPE_KEY:'mock'},{...body(current),code:'REFERRAL'}),/promo_invalid/);assert.equal(calls.length,previous);
  override=1;await assert.rejects(session(current),/amount_mismatch/);assert.match(calls.at(-1).url,/expire$/);override=null;
  clock=end-15000;let h=await health(sw.PRICING_VERSION);assert.equal(h.sale_code,'FLASH50');assert.equal(h.flash_starts_at,fixture);assert.equal(h.flash_ends_at,new Date(end).toISOString());
- assert.equal(h.initials_live,true);await countdown({...h,initials_live:false},clock,false);await countdown({...h,pricing_version:'old'},clock,false);await countdown({...h,keychain_percent:50},clock,false);await countdown(h,clock,true);
+ assert.equal(h.initials_live,true);await countdown({...h,initials_live:false},clock,false);await countdown({...h,pricing_version:'old'},clock,false);await countdown({...h,keychain_percent:50},clock,false);await countdown({...h,gift_note_capability:undefined},clock,true);await countdown(h,clock,true);
  clock=end;let expired=await health(sw.PRICING_VERSION);assert.equal(expired.sale_code,'');assert.equal(expired.intro_active,false);assert.equal(expired.flash_ends_at,new Date(end).toISOString());
  assert.equal(compare(mix,'').code,'MULTI20');assert.equal(compare(mix,'').amount_cents,29360);previous=calls.length;await assert.rejects(session(current),/promo_ended/);assert.equal(calls.length,previous);
  assert.throws(()=>sw.readLines([row('mynsu-truelove','sterling-silver','cable')]),/unavailable/);
+
+ const greeting="Happy Valentine's Day <3\nLove, J ❤️";
+ const demo={...initials(),giftMessage:greeting};
+ for(const val of [greeting,"  hi  ","Hi\r\nBye","A".repeat(199)+"🙂",""]) {
+   assert(P.giftNoteValid(val));
+   assert.equal(ui.cleanOptions({...demo,giftMessage:val}).giftMessage,P.giftNoteText(val));
+   assert.equal(sw.readLines([{...demo,giftMessage:val}]).greeting,P.giftNoteText(val));
+ }
+ for(const val of ["A".repeat(201),"A".repeat(200)+"🙂", "Hello\u0000", "Hello\uD800","tab\t"]) {
+   assert(!P.giftNoteValid(val));assert.throws(()=>sw.readLines([{...demo,giftMessage:val}]),/gift_note/);
+ }
+ const lines=[demo,{...row("name-necklace","gold-plated","cable"),giftMessage:greeting}];
+ assert.equal(ui.giftState({lines:lines.map(options=>({options}))}).note,greeting);
+ const quoteG=compare(lines);const bodyG={lines,code:"",pricing_version:sw.PRICING_VERSION,expected_amount_cents:quoteG.amount_cents};
+ assert.equal((await sw.createSession({STRIPE_KEY:"mock"},bodyG)).gift_note_capability,"printed-greeting-v1");
+ const gf=new URLSearchParams(calls.at(-1).opts.body);assert.equal(gf.get("metadata[gift_note]"),greeting);assert.equal(gf.get("metadata[gift_note_1]"),greeting);assert.doesNotMatch(gf.get("custom_text[submit][message]"),/Happy Valentine/);
+ const conflict=[demo,{...lines[1],giftMessage:"Other greeting"}];
+ assert(ui.giftState({lines:conflict.map(options=>({options}))}).conflict);
+ const n=calls.length;await assert.rejects(sw.createSession({STRIPE_KEY:"mock"},{...bodyG,lines:conflict}),/gift_note_conflict/);
+ assert.equal(calls.length,n);assert.equal(expired.gift_note_capability,"printed-greeting-v1");
+ console.log("PASS exact gift text/Unicode boundary, one greeting per order, rejection before Stripe, capability and metadata");
+
  console.log('PASS 24 initials variants × four boundaries, invalid initial/chain/font/metal/length rejection, excluded launch price and mixed cart; PASS',items.length,'style/metal/chain configurations × four time boundaries; mixed 50/40 basket, legacy transition, no stacking, server-confirmed timer, mismatch/expiry, mocked Stripe exact line amounts; live Stripe never called.');
 })().catch(e=>{console.error(e);process.exitCode=1});
