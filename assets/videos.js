@@ -10,7 +10,19 @@
    TikTok: the official player route is derived from the canonical post ID.
 */
 (function () {
-  var VIDEOS = [];
+  /* Joshua's own posts, picked by him Dec 27, 2026 (canonical post URLs,
+     official Instagram embeds checked to load). */
+  var VIDEOS = [
+    { platform: "instagram", postUrl: "https://www.instagram.com/reel/DhYkMN0hg74/", embedUrl: "https://www.instagram.com/reel/DhYkMN0hg74/embed/",
+      label: "The Hebrew name chain, out at night", productUrl: "/product-engraved.html?style=hebrew-name", productLabel: "the Hebrew name necklace",
+      publicVerified: true, embedVerified: true },
+    { platform: "instagram", postUrl: "https://www.instagram.com/reel/DhYdlBdB7BJ/", embedUrl: "https://www.instagram.com/reel/DhYdlBdB7BJ/embed/",
+      label: "The heart, up close", productUrl: "/product-engraved.html?style=heart", productLabel: "the heart necklace",
+      publicVerified: true, embedVerified: true },
+    { platform: "instagram", postUrl: "https://www.instagram.com/reel/DhYnKythpIa/", embedUrl: "https://www.instagram.com/reel/DhYnKythpIa/embed/",
+      label: "Custom Hebrew name chains", productUrl: "/product-engraved.html?style=hebrew-name", productLabel: "the Hebrew name necklace",
+      publicVerified: true, embedVerified: true }
+  ];
   var grids = document.querySelectorAll("[data-worn-grid]");
   if (!grids.length) return;
 
