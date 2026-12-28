@@ -5,7 +5,8 @@
   var timer = null, timerWasShown = false, verified = false, healthFailed = false, healthRetries = 0, inFlight = false, retryTimer = null;
   var phase = pricing.saleCodeAt(), cutoff = pricing.saleEndAt(), start = Date.parse(checkout.flashStartsAt);
   var flashStart = Number.isFinite(start) ? new Date(start).toISOString() : null;
-  var flashEnd = Number.isFinite(start) ? new Date(start + 86400000).toISOString() : null;
+  var finish = Date.parse(checkout.flashEndsAt);
+  var flashEnd = Number.isFinite(finish) ? new Date(finish).toISOString() : null;
   function money(n) { return "$" + Number(n).toFixed(2).replace(/\.00$/, ""); }
   function labelContents(amount, from, showSavings, style, metal, chain) {
     var prefix = from ? "From " : "";
@@ -13,8 +14,8 @@
     var code = pricing.saleCodeAt(), percent = pricing.discountPercent(style, code, metal, chain);
     if (!percent) return prefix + money(amount) + (style === "two-initial-disc" ? ' <span class="sale-with">launch price</span>' : "");
     var reduced = pricing.discountUnit(amount, percent);
-    return '<span class="sale-price-row"><span class="sale-now">' + prefix + money(reduced) + ' <span class="sale-with">sale price</span>' + (showSavings ? '' : '<span class="sale-badge">' + percent + '% off</span>') + '</span>' +
-      '<span class="sale-regular"><s>' + prefix + money(amount) + '</s> <span>Regular price after sale</span></span>' +
+    return '<span class="sale-price-row"><span class="sale-now">' + prefix + money(reduced) + ' <span class="sale-with">Offer price</span>' + (showSavings ? '' : '<span class="sale-badge">' + percent + '% off</span>') + '</span>' +
+      '<span class="sale-regular"><span>After Jan 2:</span> <span class="sale-after">' + prefix + money(amount) + '</span></span>' +
       (showSavings ? '<span class="sale-savings">Save ' + money(Math.round((amount - reduced) * 100) / 100) + ' (' + percent + '%)</span>' : '') + '</span>';
   }
   function priceLabel(amount, from, showSavings, style, metal, chain) {
@@ -82,7 +83,7 @@
             h.necklace_percent !== pricing.discountPercent("name-necklace", code) || h.keychain_percent !== pricing.discountPercent("coin-keychain", code) || h.premium_sterling_percent !== pricing.discountPercent("name-necklace", code, "sterling-silver", "figaro")) throw Error("pricing version");
         var base = clock(), roundTrip = Math.max(0, base - requestedAt);
         pricing.saleClock = function () { return h.server_time_ms + roundTrip + Math.max(0, clock() - base); };
-        var expectedCouples = Number.isFinite(Date.parse(checkout.flashStartsAt)) && h.server_time_ms >= Date.parse(checkout.flashStartsAt)+86400000;
+        var expectedCouples = Number.isFinite(Date.parse(checkout.couplesStartsAt)) && h.server_time_ms >= Date.parse(checkout.couplesStartsAt);
         pricing.couplesVerified = h.couples_capability === checkout.couplesCapability && h.couples_active === expectedCouples;
         clearTimeout(timeoutId); inFlight = false; verified = true; healthFailed = false; pricing.saleVerified = true; pricing.saleHealthFailed = false; timer = node; phase = pricing.saleCodeAt(); cutoff = pricing.saleEndAt();
         mount(); tick(); if (window.dispatchEvent) window.dispatchEvent(new Event("lirunelle:pricing-verified"));
@@ -96,14 +97,14 @@
     banners.forEach(function (el) {
       el.hidden = !active;
       if (!active) return;
-      el.innerHTML = '<a href="collection.html"><strong>' + (flash ? "24-HOUR FLASH SALE · UP TO 50% OFF" : "WINTER SALE · 25% OFF SELECTED PERSONALIZED JEWELRY") + '</strong><span>' +
-        (flash ? "Selected necklaces &amp; pendants 35–50% · keychains 40% · Free US shipping" : "Applied automatically • Free US shipping") + '</span>' +
+      el.innerHTML = '<a href="collection.html"><strong>' + (flash ? "VALENTINE’S OFFER · UP TO 50% OFF" : "WINTER SALE · 25% OFF SELECTED PERSONALIZED JEWELRY") + '</strong><span>' +
+        (flash ? "Ends Jan 2 · Selected necklaces &amp; pendants 35–50% · keychains 40% · Free US shipping" : "Applied automatically • Free US shipping") + '</span>' +
         '<span class="site-sale-end" data-site-sale-remaining role="timer" aria-live="off" aria-atomic="true" hidden></span></a>';
     });
     document.querySelectorAll("[data-sale-message]").forEach(function (el) {
       el.hidden = !!banners.length || !active;
       if (banners.length || !active) return;
-      el.innerHTML = '<strong>' + (flash ? "Flash sale · Up to 50% off" : "Winter sale · 25% off selected personalized jewelry") + '</strong>' +
+      el.innerHTML = '<strong>' + (flash ? "Valentine’s offer · Up to 50% off" : "Winter sale · 25% off selected personalized jewelry") + '</strong>' +
         '<span class="sale-message-detail">' + (flash ? "35–50% selected necklaces and pendants; 40% keychains. " : "") + 'Automatically applied in your cart. No code needed.</span>';
     });
     document.querySelectorAll("[data-intro-price]").forEach(function (el) {

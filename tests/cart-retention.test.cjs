@@ -1,7 +1,7 @@
 /* Execute the actual cart handlers and rendering against a minimal DOM/storage fixture. */
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const src=process.argv[2]?JSON.parse(process.argv[2]):Object.fromEntries(['assets/offers.js','assets/pricing-config.js','assets/promo-config.js','assets/hebrew-input.js'].map(p=>[p,fs.readFileSync(__dirname+'/../'+p,'utf8')]));
-const start=Date.parse('2026-12-27T17:05:00Z'),end=start+86400000;
+const start=Date.parse('2026-12-28T17:40:00Z'),end=Date.parse('2027-01-03T04:59:00Z');
 const name={name:'Demo',style:'name-necklace',metal:'gold-plated',chainStyle:'cable',chainLength:'18',font:'font-2'};
 const init={style:'two-initial-disc',metal:'gold-plated',chainStyle:'cable',chainLength:'18',font:'font-7',firstInitial:'A',secondInitial:'B'};
 const gem={style:'mynsu-romantic-token',metal:'sterling-silver',chainStyle:'cable',chainLength:'16',carat:'1'};

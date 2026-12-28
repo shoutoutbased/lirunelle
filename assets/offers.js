@@ -600,7 +600,7 @@
     else if (deals.some(function(d){return d.error === "promo_ended";})) text = "This promotion has ended. Clear the code to check out.";
     else if (deals.some(function(d){return d.error === "promo_invalid";})) text = "That code is not available. Clear it to check out.";
     else if (!typed) text = "";
-    else if (beat) text = beat.code + " saves more than " + typed + ", so we used it. Only one discount applies.";
+    else if (beat) text = (beat.kind === "automatic" ? "The Valentine’s offer" : beat.code === "COUPLES" ? "The couples package" : beat.code) + " saves more than " + typed + ", so we used it. Only one discount applies.";
     else if (used) text = typed + " applied. Only one discount applies, so multi-buy savings don't add to it.";
     else if (deals.some(function (d) { return d.kind === "short"; })) text = typed + " needs a bigger order, so it doesn't apply yet.";
     else if (deals.some(function (d) { return d.kind === "unknown" || d.unknown; })) text = "That code is not available."

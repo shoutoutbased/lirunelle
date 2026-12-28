@@ -1,7 +1,7 @@
 /* Real storefront handler + Worker with entirely mocked Stripe. */
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),crypto=require('node:crypto');
 const src=process.argv[2]?JSON.parse(process.argv[2]):Object.fromEntries(['assets/pricing-config.js','assets/promo-config.js','assets/hebrew-input.js','assets/offers.js','checkout-server/worker.js'].map(p=>[p,fs.readFileSync(__dirname+'/../'+p,'utf8')]));
-const end=Date.parse('2026-12-28T17:05:00Z');class D extends Date{static now(){return end+1000}}
+const end=Date.parse('2027-01-03T04:59:00Z');class D extends Date{static now(){return end+1000}}
 let sent=[],requests=[];const sid='cs_test_0123456789abcdef';
 const worker={Date:D,Request,Response,URL,URLSearchParams,TextEncoder,crypto:crypto.webcrypto,fetch:async(url,opt)=>{assert.equal(url,'https://api.stripe.com/v1/checkout/sessions');const form=new URLSearchParams(opt.body);sent.push(form);return Response.json({id:sid,url:'https://checkout.stripe.com/c/pay/mock',currency:'usd',amount_total:Number(form.get('metadata[quoted_amount_cents]'))})}};
 vm.createContext(worker);vm.runInContext(src['checkout-server/worker.js'].replace('export default {','globalThis.handler={'),worker);

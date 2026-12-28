@@ -1,7 +1,7 @@
 /* Offline coupled pricing parity, including capability compatibility and no stacking. */
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const src=process.argv[2]?JSON.parse(process.argv[2]):Object.fromEntries(['assets/pricing-config.js','assets/offers.js','assets/sale-prices.js','checkout-server/worker.js'].map(p=>[p,fs.readFileSync(__dirname+'/../'+p,'utf8')]));
-const start=Date.parse('2026-12-27T17:05:00Z'),end=start+86400000;let clock=end,calls=[];
+const start=Date.parse('2026-12-28T17:40:00Z'),end=Date.parse('2027-01-03T04:59:00Z');let clock=end,calls=[];
 class D extends Date{static now(){return clock}}
 const web={window:{},document:{readyState:'loading',addEventListener(){},querySelector(){return null},querySelectorAll(){return[]}},location:{pathname:'/cart.html'},Date:D,localStorage:{getItem(){return null},setItem(){},removeItem(){}},sessionStorage:{getItem(){return null}},setInterval(){},console};
 vm.createContext(web);vm.runInContext(src['assets/pricing-config.js'],web);web.window.PROMO_CONFIG={};vm.runInContext(src['assets/offers.js'].replace(/\}\)\(\);\s*$/,'window.__test={cartDeal,quoteCompanion,setTypedCode};})();'),web);const P=web.window.PRICING,ui=web.window.__test;P.saleVerified=true;
@@ -16,7 +16,7 @@ function quote(lines,code,cap){P.couplesVerified=cap;let a=ui.cartDeal({lines:li
 let matrix=0;
 for(const time of [start-1,start,end-1,end])for(const a of inits)for(const b of [...inits,...names])for(const manual of ['', 'GIFT25'])for(const cap of [false,true]){
  clock=time;let q=quote([a,b],manual,cap),old=quote([a,b],manual,false);
- if(time<end||!cap)assert.equal(q.amount_cents,old.amount_cents);
+ if(!cap)assert.equal(q.amount_cents,old.amount_cents);
  else { const expected=Math.round(P.priceFor(a.style,a.metal,'cable')*100)-400+(b.style==='two-initial-disc'?Math.round(P.priceFor(b.style,b.metal,'cable')*100)-400:Math.round(P.priceFor(b.style,b.metal,b.chainStyle)*85));assert.equal(q.amount_cents,Math.min(old.amount_cents,expected)); }
  matrix++;
 }
@@ -30,8 +30,8 @@ for(const time of [start-1,start,end-1,end])for(const a of inits)for(const b of 
  await s.createSession({STRIPE_KEY:'mock'},body);const f=calls.at(-1);assert.equal(f.get('line_items[0][price_data][unit_amount]'),'3900');assert.equal(f.get('line_items[0][quantity]'),'2');assert.match(f.get('line_items[0][price_data][product_data][name]'),/\$4 pair saving/);assert.match(f.get('metadata[discount]'),/^COUPLES/);assert.match(f.get('metadata[piece_1]'),/First initial: A, Second initial: J/);
  const prev=calls.length;await assert.rejects(s.createSession({STRIPE_KEY:'mock'},{...body,couples_capability:undefined}),/amount_mismatch/);assert.equal(calls.length,prev);await assert.rejects(s.createSession({STRIPE_KEY:'mock'},{...body,code:'COUPLES'}),/promo_invalid/);assert.equal(calls.length,prev);
  const mixedQuote=quote([a,n],'',true);await s.createSession({STRIPE_KEY:'mock'},{...body,lines:[a,n],expected_amount_cents:mixedQuote.amount_cents});const mixed=calls.at(-1);assert.equal(mixed.get('line_items[0][price_data][unit_amount]'),'3900');assert.equal(mixed.get('line_items[1][price_data][unit_amount]'),'9095');assert.match(mixed.get('line_items[1][price_data][product_data][name]'),/15% pair saving/);
- let health=async(cap)=>await (await w.handler.fetch(new Request('https://worker.example/health?pricing_version=2027-flash-v6&catalog_capability=mynsu-live-v1'+(cap?'&couples_capability=couples-v1':'')),{STRIPE_KEY:'mock'})).json();
- assert.equal((await health(false)).couples_capability,null);assert.equal((await health(false)).couples_active,false);assert.equal((await health(true)).couples_active,true);clock=end-1;assert.equal((await health(true)).couples_active,false);assert.equal((await health(true)).sale_code,'FLASH50');
+ let health=async(cap)=>await (await w.handler.fetch(new Request('https://worker.example/health?pricing_version=2027-valentine-v7&catalog_capability=mynsu-live-v1'+(cap?'&couples_capability=couples-v1':'')),{STRIPE_KEY:'mock'})).json();
+ assert.equal((await health(false)).couples_capability,null);assert.equal((await health(false)).couples_active,false);assert.equal((await health(true)).couples_active,true);clock=end-1;assert.equal((await health(true)).couples_active,true);assert.equal((await health(true)).sale_code,'FLASH50');
  async function browserHealth(h,expected){
   const b={hidden:true}, ctx={window:{dispatchEvent(){}},document:{readyState:'complete',querySelector:s=>s==='[data-site-sale-banner]'?b:null,querySelectorAll:s=>s==='[data-site-sale-banner]'?[b]:[]},Date:D,Intl,Event,setInterval(){},setTimeout(){return 1},clearTimeout(){},location:{search:''},fetch:async url=>{assert(url.includes('couples_capability=couples-v1'));return {ok:true,json:async()=>h}}};
   vm.runInNewContext(src['assets/pricing-config.js'],ctx);vm.runInNewContext(src['assets/sale-prices.js'],ctx);await new Promise(r=>setImmediate(r));
@@ -40,7 +40,7 @@ for(const time of [start-1,start,end-1,end])for(const a of inits)for(const b of 
  }
  clock=end;const h=await health(true);assert.equal((await browserHealth(h,true)).couplesOn(),true);assert.equal((await browserHealth({...h,couples_capability:null,couples_active:false},false)).couplesOn(),false);
  assert.equal((await browserHealth({...h,couples_active:false},false)).couplesOn(),false);
- clock=end-1;const activeH=await health(true);assert.equal((await browserHealth(activeH,true)).couplesOn(),false);
+ clock=end-1;const activeH=await health(true);assert.equal((await browserHealth(activeH,true)).couplesOn(),true);assert.equal(quote([a,a],'',true).amount_cents,7800);assert.equal(quote([a,n],'GIFT25',true).amount_cents,9650);
  clock=end;P.couplesVerified=true;let pair=ui.quoteCompanion({engraved:1,lines:[{qty:1,options:a}]},'two-initial-disc');assert.equal(pair.total,7800);assert.equal(pair.first,3900);assert.equal(pair.second,3900);assert.equal(pair.kind,'couples');
  console.log('PASS',matrix,'pair capability/date/manual parity cases; exact $78/$98, mixed $129.95, best offer, exclusions, max quantity and mock Stripe cents; no live payment');
 })().catch(e=>{console.error(e);process.exitCode=1});

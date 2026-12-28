@@ -84,9 +84,11 @@ window.PRICING = {
     orderEmail: "josh@launchharbor.co",   /* Josh chose this as the business email, Dec 24 */
     /* Site-issued pricing rules. The Worker bakes the exact verified line prices;
        no Stripe coupon is needed, and the code is valid only on this storefront. */
-    pricingVersion: "2027-flash-v6",
+    pricingVersion: "2027-valentine-v7",
     couplesCapability: "couples-v1",
-    flashStartsAt: "2026-12-27T17:05:00.000Z", // Fixed, matching checkout Worker UTC start; never automatically reset.
+    flashStartsAt: "2026-12-28T17:40:00.000Z", // Fixed genuine launch start and end, matching Worker UTC; never reset.
+    flashEndsAt: "2027-01-03T04:59:00.000Z",
+    couplesStartsAt: "2026-12-28T17:05:00.000Z",
     introEndsAt: "2027-01-04T05:00:00.000Z",
     automaticSaleCode: "FLASH50",
     promoCodes: {
@@ -194,12 +196,12 @@ window.PRICING.mynsu = {
    also matches the Worker for premium chains and all item quantities. */
 window.PRICING.saleCodeAt = function (now) {
   var P = window.PRICING, t = now == null ? (P.saleClock ? P.saleClock() : Date.now()) : now;
-  var start = Date.parse(P.checkout.flashStartsAt);
-  return Number.isFinite(start) && t >= start && t < start + 86400000 ? "FLASH50" : "";
+  var start = Date.parse(P.checkout.flashStartsAt), end = Date.parse(P.checkout.flashEndsAt);
+  return Number.isFinite(start) && Number.isFinite(end) && t >= start && t < end ? "FLASH50" : "";
 };
 window.PRICING.saleEndAt = function (now) {
   var P = window.PRICING, start = Date.parse(P.checkout.flashStartsAt), code = P.saleCodeAt(now);
-  return code === "FLASH50" ? start + 86400000 : null;
+  return code === "FLASH50" ? Date.parse(P.checkout.flashEndsAt) : null;
 };
 window.PRICING.introActive = function (now) { return !!window.PRICING.saleCodeAt(now); };
 window.PRICING.discountPercent = function (style, code, metal, chain) {
@@ -209,14 +211,14 @@ window.PRICING.discountPercent = function (style, code, metal, chain) {
   return rule.percent;
 };
 window.PRICING.saleText = function (code) {
-  return code === "FLASH50" ? "35–50% off selected necklaces and pendants (35% for sterling Figaro or paperclip), 40% off keychains" : "";
+  return code === "FLASH50" ? "Valentine’s offer: 35–50% off selected necklaces and pendants (35% for sterling Figaro or paperclip), 40% off keychains" : "";
 };
 window.PRICING.discountUnit = function (amount, percent) { return Math.round(Math.round(amount * 100) * (100 - percent) / 100) / 100; };
 
 /* Optional exact two-piece offer; negotiated independently of catalog/price version. */
 window.PRICING.couplesOn = function () {
-  var P=window.PRICING, start=Date.parse(P.checkout.flashStartsAt), now=P.saleClock?P.saleClock():Date.now();
-  return P.couplesVerified === true && Number.isFinite(start) && now >= start+86400000;
+  var P=window.PRICING, start=Date.parse(P.checkout.couplesStartsAt), now=P.saleClock?P.saleClock():Date.now();
+  return P.couplesVerified === true && Number.isFinite(start) && now >= start;
 };
 window.PRICING.couplesStyle = function(style) { return ["name-necklace","hebrew-name","two-initial-disc"].indexOf(style)>=0; };
 window.PRICING.checkoutUnitCents = function (o, code) {

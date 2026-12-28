@@ -79,3 +79,6 @@
 .sale-price-row .sale-regular>span{font-size:.8em}
 .sale-price-pending{font-size:.8em;color:var(--muted)}
 .sale-savings{font-size:.72em;font-weight:600;color:var(--ink);flex-basis:100%}
+
+/* A future scheduled price, not a historical compare-at or sale anchor. */
+.sale-price-row .sale-regular .sale-after{font-size:inherit;white-space:nowrap;color:var(--muted)}

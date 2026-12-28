@@ -3,7 +3,7 @@
  * approved Worker across all combinations/boundaries (no Stripe network). */
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),crypto=require('node:crypto');
 const baseline=process.argv.includes('--baseline'),source=process.argv[2]||fs.readFileSync(__dirname+'/worker.js','utf8');
-const start=Date.parse('2026-12-27T17:05:00Z'),end=start+86400000;
+const start=Date.parse('2026-12-28T17:40:00Z'),end=Date.parse('2027-01-03T04:59:00Z');
 let clock=start,forms=[];class FakeDate extends Date{static now(){return clock}}
 const context={Date:FakeDate,URL,URLSearchParams,Request,Response,fetch:async(url,opts)=>{
  assert.equal(url,'https://api.stripe.com/v1/checkout/sessions');
@@ -50,6 +50,7 @@ function verifyPublic(f,raw){
   // #66 intentionally adds the verified-receipt metadata marker. Require it,
   // then omit only that known new field from the historical private-form digest.
   assert.equal(f.get('metadata[receipt_v]'),'3');f.delete('metadata[receipt_v]');
+  assert.equal(f.get('metadata[pricing_version]'),sw.PRICING_VERSION);f.set('metadata[pricing_version]','2027-flash-v6'); // normalize only the intentional contract version bump
   f.delete('custom_text[submit][message]');hash.update(f.toString()+'\n');
  }}
  const digest=hash.digest('hex');if(baseline){console.log(digest);return;}
