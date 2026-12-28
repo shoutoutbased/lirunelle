@@ -134,10 +134,23 @@
     if (mynsuOn) FILTERS.splice(3, 0, ["moissanite", "Moissanite"]);
     var showWanted = query.get("show") || "";
     if (!FILTERS.some(function (f) { return f[0] === showWanted; })) showWanted = "";
+    // Moissanite has a single shared collection, not separate gender cards.
+    // Normalize old combined URLs in place; retain campaign/query parameters.
+    var gemOnly = mynsuOn && showWanted === "moissanite";
+    if (gemOnly) {
+      sectionWanted = null;
+      if (query.has("for") && document.querySelector("[data-style-filter]")) {
+        query.delete("for");
+        try { history.replaceState(history.state, "", location.pathname + "?" + query.toString() + location.hash); } catch (_) {}
+      }
+    }
     document.querySelectorAll("[data-collection-delivery]").forEach(function (note) {
-      var M = window.PRICING.mynsu, vd = M.valentine || {}, now = Date.now();
-      note.textContent = (mynsuOn && showWanted === "moissanite" ? M.shipping : "Made-to-order jewelry: see the estimated delivery date on each product.") +
-        (!(mynsuOn && showWanted === "moissanite") && vd.end && now < Date.parse(vd.end) ? " " + (now < Date.parse(vd.until) ? vd.before : vd.after) : "");
+      var M = (window.PRICING || {}).mynsu || {}, vd = M.valentine || {}, now = Date.now();
+      var mixed = mynsuOn && sectionWanted !== "men" && (!showWanted || showWanted === "necklaces");
+      note.textContent = gemOnly ? M.shipping :
+        "Made-to-order personalized jewelry: see the estimated delivery date on each product." +
+        (vd.end && now < Date.parse(vd.end) ? " For personalized jewelry only: " + (now < Date.parse(vd.until) ? vd.before : vd.after) : "") +
+        (mixed ? " Ready-to-ship moissanite has separate delivery estimates." : "");
       note.hidden = false;
     });
     var priceText = function (style) {
@@ -150,7 +163,7 @@
     document.querySelectorAll("[data-style-filter]").forEach(function (bar) {
       bar.innerHTML = FILTERS.map(function (f) {
         var q = new URLSearchParams();
-        if (sectionWanted === "men") q.set("for", "men");
+        if (f[0] !== "moissanite" && (sectionWanted === "men" || sectionWanted === "women")) q.set("for", sectionWanted);
         if (f[0]) q.set("show", f[0]);
         var href = "collection.html" + (q.toString() ? "?" + q.toString() : "");
         return '<a href="' + href + '"' + (f[0] === showWanted ? ' aria-current="page"' : "") + ">" + f[1] + "</a>";
@@ -175,10 +188,14 @@
       }).join("");
     });
     {
-      /* one grid at a time: women's unless men's is asked for */
+      /* One grid at a time: gendered personalized examples, or shared gems. */
       var sectionShown = sectionWanted === "men" ? "men" : "women";
       document.querySelectorAll("[data-style-section]").forEach(function (section) {
         section.hidden = section.getAttribute("data-style-section") !== sectionShown;
+        if (gemOnly && !section.hidden) {
+          var label = section.querySelector(".eyebrow");
+          if (label) label.textContent = "Ready-to-ship moissanite";
+        }
       });
       document.querySelectorAll("[data-section-link]").forEach(function (link) {
         if (link.getAttribute("data-section-link") === sectionWanted) link.setAttribute("aria-current", "page");
