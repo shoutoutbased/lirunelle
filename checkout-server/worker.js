@@ -62,16 +62,17 @@ const CHAINS = ["cable", "box", "figaro", "paperclip"];
 const LENGTHS = ["14", "16", "18", "20", "22", "24"];
 /* Codes the shop offers, with what each takes off and the order minimum in
    cents that Stripe also checks. Only these are accepted. */
-const LEGACY_VERSION = "2027-flash-v5";
-const PREVIOUS_FLASH_START_ISO = "2026-12-26T09:45:00.000Z";
+const LEGACY_VERSION = "2027-flash-v6";
+const PREVIOUS_FLASH_START_ISO = "2026-12-27T17:05:00.000Z";
 const PREVIOUS_FLASH_END = Date.parse(PREVIOUS_FLASH_START_ISO) + 86400000;
-const PRICING_VERSION = "2027-flash-v6";
+const PRICING_VERSION = "2027-valentine-v7";
 const INTRO_END = Date.parse("2027-01-04T05:00:00.000Z");
 /* Coordinated release: one exact UTC instant; never auto-reset. Null disables
    the flash; manual coupon and ordinary regular/multi-buy prices remain. */
-const FLASH_START_ISO = "2026-12-27T17:05:00.000Z";
+const FLASH_START_ISO = "2026-12-28T17:40:00.000Z";
+const FLASH_END_ISO = "2027-01-03T04:59:00.000Z";
 const FLASH_START = Date.parse(FLASH_START_ISO);
-const FLASH_END = FLASH_START + 86400000;
+const FLASH_END = Date.parse(FLASH_END_ISO);
 function saleCodeAt(now) {
   return Number.isFinite(FLASH_START) && now >= FLASH_START && now < FLASH_END ? "FLASH50" : "";
 }
@@ -85,10 +86,10 @@ function discountPercent(style, code, metal, chain) {
   if (code === "FLASH50") return style.includes("keychain") ? CODES[code].keychainPercent : metal === "sterling-silver" && (chain === "figaro" || chain === "paperclip") ? CODES[code].premiumSterlingPercent : CODES[code].percent;
   return CODES[code].percent;
 }
-function legacyCompatible(now) { return now >= PREVIOUS_FLASH_END && Number.isFinite(FLASH_START) && now < FLASH_START; }
+function legacyCompatible(now) { return now >= PREVIOUS_FLASH_END && (!saleCodeAt(now)); }
 const MAX_PIECES = 9;
 const COUPLES_CAPABILITY = "couples-v1";
-function couplesAvailable(now) { return Number.isFinite(FLASH_END) && now >= FLASH_END; }
+function couplesAvailable(now) { return now >= PREVIOUS_FLASH_END; }
 function couplesLine(l) { return ["name-necklace","hebrew-name","two-initial-disc"].includes(l.style); }
 function couplesEligible(lines, now, enabled) {
   return enabled && couplesAvailable(now) && lines.reduce((n,l)=>n+l.qty,0) === 2 && lines.every(couplesLine) && lines.some(l=>l.style === "two-initial-disc");
@@ -282,10 +283,9 @@ async function createSession(env, body) {
   const now = Date.now();
   const acceptedVersion = body.pricing_version;
   if (acceptedVersion !== PRICING_VERSION && !(acceptedVersion === LEGACY_VERSION && legacyCompatible(now))) throw new Error("pricing_version");
-  if (acceptedVersion === LEGACY_VERSION && body.code) throw new Error("pricing_version");
   const { lines, pieces } = readLines(body.lines);
-  if (lines.some(l => l.mynsu) && (acceptedVersion !== PRICING_VERSION || body.catalog_capability !== MYNSU_CAPABILITY)) throw new Error("unavailable");
-  const couplesEnabled = acceptedVersion === PRICING_VERSION && body.couples_capability === COUPLES_CAPABILITY;
+  if (lines.some(l => l.mynsu) && body.catalog_capability !== MYNSU_CAPABILITY) throw new Error("unavailable");
+  const couplesEnabled = body.couples_capability === COUPLES_CAPABILITY;
   const q = quote(lines, body.code, now, couplesEnabled);
   if (!Number.isInteger(body.expected_amount_cents) || body.expected_amount_cents !== q.amount_cents)
     throw new Error("amount_mismatch");
@@ -371,9 +371,10 @@ export default {
     if (url.pathname === "/health") {
       const now = Date.now();
       const common = { ok: true, key: !!env.STRIPE_KEY, prices: true, pricing: "per-style", server_time_ms: now, mynsuLive: MYNSU_LIVE && url.searchParams.get("catalog_capability") === MYNSU_CAPABILITY, catalog_capability: MYNSU_LIVE && url.searchParams.get("catalog_capability") === MYNSU_CAPABILITY ? MYNSU_CAPABILITY : null, initials_live: true };
-      // Previously cached v5 storefronts stay compatible at regular prices until the new start.
+      // Cached v6 storefronts remain compatible at regular prices outside the new offer.
       if (url.searchParams.get("pricing_version") === LEGACY_VERSION && legacyCompatible(now)) {
-        return json({ ...common, pricing_version: LEGACY_VERSION, intro_active: false, intro_ends_at: null, legacy_ends_at: new Date(INTRO_END).toISOString(), flash_starts_at: PREVIOUS_FLASH_START_ISO, flash_ends_at: new Date(PREVIOUS_FLASH_END).toISOString(), sale_code: "", necklace_percent: 0, keychain_percent: 0 }, 200, origin);
+        const couplesClient = url.searchParams.get("couples_capability") === COUPLES_CAPABILITY;
+        return json({ ...common, couples_capability: couplesClient ? COUPLES_CAPABILITY : null, couples_active: couplesClient && couplesAvailable(now), pricing_version: LEGACY_VERSION, manual_promo: true, intro_active: false, intro_ends_at: null, legacy_ends_at: new Date(INTRO_END).toISOString(), flash_starts_at: PREVIOUS_FLASH_START_ISO, flash_ends_at: new Date(PREVIOUS_FLASH_END).toISOString(), sale_code: "", necklace_percent: 0, keychain_percent: 0, premium_sterling_percent: 0 }, 200, origin);
       }
       const sale = saleCodeAt(now), end = saleEndAt(now);
       const couplesClient = url.searchParams.get("couples_capability") === COUPLES_CAPABILITY;
