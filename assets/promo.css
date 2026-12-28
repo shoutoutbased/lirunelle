@@ -91,3 +91,16 @@ body.welcome-open{overflow:hidden}
 .welcome-email-form input[aria-invalid="true"]{border-color:var(--accent)}
 .email-signup[hidden]{display:none}
 @media (prefers-reduced-motion:reduce){.welcome-modal .welcome-card{animation:none}}
+
+/* Last-piece confirmation and matching-piece suggestions: inline and dismissible. */
+.cart-retention[hidden]{display:none!important}
+.cart-retention{margin:1rem 0;padding:1rem;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.cart-retention h3{margin:0 0 .4rem;font-size:1.1rem}
+.cart-retention p{margin:.35rem 0}
+.retention-actions{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:.75rem}
+.retention-actions .btn{flex:1 1 120px;text-align:center}
+.retention-choice{display:grid;gap:.2rem;border-top:1px solid var(--line);padding:.75rem 0}
+.retention-price{font-size:1.1rem;font-weight:600}
+.retention-design{color:var(--ink);text-decoration:underline;text-underline-offset:3px;width:max-content;max-width:100%}
+.cart-retention :focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.cart-retention .promo-skip{font-size:.85rem;min-height:36px}
