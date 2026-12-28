@@ -13,7 +13,7 @@
     var code = pricing.saleCodeAt(), percent = pricing.discountPercent(style, code, metal, chain);
     if (!percent) return prefix + money(amount) + (style === "two-initial-disc" ? ' <span class="sale-with">launch price</span>' : "");
     var reduced = pricing.discountUnit(amount, percent);
-    return '<span class="sale-price-row"><span class="sale-now">' + prefix + money(reduced) + ' <span class="sale-with">sale price</span></span>' +
+    return '<span class="sale-price-row"><span class="sale-now">' + prefix + money(reduced) + ' <span class="sale-with">sale price</span>' + (showSavings ? '' : '<span class="sale-badge">' + percent + '% off</span>') + '</span>' +
       '<span class="sale-regular"><s>' + prefix + money(amount) + '</s> <span>Regular price after sale</span></span>' +
       (showSavings ? '<span class="sale-savings">Save ' + money(Math.round((amount - reduced) * 100) / 100) + ' (' + percent + '%)</span>' : '') + '</span>';
   }
