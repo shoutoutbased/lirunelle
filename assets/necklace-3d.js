@@ -69,6 +69,16 @@ var STYLES = {
   /* Jeweliful NNB-ENG-SC: a cut-out name with a ring at each end and a 6 mm
      birthstone set as a station on the left side of the chain */
   "name-birthstone": { kind: "cutout", w: 30, h: 9, t: 1.2, maxW: 38, script: "latin", maxLetters: 10, chainStone: true },
+  /* Jeweliful fixed-design charms (Dec 26, 2026). Nothing is engraved.
+     - FX104 moon: a 21.5 x 11.5 mm crescent with a birthstone in a bezel.
+     - GW82 / GW48: the word cut from metal, a ring at each top corner, in
+       one of Jeweliful's 5 letterings (sizes from its style sheet). The 3D
+       letters are our closest fonts; the style pictures show the real cut.
+     - FX195 Leo: a 15 x 15 mm square with the constellation engraved. */
+  "moon-birthstone": { kind: "gem", design: "moon", w: 12.7, h: 21.5, t: 1.4 },
+  "soulmate": { kind: "cutout", w: 36, h: 10.6, t: 1.2, maxW: 43, script: "latin", word: "Soulmate", tabsTop: true },
+  "hope": { kind: "cutout", w: 27, h: 12.5, t: 1.2, maxW: 34, script: "latin", word: "Hope", tabsTop: true },
+  "leo-constellation": { kind: "square", w: 15, h: 15, r: 1.5, t: 1.3, art: "leo", text: [0, 0, 12, 12] },
   /* MYNSU moissanite pieces (sizes are close, not exact; see buildGem) */
   "mynsu-truelove": { kind: "gem", design: "truelove", w: 9, h: 12, t: 1.2 },
   "mynsu-inseparabile": { kind: "gem", design: "inseparabile", w: 17, h: 15.4, t: 1.4 },
@@ -200,7 +210,22 @@ function sizeText(ctx, label, family, maxW, maxH) {
   return ctx.measureText(label);
 }
 
+/* Leo, as engraved on Jeweliful's FX195: stars in mm from the centre */
+var LEO_STARS = [[0.19, 3.96], [1.79, 4.02], [-0.06, 1.4], [1.21, 0.51], [2.55, 0.77], [4.02, -0.06], [-1.02, -4.02], [-2.23, -2.55], [-2.43, -5.68]];
+var LEO_LINES = [[0, 1], [0, 2], [2, 3], [3, 4], [4, 5], [5, 6], [3, 7], [7, 8]];
+function drawLeo(ctx, W, H, scale) {
+  ctx.save();
+  ctx.translate(W / 2, H / 2);
+  ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 0.34 * scale; ctx.lineCap = "round";
+  ctx.beginPath();
+  LEO_LINES.forEach(function (l) { var a = LEO_STARS[l[0]], b = LEO_STARS[l[1]]; ctx.moveTo(a[0] * scale, -a[1] * scale); ctx.lineTo(b[0] * scale, -b[1] * scale); });
+  ctx.stroke();
+  LEO_STARS.forEach(function (p, i) { ctx.beginPath(); ctx.arc(p[0] * scale, -p[1] * scale, (i === 5 ? 0.78 : 0.52) * scale, 0, Math.PI * 2); ctx.fill(); });
+  ctx.restore();
+}
+
 function drawName(ctx, W, H, spec, state, scale) {
+  if (spec.art === "leo") return drawLeo(ctx, W, H, scale);
   var label = String(state.name || "").slice(0, 10);
   if (!label.trim()) return;
   var t = spec.text, family = '"Jeweliful ' + fontNumber(state.font) + '", serif';
@@ -487,7 +512,7 @@ function nameMask(spec, state) {
   var label = String(state.name || "").trim();
   /* the Hebrew piece is cut only in Hebrew letters, so it shows only those */
   if (spec.script === "hebrew") label = hebrewOnly(label);
-  label = label.slice(0, spec.maxLetters || 10) || (spec.script === "hebrew" ? "שירה" : "Claire");
+  label = spec.word || label.slice(0, spec.maxLetters || 10) || (spec.script === "hebrew" ? "שירה" : "Claire");
   var H = 220, pad = 30, c = canvasOf(8, 8), cx = c.getContext("2d", { willReadFrequently: true });
   var family = cutoutFamily(spec, state);
   cx.font = "700 " + H + "px " + family;
@@ -508,9 +533,31 @@ function nameMask(spec, state) {
   var px = cx.getImageData(0, 0, c.width, c.height).data, top = 0, y, x, found = false;
   for (y = 0; y < c.height && !found; y++) for (x = 0; x < c.width; x += 2) if (px[(y * c.width + x) * 4] > 127) { top = y; found = true; break; }
   var barH = Math.max(6, Math.round(H * 0.06));
-  /* Hebrew letters join along their tops; English names along the baseline */
-  if (spec.script === "hebrew") cx.fillRect(pad + textW * 0.03, top + Math.round(barH * 0.35), textW * 0.94, barH);
-  else cx.fillRect(pad + textW * 0.02, base - Math.round(barH * 1.35), textW * 0.96, Math.round(barH * 0.75));
+  /* Hebrew letters join along their tops; English names along the baseline.
+     Only the gaps between letters are bridged, so no line crosses a letter
+     (the real piece has none): in each run of empty columns, and from there
+     to the nearest letter on each side. */
+  var y0 = spec.script === "hebrew" ? top + Math.round(barH * 0.35) : base - Math.round(barH * 1.35);
+  var y1 = y0 + (spec.script === "hebrew" ? barH : Math.round(barH * 0.75));
+  var W = c.width, ink = [], first = -1, last = -1;
+  function lit(xx, yy) { return px[(yy * W + xx) * 4] > 127; }
+  for (x = 0; x < W; x++) {
+    ink[x] = false;
+    for (y = 0; y < c.height; y++) if (lit(x, y)) { ink[x] = true; break; }
+    if (ink[x]) { if (first < 0) first = x; last = x; }
+  }
+  for (x = first + 1; x < last; x++) {
+    if (ink[x]) continue;
+    var x2 = x; while (x2 < last && !ink[x2]) x2++;
+    for (y = y0; y < y1; y++) {
+      var a = x, b = x2, k = 0;
+      while (a > first && !lit(a - 1, y) && k++ < 60) a--;
+      k = 0;
+      while (b < last && !lit(b, y) && k++ < 60) b++;
+      cx.fillRect(a, y, b - a, 1);
+    }
+    x = x2;
+  }
   return { canvas: c, ctx: cx, w: c.width, h: c.height, top: top, textH: base - top };
 }
 
@@ -685,7 +732,7 @@ function buildCutout(state, spec, group, body, metal) {
    each holding one side of the chain through a ring. */
 function finishSideCutout(state, spec, group, body, metal, made) {
   var t = spec.t, w = Math.max(16, made.width);
-  var tabY = -spec.h * 0.78, tabX = w / 2 + 0.55;
+  var tabY = spec.tabsTop ? -spec.h * 0.16 : -spec.h * 0.78, tabX = w / 2 + 0.55;
   [-1, 1].forEach(function (side) {
     var tab = roundedRect(2.6, 2.6, 1.3);
     addHole(tab, 0, 0, 0.62);
@@ -746,20 +793,31 @@ function stoneMaterial() {
   });
 }
 
-/* A faceted stone cut to any outline (points round the girdle, in mm):
-   a flat table, star and girdle facets above, a pointed pavilion below. */
+/* A faceted stone cut to any outline, like a brilliant: an eight-sided
+   table, eight star facets, eight kite-shaped main facets and sixteen upper
+   girdle facets above, with eight main pavilion facets below. outline holds
+   16 points round the girdle (in mm), starting at a main point; even points
+   are the main points, odd points sit between them. Few, broad facets read
+   as sparkle; many thin ones read as lines across the stone. */
 function cutStone(outline, size) {
-  var v = [], n = outline.length, i, crown = size * 0.3, deep = -size * 0.48;
+  var v = [], n = outline.length / 2, i, crown = size * 0.16, deep = -size * 0.43;
+  var mid = new THREE.Vector2();
+  outline.forEach(function (p) { mid.add(p); });
+  mid.multiplyScalar(1 / outline.length);
   function tri(a, b, c) { v.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]); }
-  function at(p, k, z) { return [p.x * k, p.y * k, z]; }
+  function at(p, k, z) { return [mid.x + (p.x - mid.x) * k, mid.y + (p.y - mid.y) * k, z]; }
+  var top = [mid.x, mid.y, crown], cul = [mid.x, mid.y, deep];
   for (i = 0; i < n; i++) {
-    var p = outline[i], q = outline[(i + 1) % n];
-    var mid = new THREE.Vector2((p.x + q.x) / 2, (p.y + q.y) / 2);
-    var t0 = at(p, 0.56, crown), t1 = at(q, 0.56, crown), star = at(mid, 0.84, crown * 0.55);
-    var g0 = at(p, 1, 0), g1 = at(q, 1, 0), low = at(mid, 0.5, deep * 0.55);
-    tri([0, 0, crown], t0, t1);
-    tri(t0, star, t1); tri(t0, g0, star); tri(star, g1, t1); tri(g0, g1, star);
-    tri(g0, low, g1); tri(g0, [0, 0, deep], low); tri(low, [0, 0, deep], g1);
+    var g0 = outline[2 * i], gm = outline[2 * i + 1], g1 = outline[(2 * i + 2) % outline.length];
+    var t0 = at(g0, 0.56, crown), t1 = at(g1, 0.56, crown);
+    var star = at(gm, 0.72, crown * 0.62);
+    var G0 = at(g0, 1, 0), GM = at(gm, 1, 0), G1 = at(g1, 1, 0);
+    tri(top, t0, t1);                 /* table */
+    tri(t0, star, t1);                /* star facet */
+    tri(t0, G0, star);                /* half of a kite (main facet) */
+    tri(star, G1, t1);                /* other half of the next kite */
+    tri(G0, GM, star); tri(GM, G1, star); /* upper girdle facets */
+    tri(G0, cul, GM); tri(GM, cul, G1);   /* pavilion */
   }
   var geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
@@ -768,10 +826,10 @@ function cutStone(outline, size) {
 }
 function roundOutline(d, n) {
   var pts = [], k;
-  for (k = 0; k < (n || 16); k++) { var a = k / (n || 16) * Math.PI * 2 + Math.PI / 2; pts.push(new THREE.Vector2(Math.cos(a) * d / 2, Math.sin(a) * d / 2)); }
+  for (k = 0; k < (n || 16); k++) { var a = k / (n || 16) * Math.PI * 2 + Math.PI / 2 + Math.PI / (n || 16); pts.push(new THREE.Vector2(Math.cos(a) * d / 2, Math.sin(a) * d / 2)); }
   return pts;
 }
-function heartOutline(w, h) { return heartShape(w, h).getSpacedPoints(24).slice(0, 24); }
+function heartOutline(w, h) { return heartShape(w, h).getSpacedPoints(16).slice(0, 16); }
 
 /* Claws: thin posts from behind the stone, each ending in a round tip over
    its edge. at: points on the girdle. */
@@ -866,7 +924,7 @@ function buildGem(state, spec, group, body, metal) {
   var stone = stoneMaterial(), t = spec.t, d = spec.design, holes = [], top = 0;
   if (d === "truelove") {
     var hw = 8, ho = heartOutline(hw, hw);
-    setStone(body, metal, stone, ho, hw, 0, 0, 0.5, pick(ho, [0, 4, 8, 12, 16, 20]));
+    setStone(body, metal, stone, ho, hw, 0, 0, 0.5, pick(ho, [0, 3, 5, 8, 11, 13]));
     top = bailTab(body, metal, hw / 2 + 0.9, 1);
   } else if (d === "romantic-token") {
     var size = CARAT_MM[state.carat] || 8, ro = roundOutline(size, 16);
@@ -879,7 +937,7 @@ function buildGem(state, spec, group, body, metal) {
   } else if (d === "inseparabile") {
     openHeart(body, metal, stone, spec.w, spec.h, 1.8, t, 0.55);
     var so = heartOutline(8, 8);
-    setStone(body, metal, stone, so, 8, 2.9, -2.7, t / 2 + 1.1, pick(so, [0, 8, 16]), -0.28);
+    setStone(body, metal, stone, so, 8, 2.9, -2.7, t / 2 + 1.1, pick(so, [0, 5, 11]), -0.28);
     holes = [{ x: -spec.w * 0.36, y: spec.h * 0.3, side: -1 }, { x: spec.w * 0.36, y: spec.h * 0.3, side: 1 }];
   } else if (d === "heaven") {
     openHeart(body, metal, stone, 12, 11, 1.5, t, 0.48);
@@ -891,6 +949,30 @@ function buildGem(state, spec, group, body, metal) {
     var co = roundOutline(6.5, 16);
     setStone(body, metal, stone, co, 6.5, 0, -0.6, t / 2 + 0.6, pick(co, [2, 6, 10, 14]));
     holes = [{ x: -15.3, y: 5.6, side: -1 }, { x: 15.3, y: 5.6, side: 1 }];
+  } else if (d === "moon") {
+    /* a thin crescent, open to the left, hung from its top tip, with the
+       birthstone in a bezel just below the ring */
+    var cres = new THREE.Group();
+    cres.add(new THREE.Mesh(plateBody(crescentShape(11.5, 11, 3.5), t), metal));
+    cres.rotation.z = Math.PI; cres.scale.x = 0.85;
+    body.add(cres);
+    var tipX = -3.36 * 0.85, tipY = 11.0;
+    var tint = new THREE.Color(MONTH_STONE[state.birthMonth] || MONTH_STONE["7"]);
+    var sx = 6.2 * 0.85 - 0.6, sy = 7.2;
+    var bezel = new THREE.Mesh(new THREE.TorusGeometry(1.75, 0.34, 14, 40), metal);
+    bezel.position.set(sx, sy, t / 2 + 0.15); body.add(bezel);
+    var cup = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 1.6, t + 0.6, 32), metal);
+    cup.rotation.x = Math.PI / 2; cup.position.set(sx, sy, 0.1); body.add(cup);
+    var gemStone = new THREE.Mesh(gemGeometry(1.6), new THREE.MeshPhysicalMaterial({
+      color: tint, emissive: tint, emissiveIntensity: 0.05, metalness: 0.5, roughness: 0.03, clearcoat: 1, clearcoatRoughness: 0, envMapIntensity: 1.1, flatShading: true
+    }));
+    gemStone.position.set(sx, sy, t / 2 + 0.2); body.add(gemStone);
+    var tab = roundedRect(2.3, 3.2, 1.15);
+    addHole(tab, 0, 0.45, 0.6);
+    var tabMesh = new THREE.Mesh(plateBody(tab, 1), metal);
+    tabMesh.position.set(tipX, tipY + 0.6, -0.3); body.add(tabMesh);
+    body.position.x = -tipX; body.position.y = -2;
+    top = tipY + 0.6 + 0.45 - 2;
   } else if (d === "lullaby") {
     var moonG = new THREE.Group(), outer = body;
     moonG.scale.setScalar(spec.scale || 1);
