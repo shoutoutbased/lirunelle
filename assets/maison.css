@@ -752,3 +752,4 @@ h3{font-weight:600}
 
 /* 3D fallback note sits on a soft pill so it never runs over the picture */
 .viewer-failed .viewer-hint{background:rgba(255,253,251,.92);border-radius:999px;padding:.35rem .8rem;left:50%;right:auto;transform:translateX(-50%);width:max-content;max-width:calc(100% - 2rem)}
+.viewer-failed .viewer-fallback{padding:4%;object-fit:contain;border-radius:24px}
