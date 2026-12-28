@@ -530,8 +530,11 @@
           if (!panel) return;
           panel.hidden = finished || key !== current;
           var kicker = panel.querySelector(".choice-kicker");
-          if (kicker) kicker.textContent = (idx + 1) + " of " + steps.length;
+          if (kicker) kicker.textContent = "Step " + (idx + 1) + " of " + steps.length;
         });
+        /* progress bar that grows with each answer */
+        var done = finished ? steps.length : Math.max(0, steps.indexOf(current)) + 1;
+        stepper.style.setProperty("--step-progress", Math.round(done / steps.length * 100) + "%");
         var summary = stepper.querySelector("[data-choice-summary]");
         var rows = [];
         steps.forEach(function (key) {

@@ -1,7 +1,7 @@
 /* The home page necklace builder: one question leads to the next, and the
    3D necklace changes with every answer. Nothing is chosen for the shopper;
    until a question is answered the necklace simply shows an example. */
-import { createStage, ensureFont, showFallback, FONT_NUMBERS, LENGTH_FALL } from "./necklace-3d.js?v=2027-combined3";
+import { createStage, ensureFont, showFallback, FONT_NUMBERS, LENGTH_FALL } from "./necklace-3d.js?v=2027-combined4";
 
 var maker = document.querySelector("[data-maker]");
 if (maker) start();
@@ -163,17 +163,17 @@ function start() {
   function question(key) {
     var n = noun();
     return {
-      shape: "What shape feels right?",
+      shape: "Choose a shape",
       style: answers.shape ? SHAPES[answers.shape].ask : "",
-      birthMonth: "Whose birth month is it?",
-      variant: "Which lettering for " + ((charmOf(answers.style) || {}).word || "your word") + "?",
-      carat: "How big should the stone be?",
-      metal: "Which metal for your " + n + "?",
+      birthMonth: "Choose a birth month",
+      variant: "Choose a lettering",
+      carat: "Choose a stone size",
+      metal: "Choose your metal",
       name: answers.style === "two-initial-disc" ? "Which two initials?" : answers.style ? "What name goes on your " + n + "?" : "What name goes on your necklace?",
-      font: "How should " + (answers.name || "it") + " be written?",
-      chainStyle: "Which chain should hold your " + n + "?",
-      chainLength: "Where should your " + n + " sit?",
-      giftMessage: "Is it a gift?",
+      font: "Choose a font" + (answers.name ? " for " + answers.name : ""),
+      chainStyle: "Choose your chain",
+      chainLength: "Choose a length",
+      giftMessage: "Add a gift note?",
       review: isCharm(answers.style) ? "Your " + kindOf(answers.style).label + " necklace." : answers.style === "two-initial-disc" ? "Your intertwined initials." : isMynsu(answers.style) ? "Your " + kindOf(answers.style).label + " necklace." : (answers.name ? "Made for " + answers.name + "." : "Your necklace.")
     }[key];
   }
@@ -379,8 +379,8 @@ function start() {
       var gl = el("label", "", "Add a note and we'll print it on a gift card"); gl.htmlFor = "maker-gift";
       var area = el("textarea"); area.id = "maker-gift"; area.rows = 3; area.value = answers.giftMessage || ""; area.placeholder = "Your note";
       var row = el("div", "maker-row");
-      var add = el("button", "btn btn-primary", "Next with note"); add.type = "submit"; add.disabled = !area.value.trim();
-      var skip = el("button", "btn", "No note, thanks"); skip.type = "button";
+      var add = el("button", "btn btn-primary", "Add note"); add.type = "submit"; add.disabled = !area.value.trim();
+      var skip = el("button", "btn", "Skip"); skip.type = "button";
       area.addEventListener("input", function () { add.disabled = !area.value.trim(); });
       g.addEventListener("submit", function (e) { e.preventDefault(); if (area.value.trim()) { answers.giftMessage = area.value.trim(); forward(); } });
       skip.addEventListener("click", function () { answers.giftMessage = ""; forward(); });
@@ -458,18 +458,30 @@ function start() {
     return box;
   }
 
+  var lastPct = 0, lastIndex = -1;
   function draw(focus) {
     var steps = path(), i = steps.indexOf(step), total = steps.length - 1;
     panel.textContent = "";
+    /* slide forward or back with the shopper, so each question feels like a step */
+    if (i !== lastIndex) {
+      panel.classList.remove("go-forward", "go-back");
+      void panel.offsetWidth;
+      panel.classList.add(i < lastIndex ? "go-back" : "go-forward");
+    }
+    lastIndex = i;
     var top = el("div", "maker-top");
     var back = el("button", "maker-back", "Back"); back.type = "button"; back.setAttribute("data-back", "");
     top.appendChild(back);
     if (step !== "review") {
-      top.appendChild(el("p", "maker-count", (i + 1) + " of " + total));
+      top.appendChild(el("p", "maker-count", "Step " + (i + 1) + " of " + total + (TITLE[step] ? " · " + TITLE[step] : "")));
     }
     panel.appendChild(top);
-    var bar = el("div", "maker-bar"), fill = el("span"); fill.style.width = Math.round((i + (step === "review" ? 0 : 0.5)) / total * 100) + "%";
+    var pct = step === "review" ? 100 : Math.round((i + 1) / (total + 1) * 100);
+    var bar = el("div", "maker-bar"), fill = el("span"); fill.style.width = lastPct + "%";
     bar.setAttribute("aria-hidden", "true"); bar.appendChild(fill); panel.appendChild(bar);
+    /* grow the bar from where it was to the new step */
+    requestAnimationFrame(function () { requestAnimationFrame(function () { fill.style.width = pct + "%"; }); });
+    lastPct = pct;
     var h = el("h2", "maker-question", question(step)); h.tabIndex = -1;
     panel.appendChild(h);
     panel.appendChild(body(step));
