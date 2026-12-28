@@ -144,13 +144,15 @@
         try { history.replaceState(history.state, "", location.pathname + "?" + query.toString() + location.hash); } catch (_) {}
       }
     }
+    var catalog = window.LirunelleCatalog;
     document.querySelectorAll("[data-collection-delivery]").forEach(function (note) {
       var M = (window.PRICING || {}).mynsu || {}, vd = M.valentine || {}, now = Date.now();
       var mixed = mynsuOn && sectionWanted !== "men" && (!showWanted || showWanted === "necklaces");
-      note.textContent = gemOnly ? M.shipping :
+      var stoneNote = " Lab-created moissanite, not diamond; excluded from promotions.";
+      note.textContent = gemOnly ? M.shipping + stoneNote :
         "Made-to-order personalized jewelry: see the estimated delivery date on each product." +
         (vd.end && now < Date.parse(vd.end) ? " For personalized jewelry only: " + (now < Date.parse(vd.until) ? vd.before : vd.after) : "") +
-        (mixed ? " Ready-to-ship moissanite has separate delivery estimates." : "");
+        (mixed ? " Ready-to-ship moissanite has separate delivery estimates." + stoneNote : "");
       note.hidden = false;
     });
     var priceText = function (style) {
@@ -181,14 +183,19 @@
         /* cards use the 600px copy of each styled photo, for speed on phones */
         var chosenPhoto = style.id === "two-initial-disc" ? style.photo : useMen ? "assets/styled/men/" + style.id + ".jpg" : style.photo;
         var src = chosenPhoto ? chosenPhoto.replace("assets/styled/", "assets/styled/sm/") : style.cover;
-        var cls = chosenPhoto ? "style-card is-photo" : "style-card";
-        /* moissanite pieces open in the home page designer, piece chosen */
-        if (style.gem) return '<a class="' + cls + '" href="index.html?piece=' + style.id + '#create"><img src="' + src + '" width="800" height="800" loading="lazy" alt="' + style.name + (style.id === "mynsu-romantic-token" ? ", 2 ct equivalent example" : "") + '"><div class="card-body"><h3>' + style.name + '</h3><p class="small muted">Ready-to-ship · Lab-created moissanite · Excluded from promotions</p><p class="small muted">' + window.PRICING.mynsu.pieces[style.id].metalLabel + '</p>' + (style.id === "mynsu-romantic-token" ? '<p class="small muted">2 ct equivalent shown</p>' : "") + '<p class="price">' + priceText(style) + "</p></div></a>";
-        return '<a class="' + cls + '" href="' + page + "?style=" + style.id + '"><img src="' + src + '" width="800" height="800" loading="lazy" alt="' + style.name + (chosenPhoto ? (style.id === "two-initial-disc" ? ", shown with example initials" : ", shown with an example name") : "") + '"><div class="card-body"><h3>' + style.name + '</h3><p class="price">' + priceText(style) + "</p></div></a>";
-      }).map(function (html) {
-        // Editorial selection, not a sales or popularity claim.
-        var match = html.match(/(?:style|piece)=([^"#&]+)/);
-        return match && ["name-necklace", "hebrew-name", "two-initial-disc", "mynsu-truelove"].indexOf(match[1]) >= 0 ? html.replace(/^(<a [^>]*>)/, '$1<span class="pick-badge" aria-label="Hot editorial pick">Hot</span>') : html;
+        var cls = (chosenPhoto ? "style-card is-photo" : "style-card") + (style.gem ? " catalog-gem" : "");
+        var canonical = ((window.PRICING || {}).styleNames || {})[style.id] || style.name;
+        var displayName = catalog ? catalog.name(style.id, style.name) : style.name;
+        var badge = catalog && catalog.featured(style.id) ? '<span class="pick-badge" aria-label="Featured editorial pick">Featured</span>' : "";
+        var href = style.gem ? "index.html?piece=" + style.id + "#create" : page + "?style=" + style.id;
+        var alt = canonical + (style.gem ? (style.id === "mynsu-romantic-token" ? ", 2 ct equivalent example" : ", lab-created moissanite") :
+          (chosenPhoto ? (style.id === "two-initial-disc" ? ", supplier reference render with example initials" : ", shown with an example name") : ""));
+        // The card is deliberately just the photo, branded title and live price.
+        // Material, source specifications and delivery remain on the product review.
+        return '<a class="' + cls + '" href="' + href + '" data-fulfillment-style="' + style.id + '" data-fulfillment-name="' + canonical + '">' +
+          badge + '<span class="catalog-photo"><img src="' + src + '" width="800" height="800" loading="lazy" alt="' + alt + '">' +
+          (style.id === "mynsu-romantic-token" ? '<span class="catalog-photo-note">2 ct shown</span>' : "") +
+          '</span><div class="card-body"><h3>' + displayName + '</h3><p class="price">' + priceText(style) + "</p></div></a>";
       }).join("");
     });
     {
@@ -314,9 +321,10 @@
     if (requestedStyle && styleNames[requestedStyle]) {
       document.body.setAttribute("data-style", requestedStyle);
       var title = document.querySelector("[data-style-title]");
-      if (title) title.textContent = styleNames[requestedStyle];
-      /* the tab and shared-link title follow the piece, for ad landing pages */
-      if (styleNames[requestedStyle]) document.title = styleNames[requestedStyle] + ", engraved to order · Lirunelle";
+      var canonicalName = ((window.PRICING || {}).styleNames || {})[requestedStyle] || styleNames[requestedStyle], brandedName = catalog ? catalog.name(requestedStyle, canonicalName) : canonicalName;
+      if (title) { title.textContent = brandedName; title.setAttribute("data-fulfillment-name", canonicalName); }
+      /* Keep the descriptive canonical product name in shared links and search. */
+      document.title = (brandedName !== canonicalName ? brandedName + " · " : "") + canonicalName + ", engraved to order · Lirunelle";
       var styleDescs = {
         "name-birthstone": "Your name cut from the metal with a ring at each end, and a 6 mm birthstone crystal set in the chain beside it. On a cable chain.",
         "name-necklace": "Your name cut from the metal in a flowing script, with a ring at each end. About 9 to 14 mm tall; the width follows the name, up to about 40 mm.",
