@@ -186,8 +186,12 @@ function readLines(raw) {
     if (!MYNSU_LIVE && l && typeof l.style === 'string' && l.style.startsWith('mynsu-')) throw new Error('unavailable');
     const style = STYLES.includes(l.style) ? l.style : null;
     const metal = METALS.includes(l.metal) || (style === "mynsu-heaven" && l.metal === "gold-tone-sterling") ? l.metal : null;
-    if (style === "hebrew-name" && (l.hebrewReviewed !== "hebrew-v1" || l.design || !validHebrewName(l.name))) throw new Error("hebrew_name");
-    const name = style === "hebrew-name" ? l.name : clean(l.name, 12);
+    /* Strict exact-Hebrew checking applies to carts from the new reviewed
+       editor. The live site doesn't send hebrewReviewed yet, so its Hebrew
+       orders keep the earlier cleaning instead of being refused. */
+    const reviewedHebrew = style === "hebrew-name" && l.hebrewReviewed === "hebrew-v1";
+    if (reviewedHebrew && (l.design || !validHebrewName(l.name))) throw new Error("hebrew_name");
+    const name = reviewedHebrew ? l.name : clean(l.name, 12);
     const gem = style && MYNSU[style];
     if (gem) {
       const carat = gem.carats ? String(l.carat || "") : "";
