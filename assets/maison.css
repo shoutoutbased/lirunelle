@@ -819,3 +819,17 @@ h3{font-weight:600}
   .style-card .card-body{margin-top:.5rem}
 }
 @media(prefers-reduced-motion:reduce){.style-card .catalog-photo img{transition:none}.style-card:hover .catalog-photo img{transform:none}}
+
+
+/* The optional quick-review configuration uses the same verified price renderer. */
+.quick-personalize{margin:1rem 0 0;padding:.85rem;border:1px solid var(--line);background:var(--surface);border-radius:16px;display:grid;gap:.55rem}
+.quick-personalize[hidden]{display:none}
+.quick-personalize p{margin:0;line-height:1.4;overflow-wrap:anywhere}
+.quick-personalize-title{font-size:1rem;font-weight:600;color:var(--ink)}
+.quick-personalize-price{font-weight:600}
+.quick-personalize-note{font-size:.81rem;color:var(--muted)}
+.quick-personalize .btn,.choice-step .quick-full-path{width:100%;margin:0;min-height:44px;text-align:center;white-space:normal}
+.choice-step .quick-full-path{margin-top:.65rem}
+.has-quick-personalize .choice-summary li{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) auto;gap:.35rem}
+.has-quick-personalize .choice-summary b{overflow-wrap:anywhere}
+@media(max-width:390px){.has-quick-personalize .choice-summary li{padding:.65rem .5rem;gap:.25rem}.has-quick-personalize .choice-summary button{padding:.35rem .45rem}}
