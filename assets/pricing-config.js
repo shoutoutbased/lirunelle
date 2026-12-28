@@ -68,7 +68,10 @@ window.PRICING = {
     "hebrew-name":           [109, 129],
     "birthstone-bar":        [111, 131],
     "name-birthstone":       [115, 135],
-    "two-initial-disc":       [43, 53]
+    "two-initial-disc":       [43, 53],
+    /* Teelaunch Double Initial Heart: $12.50 + $5.95 US shipping. $80 keeps
+       $20 at 50% off after Stripe's fee. Stainless steel only, no sterling. */
+    "initial-heart":          [80, null]
   },
   stoneStyles: ["birthstone-bar", "name-birthstone"],
   checkout: {
@@ -102,7 +105,7 @@ window.PRICING = {
   },
   /* Styles on sale. */
   pricedStyles: ["horizontal-bar", "vertical-bar", "disc", "square", "heart",
-    "birthstone-bar", "hebrew-name", "name-necklace", "name-birthstone", "two-initial-disc",
+    "birthstone-bar", "hebrew-name", "name-necklace", "name-birthstone", "two-initial-disc", "initial-heart",
     "heart-pendant", "coin-pendant", "rectangle-pendant", "vertical-bar-pendant",
     "heart-keychain", "coin-keychain", "rectangle-keychain", "vertical-bar-keychain"],
   styleNames: {
@@ -110,6 +113,7 @@ window.PRICING = {
     "vertical-bar": "Vertical bar necklace",
     "disc": "Disc necklace",
     "two-initial-disc": "Intertwined initials disc necklace",
+    "initial-heart": "Double initial heart necklace",
     "square": "Square necklace",
     "heart": "Heart necklace",
     "birthstone-bar": "Horizontal bar with birthstone",
@@ -133,7 +137,7 @@ window.PRICING.tierFor = function (style, metal) {
 };
 window.PRICING.priceFor = function (style, metal, chain) {
   var P = window.PRICING, p = P.stylePrices[style];
-  var extra = style !== "two-initial-disc" && String(style).indexOf("keychain") < 0 ? ((P.chainExtra || {})[chain] || 0) : 0;
+  var extra = style !== "two-initial-disc" && style !== "initial-heart" && String(style).indexOf("keychain") < 0 ? ((P.chainExtra || {})[chain] || 0) : 0;
   if (!p) return P.tiers[P.tierFor(style, metal)].price + extra;
   return (metal === "sterling-silver" && p[1] ? p[1] : p[0]) + extra;
 };

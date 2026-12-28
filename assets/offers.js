@@ -34,6 +34,11 @@
       var first = /^[A-Za-z]$/.test(o.firstInitial || "") ? o.firstInitial.toUpperCase() : "", second = /^[A-Za-z]$/.test(o.secondInitial || "") ? o.secondInitial.toUpperCase() : "";
       return { name: first + second, firstInitial: first, secondInitial: second, font: "font-7", metal: o.metal, chainStyle: "cable", chainLength: String(o.chainLength || ""), giftMessage: String(o.giftMessage || "").trim(), style: o.style, birthMonth: "", design: "", carat: "" };
     }
+    /* Teelaunch heart: two initials, steel in three finishes, its own chain */
+    if (o.style === "initial-heart") {
+      var f1 = /^[A-Za-z]$/.test(o.firstInitial || "") ? o.firstInitial.toUpperCase() : "", f2 = /^[A-Za-z]$/.test(o.secondInitial || "") ? o.secondInitial.toUpperCase() : "";
+      return { name: f1 + f2, firstInitial: f1, secondInitial: f2, font: "", metal: o.metal === "sterling-silver" ? "gold-plated" : o.metal, chainStyle: "adjustable", chainLength: "17", giftMessage: "", style: o.style, birthMonth: "", design: "", carat: "" };
+    }
     var gem = mynsuPiece(o.style);
     if (gem) return {
       name: "", font: "", metal: gem.metal, chainStyle: "cable", chainLength: "16",
@@ -100,6 +105,11 @@
     }
     var metal = { "gold-plated": "Gold plated", "rose-gold-plated": "Rose gold plated", "silver-plated": "Silver plated", "sterling-silver": "925 sterling silver" };
     var style = { cable: "Cable", box: "Box", figaro: "Figaro", paperclip: "Paperclip" };
+    if (o.style === "initial-heart") {
+      var hr = ["First initial: " + o.firstInitial + " · Second initial: " + o.secondInitial, "Initials with a heart between", "Finish: " + ({ "gold-plated": "Gold", "rose-gold-plated": "Rose gold", "silver-plated": "Silver" }[o.metal] || o.metal) + " on stainless steel", "Chain: 17 inches plus a 3 inch extension"];
+      if (o.giftMessage) hr.push("Gift message: " + o.giftMessage);
+      return hr;
+    }
     var rows = [
       o.style === "two-initial-disc" ? "First initial: " + o.firstInitial + " · Second initial: " + o.secondInitial : o.design === "picture" ? "Engraving: your picture (we'll check it before it's made)" : "Name: " + (o.name || "—"),
       "Metal: " + (metal[o.metal] || o.metal)
@@ -620,8 +630,9 @@
       var opts = readProductOptions();
       var gemPiece = mynsuPiece(opts.style);
       if (gemPiece && !(P.mynsuOn && P.mynsuOn())) return;
-      if (opts.style === "two-initial-disc" && (!/^[A-Z]$/.test(opts.firstInitial) || !/^[A-Z]$/.test(opts.secondInitial) || opts.font !== "font-7" || opts.chainStyle !== "cable")) return;
-      if (!gemPiece && (!opts.metal || !opts.chainStyle || !opts.chainLength || !opts.font)) return;
+      if (opts.style === "initial-heart") { opts.chainStyle = "adjustable"; opts.chainLength = "17"; opts.font = ""; if (!/^[A-Z]$/.test(opts.firstInitial) || !/^[A-Z]$/.test(opts.secondInitial) || !opts.metal || opts.metal === "sterling-silver") return; }
+      else if (opts.style === "two-initial-disc" && (!/^[A-Z]$/.test(opts.firstInitial) || !/^[A-Z]$/.test(opts.secondInitial) || opts.font !== "font-7" || opts.chainStyle !== "cable")) return;
+      if (!gemPiece && opts.style !== "initial-heart" && (!opts.metal || !opts.chainStyle || !opts.chainLength || !opts.font)) return;
       if (!gemPiece && !opts.name && opts.design !== "picture") return;
       if ((P.pricedStyles || ["horizontal-bar"]).indexOf(opts.style || "horizontal-bar") < 0) return;
       opts = cleanOptions(opts);

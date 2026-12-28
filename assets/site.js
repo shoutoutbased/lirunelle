@@ -109,6 +109,7 @@
       { id: "heart-pendant", name: "Heart pendant", cover: "assets/covers/heart-pendant.webp", photo: "assets/styled/heart-pendant.jpg", shape: "hearts", type: "necklaces" },
       { id: "heart-keychain", name: "Heart keychain", cover: "assets/covers/heart-keychain.webp", photo: "assets/styled/heart-keychain.jpg", shape: "hearts", type: "keychains" },
       { id: "two-initial-disc", name: "Intertwined initials disc necklace", cover: "assets/covers/two-initial-disc.webp", photo: "assets/styled/two-initial-disc.jpg", shape: "circles", type: "necklaces" },
+      { id: "initial-heart", name: "Double initial heart necklace", cover: "assets/covers/initial-heart.webp", photo: "assets/styled/initial-heart.jpg", shape: "hearts", type: "necklaces", womenOnly: true },
       { id: "disc", name: "Disc", cover: "assets/covers/disc.webp", photo: "assets/styled/disc.jpg", shape: "circles", type: "necklaces" },
       { id: "coin-pendant", name: "Coin pendant", cover: "assets/covers/coin-pendant.webp", photo: "assets/styled/coin-pendant.jpg", shape: "circles", type: "necklaces" },
       { id: "coin-keychain", name: "Coin keychain", cover: "assets/covers/coin-keychain.webp", photo: "assets/styled/coin-keychain.jpg", shape: "circles", type: "keychains" },
@@ -174,17 +175,17 @@
       var page = section === "men" ? "product-engraved-men.html" : "product-engraved.html";
       var demo = section === "men" ? "Marcus" : "Claire";
       grid.innerHTML = styleCatalog.filter(function (style) {
-        if (style.gem && section === "men") return false;
+        if ((style.gem || style.womenOnly) && section === "men") return false;
         return !showWanted || style.type === showWanted || style.shape === showWanted;
       }).map(function (style) {
         var useMen = section === "men";
         /* cards use the 600px copy of each styled photo, for speed on phones */
-        var chosenPhoto = style.id === "two-initial-disc" ? style.photo : useMen ? "assets/styled/men/" + style.id + ".jpg" : style.photo;
+        var chosenPhoto = style.id === "two-initial-disc" || style.id === "initial-heart" ? style.photo : useMen ? "assets/styled/men/" + style.id + ".jpg" : style.photo;
         var src = chosenPhoto ? chosenPhoto.replace("assets/styled/", "assets/styled/sm/") : style.cover;
         var cls = chosenPhoto ? "style-card is-photo" : "style-card";
         /* moissanite pieces open in the home page designer, piece chosen */
         if (style.gem) return '<a class="' + cls + '" href="index.html?piece=' + style.id + '#create"><img src="' + src + '" width="800" height="800" loading="lazy" alt="' + style.name + (style.id === "mynsu-romantic-token" ? ", 2 ct equivalent example" : "") + '"><div class="card-body"><h3>' + style.name + '</h3><p class="small muted">Ready-to-ship · Lab-created moissanite · Excluded from promotions</p><p class="small muted">' + window.PRICING.mynsu.pieces[style.id].metalLabel + '</p>' + (style.id === "mynsu-romantic-token" ? '<p class="small muted">2 ct equivalent shown</p>' : "") + '<p class="price">' + priceText(style) + "</p></div></a>";
-        return '<a class="' + cls + '" href="' + page + "?style=" + style.id + '"><img src="' + src + '" width="800" height="800" loading="lazy" alt="' + style.name + (chosenPhoto ? (style.id === "two-initial-disc" ? ", shown with example initials" : ", shown with an example name") : "") + '"><div class="card-body"><h3>' + style.name + '</h3><p class="price">' + priceText(style) + "</p></div></a>";
+        return '<a class="' + cls + '" href="' + page + "?style=" + style.id + '"><img src="' + src + '" width="800" height="800" loading="lazy" alt="' + style.name + (chosenPhoto ? (style.id === "two-initial-disc" || style.id === "initial-heart" ? ", shown with example initials" : ", shown with an example name") : "") + '"><div class="card-body"><h3>' + style.name + '</h3><p class="price">' + priceText(style) + "</p></div></a>";
       }).join("");
     });
     {
@@ -295,6 +296,7 @@
       "vertical-bar": "Vertical bar",
       "disc": "Disc",
       "two-initial-disc": "Intertwined initials disc necklace",
+      "initial-heart": "Double initial heart necklace",
       "square": "Square",
       "heart": "Heart",
       "heart-pendant": "Heart pendant",
@@ -312,7 +314,7 @@
       var title = document.querySelector("[data-style-title]");
       if (title) title.textContent = styleNames[requestedStyle];
       /* the tab and shared-link title follow the piece, for ad landing pages */
-      if (styleNames[requestedStyle]) document.title = styleNames[requestedStyle] + ", engraved to order · Lirunelle";
+      if (styleNames[requestedStyle]) document.title = styleNames[requestedStyle] + (requestedStyle === "initial-heart" ? ", made to order" : ", engraved to order") + " · Lirunelle";
       var styleDescs = {
         "name-birthstone": "Your name cut from the metal with a ring at each end, and a 6 mm birthstone crystal set in the chain beside it. On a cable chain.",
         "name-necklace": "Your name cut from the metal in a flowing script, with a ring at each end. About 9 to 14 mm tall; the width follows the name, up to about 40 mm.",
@@ -322,6 +324,7 @@
         "vertical-bar": "A vertical bar about 35 by 6.5 mm, engraved with a name down its length.",
         "disc": "A round disc, 16 mm across, engraved with a name.",
         "two-initial-disc": "Two overlapping serif initials engraved on a round disc. Approx. 18 mm wide, 1 mm thick, with a cable chain. Launch price, excluded from other offers.",
+        "initial-heart": "Two initials in script with a small heart between them, cut from stainless steel in a gold, rose gold or silver finish. Made in the USA. On a 17 inch chain with a 3 inch extension. Ships in a black jewelry box.",
         "square": "A square, 15 by 15 mm, engraved with a name.",
         "heart": "A heart about 17 by 15 mm, engraved with a name and held by a small ring at each side.",
         "heart-pendant": "A heart pendant engraved with a name, hung from a single ring.",
@@ -343,6 +346,12 @@
       if (photos) photos.hidden = requestedStyle !== "horizontal-bar";
       if (photos && requestedStyle === "two-initial-disc") {
         photos.hidden = false; photos.innerHTML = '<summary>Supplier reference render</summary><img data-initials-reference src="assets/styled/two-initial-disc.jpg" width="900" height="900" loading="lazy" alt="Supplier render of a gold disc with overlapping AJ initials"><p class="small muted">Catalog example only. Your own initials are shown in the 3D preview.</p>';
+      }
+      if (requestedStyle === "initial-heart") {
+        /* no 3D model for this one: show the maker's photos instead */
+        var stage = document.querySelector("[data-necklace-viewer]");
+        if (stage) { var still = document.createElement("div"); still.className = "viewer-stage viewer-photo"; stage.replaceWith(still); stage = still; stage.innerHTML = '<img src="assets/styled/initial-heart.jpg" width="800" height="800" alt="Silver double initial heart necklace with S and M initials" style="width:100%;height:auto;display:block">'; }
+        if (photos) { photos.hidden = false; photos.innerHTML = '<summary>All three finishes</summary><img src="assets/styled/initial-heart-finishes.jpg" width="800" height="800" loading="lazy" alt="Gold, silver and rose gold double initial heart necklaces with example initials"><p class="small muted">Maker\'s photos with example initials. Yours are cut with your own two initials.</p>'; }
       }
       var priced = isPriced(requestedStyle);
       var price = document.querySelector("[data-bar-price]");
@@ -370,6 +379,20 @@
         var initialsPanel = stepper.querySelector('[data-step="name"]');
         initialsPanel.querySelector(".choice-title").textContent = "Your initials";
         initialsPanel.querySelector(".name-field").innerHTML = '<label for="first-initial">First initial</label><input id="first-initial" maxlength="1" type="text" autocomplete="off" autocapitalize="characters" placeholder="A"><label for="second-initial">Second initial</label><input id="second-initial" maxlength="1" type="text" autocomplete="off" autocapitalize="characters" placeholder="J"><p class="char-count">One English letter in each field. Fixed overlapping serif lettering.</p>';
+      }
+      if (piece === "initial-heart") {
+        /* Teelaunch ships unbranded with no gift card, so no gift message step */
+        steps = ["name", "metal"];
+        var metalTitle = stepper.querySelector('[data-step="metal"] .choice-title');
+        if (metalTitle) metalTitle.textContent = "Finish";
+        [["chainStyle", "adjustable"], ["chainLength", "17"], ["font", ""]].forEach(function (f) { var el = stepper.querySelector('[data-option="' + f[0] + '"]') || document.querySelector('[data-option="' + f[0] + '"]'); if (el) el.value = f[1]; });
+        var heartPanel = stepper.querySelector('[data-step="name"]');
+        heartPanel.querySelector(".choice-title").textContent = "Your two initials";
+        heartPanel.querySelector(".name-field").innerHTML = '<label for="first-initial">First initial</label><input id="first-initial" maxlength="1" type="text" autocomplete="off" autocapitalize="characters" placeholder="S"><label for="second-initial">Second initial</label><input id="second-initial" maxlength="1" type="text" autocomplete="off" autocapitalize="characters" placeholder="M"><p class="choice-note">A small heart goes between them.</p>';
+        stepper.querySelectorAll('[data-choice="metal"]').forEach(function (b) {
+          var finish = { "gold-plated": "Gold finish", "rose-gold-plated": "Rose gold finish", "silver-plated": "Silver finish" }[b.getAttribute("data-value")];
+          if (finish) { var last = b.lastChild; if (last && last.nodeType === 3) last.textContent = finish; else b.appendChild(document.createTextNode(finish)); }
+        });
       }
       if (piece.indexOf("keychain") >= 0) steps = ["name", "metal", "font", "giftMessage"];
       if (piece === "name-necklace") {
@@ -406,12 +429,13 @@
         chainLength: { "14": "14 inches", "16": "16 inches", "18": "18 inches", "20": "20 inches", "22": "22 inches", "24": "24 inches" },
         birthMonth: { "1": "January", "2": "February", "3": "March", "4": "April", "5": "May", "6": "June", "7": "July", "8": "August", "9": "September", "10": "October", "11": "November", "12": "December" }
       };
-      var titles = { metal: "Metal", birthMonth: "Birth month", chainStyle: "Chain style", chainLength: "Chain length", font: "Font", name: "Name", giftMessage: "Gift message" }; if (piece === "two-initial-disc") titles.name = "Initials";
+      if (piece === "initial-heart") labels.metal = { "gold-plated": "Gold finish stainless steel", "rose-gold-plated": "Rose gold finish stainless steel", "silver-plated": "Silver finish stainless steel" };
+      var titles = { metal: "Metal", birthMonth: "Birth month", chainStyle: "Chain style", chainLength: "Chain length", font: "Font", name: "Name", giftMessage: "Gift message" }; if (piece === "two-initial-disc" || piece === "initial-heart") titles.name = "Initials"; if (piece === "initial-heart") titles.metal = "Finish";
       /* only the fonts Jeweliful offers for this exact piece */
       var fontNumbers = window.PRICING && window.PRICING.fontsFor ? window.PRICING.fontsFor(piece) : [];
       var fontBox = stepper.querySelector("[data-font-choices]");
       /* no confirmed fonts: names are paused, so say so before any steps */
-      if (!fontNumbers.length && piece !== "hebrew-name") {
+      if (!fontNumbers.length && piece !== "hebrew-name" && piece !== "initial-heart") {
         var pausedNote = document.createElement("p");
         pausedNote.className = "choice-note";
         pausedNote.innerHTML = 'Names on this piece are paused while we confirm which fonts it can be engraved in. You can still <a href="upload.html">send a picture to engrave</a>.';
@@ -464,7 +488,7 @@
         if (key === "giftMessage") return true;
         var value = valueOf(key);
         if (!value) return false;
-        if (key === "name") return piece !== "two-initial-disc" || (/^[A-Z]$/.test(valueOf("firstInitial")) && /^[A-Z]$/.test(valueOf("secondInitial")));
+        if (key === "name") return (piece !== "two-initial-disc" && piece !== "initial-heart") || (/^[A-Z]$/.test(valueOf("firstInitial")) && /^[A-Z]$/.test(valueOf("secondInitial")));
         var panel = stepper.querySelector('[data-step="' + key + '"]');
         return !!panel && Array.prototype.some.call(panel.querySelectorAll("[data-choice]"), function (btn) {
           return btn.getAttribute("data-value") === value && !btn.disabled;
@@ -479,7 +503,7 @@
       var displayOf = function (key) {
         var value = valueOf(key);
         if (!value) return "";
-        if (key === "name" && piece === "two-initial-disc") return valueOf("firstInitial") + " · " + valueOf("secondInitial");
+        if (key === "name" && (piece === "two-initial-disc" || piece === "initial-heart")) return valueOf("firstInitial") + " · " + valueOf("secondInitial");
         if (key === "font") return "Font " + String(value).replace("font-", "");
         if (key === "birthMonth") return labels.birthMonth[value] || value;
         if (key === "chainLength") return value + " inches";
@@ -601,7 +625,7 @@
           if (!finished && !cont.disabled) goNext(key);
         }
       });
-      if (piece === "two-initial-disc") {
+      if (piece === "two-initial-disc" || piece === "initial-heart") {
         [["first-initial", "firstInitial"], ["second-initial", "secondInitial"]].forEach(function (field) {
           var node = stepper.querySelector("#" + field[0]);
           node.addEventListener("input", function () {

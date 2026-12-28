@@ -24,7 +24,7 @@ for(const query of ['?for=men','?for=men&show=necklaces','?for=women&show=keycha
  const x=run(query);const men=query.includes('for=men');assert.equal(x.gemCount,0);assert(x.cardCount>0);assert.equal(x.shown,men?1:0);assert(x.bar.includes('href="collection.html?show=moissanite">Moissanite'));assert(x.bar.includes('for='+(men?'men':'women')+'&show=necklaces'));assert.equal(x.normalized,null);assert.equal(x.links[men?1:0].attrs['aria-current'],'page');
 }
 for(const query of ['','?show=necklaces','?for=women&show=necklaces']){
- const x=run(query);assert.equal(x.gemCount,6);assert.equal(x.cardCount,query.includes('necklaces')?20:24);assert.match(x.note,/For personalized jewelry only: Order by January 24/);assert.match(x.note,/Ready-to-ship moissanite has separate delivery estimates/);
+ const x=run(query);assert.equal(x.gemCount,6);assert.equal(x.cardCount,query.includes("necklaces")?21:25);assert.match(x.note,/For personalized jewelry only: Order by January 24/);assert.match(x.note,/Ready-to-ship moissanite has separate delivery estimates/);
 }
 assert.match(run('?show=necklaces','2027-01-26T12:00:00Z').note,/For personalized jewelry only: New orders may arrive after Valentine[’']s Day/i);
 assert.doesNotMatch(run('?show=necklaces','2027-02-16T12:00:00Z').note,/Valentine/);
