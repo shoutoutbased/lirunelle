@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
 <title>Thank you · Lirunelle</title>
 <meta name="description" content="Your Lirunelle order is in.">
 <link rel="icon" href="/favicon.ico" sizes="any">
@@ -26,7 +27,7 @@
 <script src="assets/themes.js"></script>
 <link rel="stylesheet" href="assets/promo.css">
 <link rel="stylesheet" href="assets/maison.css?v=type1">
-<script src="assets/pixels.js?v=1"></script>
+<script src="assets/pixels.js?v=2"></script>
 <script src="assets/site.js?v=2027-initials-v1"></script>
 <script src="assets/pricing-config.js?v=2027-flash-v6-mynsu1"></script>
 <script src="assets/sale-prices.js?v=2027-flash-v6-badge1"></script>
@@ -68,11 +69,7 @@
     <p><a class="btn btn-primary" href="index.html">Back to Lirunelle</a></p>
   </section>
 </main>
-<script>try {
-  var lt = parseFloat(localStorage.getItem("lirunelle_last_total") || "0");
-  if (lt > 0 && /session_id=cs_/.test(location.search) && window.LirunellePixels) window.LirunellePixels.track("Purchase", lt);
-  localStorage.removeItem("lirunelle_last_total"); localStorage.removeItem("lirunelle_cart_v1"); localStorage.removeItem("lirunelle_promo_code");
-} catch (e) {}</script>
+<script src="assets/purchase.js?v=1"></script>
 
 <footer class="site-footer">
   <div class="wrap">
