@@ -1251,7 +1251,10 @@ export function showFallback(box, style) {
     box.appendChild(img);
   }
   img.alt = "Picture of the chosen style";
-  img.src = coverFor(style);
+  /* Without 3D, show the real product photo; fall back to the flat cover. */
+  var cover = coverFor(style), photo = /^[a-z0-9-]+$/.test(style || "") && !/^mynsu-/.test(style) ? "assets/styled/" + style + ".jpg" : cover;
+  img.onerror = function () { img.onerror = null; img.src = cover; };
+  img.src = photo;
 }
 
 function startViewer(viewer) {

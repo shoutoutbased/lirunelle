@@ -1,7 +1,7 @@
 /* The home page necklace builder: one question leads to the next, and the
    3D necklace changes with every answer. Nothing is chosen for the shopper;
    until a question is answered the necklace simply shows an example. */
-import { createStage, ensureFont, showFallback, FONT_NUMBERS, LENGTH_FALL } from "./necklace-3d.js?v=10-initials";
+import { createStage, ensureFont, showFallback, FONT_NUMBERS, LENGTH_FALL } from "./necklace-3d.js?v=11-photo";
 
 var maker = document.querySelector("[data-maker]");
 if (maker) start();
@@ -65,11 +65,13 @@ function start() {
     if (isMynsu(answers.style)) return ["shape", "style"].concat(MYNSU.pieces[answers.style].carats ? ["carat"] : []).concat(["review"]);
     var list = ["shape", "style", "name"];
     if (answers.style === "two-initial-disc") return list.concat(["metal", "chainLength", "giftMessage", "review"]);
+    if (answers.style === "hebrew-name") return list.concat(["metal", "chainStyle", "chainLength", "giftMessage", "review"]);
+    /* the font comes straight after the name, everywhere (Joshua, Dec 28) */
+    list.push("font");
     if (answers.style === "birthstone-bar" || answers.style === "name-birthstone") list.push("birthMonth");
     /* comes on a cable chain only */
-    if (answers.style === "name-birthstone") return list.concat(["metal", "font", "chainLength", "giftMessage", "review"]);
-    if (answers.style === "hebrew-name") return list.concat(["metal", "chainStyle", "chainLength", "giftMessage", "review"]);
-    return list.concat(["metal", "font", "chainStyle", "chainLength", "giftMessage", "review"]);
+    if (answers.style === "name-birthstone") return list.concat(["metal", "chainLength", "giftMessage", "review"]);
+    return list.concat(["metal", "chainStyle", "chainLength", "giftMessage", "review"]);
   }
   /* a font only stays chosen if Jeweliful makes this piece in it */
   function keepAllowedFont() {

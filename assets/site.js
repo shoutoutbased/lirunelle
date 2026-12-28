@@ -355,11 +355,11 @@
     var stepper = document.querySelector("[data-stepper]");
     if (stepper) {
       var piece = document.body.getAttribute("data-style") || "horizontal-bar";
-      var steps = ["name", "metal", "chainStyle", "chainLength", "font", "giftMessage"];
-      if (piece === "birthstone-bar") steps = ["name", "metal", "birthMonth", "chainStyle", "chainLength", "font", "giftMessage"];
+      var steps = ["name", "font", "metal", "chainStyle", "chainLength", "giftMessage"];
+      if (piece === "birthstone-bar") steps = ["name", "font", "metal", "birthMonth", "chainStyle", "chainLength", "giftMessage"];
       /* Jeweliful makes this one on a cable chain only */
       if (piece === "name-birthstone") {
-        steps = ["name", "metal", "birthMonth", "chainLength", "font", "giftMessage"];
+        steps = ["name", "font", "metal", "birthMonth", "chainLength", "giftMessage"];
         var cs = document.querySelector('[data-option="chainStyle"]');
         if (cs) cs.value = "cable";
       }
@@ -371,7 +371,7 @@
         initialsPanel.querySelector(".choice-title").textContent = "Your initials";
         initialsPanel.querySelector(".name-field").innerHTML = '<label for="first-initial">First initial</label><input id="first-initial" maxlength="1" type="text" autocomplete="off" autocapitalize="characters" placeholder="A"><label for="second-initial">Second initial</label><input id="second-initial" maxlength="1" type="text" autocomplete="off" autocapitalize="characters" placeholder="J"><p class="char-count">One English letter in each field. Fixed overlapping serif lettering.</p>';
       }
-      if (piece.indexOf("keychain") >= 0) steps = ["name", "metal", "font", "giftMessage"];
+      if (piece.indexOf("keychain") >= 0) steps = ["name", "font", "metal", "giftMessage"];
       if (piece === "name-necklace") {
         var nn = stepper.querySelector("[data-engrave-input]");
         if (nn) nn.setAttribute("maxlength", "11");
