@@ -185,6 +185,10 @@
         /* moissanite pieces open in the home page designer, piece chosen */
         if (style.gem) return '<a class="' + cls + '" href="index.html?piece=' + style.id + '#create"><img src="' + src + '" width="800" height="800" loading="lazy" alt="' + style.name + (style.id === "mynsu-romantic-token" ? ", 2 ct equivalent example" : "") + '"><div class="card-body"><h3>' + style.name + '</h3><p class="small muted">Ready-to-ship · Lab-created moissanite · Excluded from promotions</p><p class="small muted">' + window.PRICING.mynsu.pieces[style.id].metalLabel + '</p>' + (style.id === "mynsu-romantic-token" ? '<p class="small muted">2 ct equivalent shown</p>' : "") + '<p class="price">' + priceText(style) + "</p></div></a>";
         return '<a class="' + cls + '" href="' + page + "?style=" + style.id + '"><img src="' + src + '" width="800" height="800" loading="lazy" alt="' + style.name + (chosenPhoto ? (style.id === "two-initial-disc" ? ", shown with example initials" : ", shown with an example name") : "") + '"><div class="card-body"><h3>' + style.name + '</h3><p class="price">' + priceText(style) + "</p></div></a>";
+      }).map(function (html) {
+        // Editorial selection, not a sales or popularity claim.
+        var match = html.match(/(?:style|piece)=([^"#&]+)/);
+        return match && ["name-necklace", "hebrew-name", "two-initial-disc", "mynsu-truelove"].indexOf(match[1]) >= 0 ? html.replace(/^(<a [^>]*>)/, '$1<span class="pick-badge" aria-label="Hot editorial pick">Hot</span>') : html;
       }).join("");
     });
     {
@@ -321,7 +325,7 @@
         "birthstone-bar": "A horizontal bar about 38 by 6 mm, engraved with a name, with a small birthstone crystal near one end.",
         "vertical-bar": "A vertical bar about 35 by 6.5 mm, engraved with a name down its length.",
         "disc": "A round disc, 16 mm across, engraved with a name.",
-        "two-initial-disc": "Two overlapping serif initials engraved on a round disc. Approx. 18 mm wide, 1 mm thick, with a cable chain. Launch price, excluded from other offers.",
+        "two-initial-disc": "Two overlapping serif initials engraved on a round disc. Approx. 18 mm wide, 1 mm thick, with a cable chain. Launch price; standard promotions excluded. Any eligible couples package is shown in the cart.",
         "square": "A square, 15 by 15 mm, engraved with a name.",
         "heart": "A heart about 17 by 15 mm, engraved with a name and held by a small ring at each side.",
         "heart-pendant": "A heart pendant engraved with a name, hung from a single ring.",
@@ -397,7 +401,7 @@
         var hf = document.querySelector('[data-option="font"]');
         if (hf) hf.value = "font-1";
         var hl = document.querySelector('label[for="engrave"]');
-        if (hl) hl.textContent = "Type the name in English or Hebrew, up to 10 letters";
+        if (hl) hl.textContent = "Type the name in English or Hebrew. Review the Hebrew spelling (up to 10 letters, spaces do not count).";
       }
       var hebrewPiece = piece === "hebrew-name";
       var labels = {
@@ -454,7 +458,7 @@
       });
       var valueOf = function (key) {
         var el = stepper.querySelector('[data-option="' + key + '"]');
-        return el ? String(el.value || "").trim() : "";
+        return el ? (hebrewPiece && key === "name" ? String(el.value || "") : String(el.value || "").trim()) : "";
       };
       var setValue = function (key, value) {
         var el = stepper.querySelector('[data-option="' + key + '"]');
@@ -464,6 +468,7 @@
         if (key === "giftMessage") return true;
         var value = valueOf(key);
         if (!value) return false;
+        if (key === "name" && hebrewPiece) return !!(window.LirunelleHebrew && window.LirunelleHebrew.valid(value));
         if (key === "name") return piece !== "two-initial-disc" || (/^[A-Z]$/.test(valueOf("firstInitial")) && /^[A-Z]$/.test(valueOf("secondInitial")));
         var panel = stepper.querySelector('[data-step="' + key + '"]');
         return !!panel && Array.prototype.some.call(panel.querySelectorAll("[data-choice]"), function (btn) {
@@ -492,8 +497,10 @@
           if (!panel) return;
           panel.hidden = finished || key !== current;
           var kicker = panel.querySelector(".choice-kicker");
-          if (kicker) kicker.textContent = (idx + 1) + " of " + steps.length;
+          if (kicker) kicker.textContent = "Step " + (idx + 1) + " of " + steps.length;
         });
+        var done = finished ? steps.length : Math.max(0, steps.indexOf(current)) + 1;
+        stepper.style.setProperty("--step-progress", Math.round(done / steps.length * 100) + "%");
         var summary = stepper.querySelector("[data-choice-summary]");
         var rows = [];
         steps.forEach(function (key) {
@@ -617,6 +624,7 @@
       }
       if (input) {
         var count = stepper.querySelector("[data-char-count]");
+        if (hebrewPiece) input.removeAttribute("maxlength");
         var max = parseInt(input.getAttribute("maxlength") || "0", 10);
         input.addEventListener("input", function () {
           if (max && input.value.length > max) input.value = input.value.slice(0, max);
@@ -626,6 +634,7 @@
         });
         /* the Hebrew spelling box only belongs on the Hebrew name necklace */
         if (hebrewPiece && window.LirunelleHebrew && window.LirunelleHebrew.attachTranslator) {
+          if (count) count.textContent = "Review the exact Hebrew name below.";
           window.LirunelleHebrew.attachTranslator(input, {
             after: count || input,
             onChange: function (hebrew, typed) { storeEngraveName(hebrew, typed); updateNext(); syncPreview(); }

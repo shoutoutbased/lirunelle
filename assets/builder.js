@@ -1,7 +1,7 @@
 /* The home page necklace builder: one question leads to the next, and the
    3D necklace changes with every answer. Nothing is chosen for the shopper;
    until a question is answered the necklace simply shows an example. */
-import { createStage, ensureFont, showFallback, FONT_NUMBERS, LENGTH_FALL } from "./necklace-3d.js?v=12-stones";
+import { createStage, ensureFont, showFallback, FONT_NUMBERS, LENGTH_FALL } from "./necklace-3d.js?v=13-stones";
 
 var maker = document.querySelector("[data-maker]");
 if (maker) start();
@@ -48,7 +48,7 @@ function start() {
   var CARATS = [["1", "1 ct equivalent", ""], ["2", "2 ct equivalent", "Reference photo"], ["3", "3 ct equivalent", ""]];
   var NOUN = { "rectangle-pendant": "rectangle", "coin-pendant": "coin", "disc": "disc", "hebrew-name": "name necklace", "name-necklace": "name necklace", "name-birthstone": "name necklace" };
   var HEBREW_DEMO = "\u05e9\u05d9\u05e8\u05d4";
-  var METALS = [["gold-plated", "Gold plated", "gold"], ["rose-gold-plated", "Rose gold plated", "rose"], ["silver-plated", "Silver plated", "silver"], ["sterling-silver", "925 sterling silver", "sterling"]];
+  var METALS = [["sterling-silver", "925 sterling silver", "sterling", "Solid sterling silver"], ["gold-plated", "Gold plated", "gold", "Plated brass"], ["rose-gold-plated", "Rose gold plated", "rose", "Plated brass"], ["silver-plated", "Silver plated", "silver", "Plated brass"]];
   var CHAINS = [["cable", "Cable", "Classic oval links"], ["box", "Box", "Neat square links"], ["figaro", "Figaro", "Three short, one long"], ["paperclip", "Paperclip", "Long, open links"]];
   var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   var MONTH_HEX = ["#a3102f", "#8a4fd0", "#86d3ec", "#f4f7fa", "#0f9a55", "#e2d0f2", "#d3122e", "#93c83c", "#1c4fcb", "#ee86b2", "#f5a51c", "#27a9dc"];
@@ -82,7 +82,7 @@ function start() {
   }
   function nameLimit() { return answers.style === "name-necklace" || !answers.style ? 11 : 10; }
   function hebrewNameReady() {
-    return !!(window.LirunelleHebrew && window.LirunelleHebrew.letters(answers.name));
+    return !!(window.LirunelleHebrew && window.LirunelleHebrew.valid(answers.name));
   }
   function isPriced(style) { return priced.indexOf(style) >= 0; }
   var PICK_STEPS = ["shape", "style", "carat", "birthMonth", "metal", "font", "chainStyle", "chainLength"];
@@ -96,7 +96,7 @@ function start() {
     if (key === "style") return styleSelectable(v) && isPriced(v) && (isMynsu(v) || v === "hebrew-name" || !pricing.fontsFor || pricing.fontsFor(v).length > 0);
     if (key === "carat") return isMynsu(answers.style) && !!(MYNSU.pieces[answers.style].carats || {})[v];
     if (key === "name" && answers.style === "two-initial-disc") return /^[A-Z]$/.test(answers.firstInitial || "") && /^[A-Z]$/.test(answers.secondInitial || "");
-    if (key === "name") return !!(answers.name && answers.name.length <= nameLimit() && (answers.style !== "hebrew-name" || hebrewNameReady()));
+    if (key === "name") return answers.style === "hebrew-name" ? hebrewNameReady() : !!(answers.name && answers.name.length <= nameLimit());
     if (key === "birthMonth") return /^(1[0-2]|[1-9])$/.test(String(v || ""));
     if (key === "metal") return METALS.some(function (m) { return m[0] === v; }) && (v !== "sterling-silver" || !pricing.hasSterling || pricing.hasSterling(answers.style));
     if (key === "font") return /^font-\d+$/.test(v || "") && (!pricing.fontsFor || pricing.fontsFor(answers.style).indexOf(parseInt(v.slice(5),10)) >= 0);
@@ -108,8 +108,8 @@ function start() {
   function updateProgress() {
     var steps = path(), i = steps.indexOf(step), total = steps.length - 1;
     var count = panel.querySelector(".maker-count"), bar = panel.querySelector(".maker-bar span");
-    if (count) count.textContent = (i + 1) + " of " + total;
-    if (bar) bar.style.width = Math.round((i + (step === "review" ? 0 : 0.5)) / total * 100) + "%";
+    if (count) count.textContent = step === "review" ? "Review" : "Step " + (i + 1) + " of " + total + (TITLE[step] ? " · " + TITLE[step] : "");
+    if (bar) bar.style.width = (step === "review" ? 100 : Math.round((i + 1) / (total + 1) * 100)) + "%";
   }
   function updateNext() {
     var next = panel.querySelector("[data-maker-next]"), note = panel.querySelector("[data-maker-next-note]");
@@ -147,16 +147,16 @@ function start() {
   function question(key) {
     var n = noun();
     return {
-      shape: "What shape feels right?",
+      shape: "Choose a shape",
       style: answers.shape ? SHAPES[answers.shape].ask : "",
-      birthMonth: "Whose birth month is it?",
-      carat: "How big should the stone be?",
-      metal: "Which metal for your " + n + "?",
+      birthMonth: "Choose a birth month",
+      carat: "Choose a stone size",
+      metal: "Choose your metal",
       name: answers.style === "two-initial-disc" ? "Which two initials?" : answers.style ? "What name goes on your " + n + "?" : "What name goes on your necklace?",
-      font: "How should " + (answers.name || "it") + " be written?",
-      chainStyle: "Which chain should hold your " + n + "?",
-      chainLength: "Where should your " + n + " sit?",
-      giftMessage: "Is it a gift?",
+      font: "Choose a font" + (answers.name ? " for " + answers.name : ""),
+      chainStyle: "Choose your chain",
+      chainLength: "Choose a length",
+      giftMessage: "Add a gift note?",
       review: answers.style === "two-initial-disc" ? "Your intertwined initials." : isMynsu(answers.style) ? "Your " + kindOf(answers.style).label + " necklace." : (answers.name ? "Made for " + answers.name + "." : "Your necklace.")
     }[key];
   }
@@ -257,7 +257,7 @@ function start() {
     if (key === "metal") METALS.forEach(function (m) {
       /* keychains are made plated only */
       if (m[0] === "sterling-silver" && pricing.hasSterling && !pricing.hasSterling(answers.style)) return;
-      box.appendChild(option(m[0], m[1], "", dot("", "metal-" + m[2])));
+      box.appendChild(option(m[0], m[1], m[3], dot("", "metal-" + m[2])));
     });
     if (key === "chainStyle") CHAINS.forEach(function (c) {
       var extra = (pricing.chainExtra || {})[c[0]];
@@ -289,7 +289,7 @@ function start() {
         input.addEventListener("input", function () { input.value = /^[A-Za-z]$/.test(input.value) ? input.value.toUpperCase() : ""; answers[field[0]] = input.value; next.disabled = !validAnswer("name"); remember(true); drawLook(false); });
         form.appendChild(label); form.appendChild(input);
       });
-      next.disabled = !validAnswer("name"); form.appendChild(el("p", "maker-note", "One English letter in each field. Fixed overlapping serif lettering. Launch price; excluded from other offers.")); form.appendChild(next);
+      next.disabled = !validAnswer("name"); form.appendChild(el("p", "maker-note", "One English letter in each field. Fixed overlapping serif lettering. Launch price; standard promotions excluded. Any eligible couples package is shown in the cart.")); form.appendChild(next);
       form.addEventListener("submit", function (e) { e.preventDefault(); if (validAnswer("name")) { answers.name = answers.firstInitial + answers.secondInitial; forward(); } }); return form;
     }
     if (key === "name") {
@@ -318,6 +318,7 @@ function start() {
         if (answers.style === "hebrew-name") {
           if (!hebrewNameReady()) return;
           answers.name = answers.hebrewName;
+          answers.hebrewReviewed = window.LirunelleHebrew.revision;
         }
         if (nameReady()) forward();
       });
@@ -328,6 +329,7 @@ function start() {
           after: input,
           hebrewValue: answers.hebrewName || "",
           onChange: function (hebrew) {
+            if (answers.hebrewName !== hebrew) delete answers.hebrewReviewed;
             answers.hebrewName = hebrew;
             answers.name = hebrew;
             go.disabled = !nameReady();
@@ -432,18 +434,25 @@ function start() {
     return box;
   }
 
+  var lastPct = 0, lastIndex = -1, lastStep = "";
   function draw(focus) {
     var steps = path(), i = steps.indexOf(step), total = steps.length - 1;
     panel.textContent = "";
+    panel.classList.remove("go-forward", "go-back");
+    if (step !== lastStep && lastIndex >= 0) panel.classList.add(i < lastIndex ? "go-back" : "go-forward");
+    lastIndex = i; lastStep = step;
     var top = el("div", "maker-top");
     var back = el("button", "maker-back", "Back"); back.type = "button"; back.setAttribute("data-back", "");
     top.appendChild(back);
     if (step !== "review") {
-      top.appendChild(el("p", "maker-count", (i + 1) + " of " + total));
+      top.appendChild(el("p", "maker-count", "Step " + (i + 1) + " of " + total + (TITLE[step] ? " · " + TITLE[step] : "")));
     }
     panel.appendChild(top);
-    var bar = el("div", "maker-bar"), fill = el("span"); fill.style.width = Math.round((i + (step === "review" ? 0 : 0.5)) / total * 100) + "%";
+    var bar = el("div", "maker-bar"), fill = el("span"); fill.style.width = lastPct + "%";
     bar.setAttribute("aria-hidden", "true"); bar.appendChild(fill); panel.appendChild(bar);
+    lastPct = step === "review" ? 100 : Math.round((i + 1) / (total + 1) * 100);
+    // Commit the initial width before changing it; only the small bar animates.
+    void fill.offsetWidth; fill.style.width = lastPct + "%";
     var h = el("h2", "maker-question", question(step)); h.tabIndex = -1;
     panel.appendChild(h);
     panel.appendChild(body(step));
@@ -486,7 +495,7 @@ function start() {
   }
   function open(key, how) {
     step = key || "";
-    if (step === "review") { var incomplete = path().slice(0,-1).find(function(k) { return !validAnswer(k); }); if (incomplete) step = incomplete; }
+    if (step === "review") { var incomplete = path().slice(0,-1).find(function(k) { return !validAnswer(k); }); if (incomplete) step = incomplete; else if (answers.style === "hebrew-name" && answers.hebrewReviewed !== "hebrew-v1") step = "name"; }
     if (!step) resume = "";
     if (how !== "history") remember(how === "replace");
     maker.classList.toggle("is-building", !!step); syncHeaderHeight();
@@ -533,7 +542,7 @@ function start() {
       if (key === "style" && value === "name-necklace" && ["font-2", "font-11"].indexOf(answers.font) < 0) answers.font = "font-2";
       answers[key] = value;
       if (key === "style") keepAllowedFont();
-      if (key === "style" && value !== "name-necklace" && value !== "two-initial-disc") { if (answers.name) answers.name = answers.name.slice(0,10); if (answers.englishName) answers.englishName = answers.englishName.slice(0,10); }
+      if (key === "style" && value !== "name-necklace" && value !== "two-initial-disc" && value !== "hebrew-name") { if (answers.name) answers.name = answers.name.slice(0,10); if (answers.englishName) answers.englishName = answers.englishName.slice(0,10); }
       if (key === "style" && answers.metal === "sterling-silver" && pricing.hasSterling && !pricing.hasSterling(value)) delete answers.metal;
       if (key === "style" && value === "hebrew-name") {
         if (!answers.hebrewName && window.LirunelleHebrew) answers.hebrewName = window.LirunelleHebrew.transliterate(answers.englishName || answers.name);

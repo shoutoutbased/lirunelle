@@ -2,15 +2,15 @@
  * A missing release timestamp stays unset in production; tests inject a fixed
  * fixture instant into the actual source, never use a per-cart deadline. */
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
-let sources=process.argv[2]?JSON.parse(process.argv[2]):Object.fromEntries(['assets/pricing-config.js','assets/offers.js','assets/sale-prices.js','checkout-server/worker.js'].map(f=>[f,fs.readFileSync(path.resolve(__dirname,'..',f),'utf8')]));
+let sources=process.argv[2]?JSON.parse(process.argv[2]):Object.fromEntries(['assets/pricing-config.js','assets/offers.js','assets/sale-prices.js','assets/hebrew-input.js','assets/necklace-3d.js','checkout-server/worker.js'].map(f=>[f,fs.readFileSync(path.resolve(__dirname,'..',f),'utf8')]));
 const fixture='2027-01-01T05:00:00.000Z',start=Date.parse(fixture),end=start+86400000,legacyEnd=Date.parse('2027-01-04T05:00:00Z');
 let clock=start-1000;
 class FakeDate extends Date{static now(){return clock}}
 const fixed={...sources,'assets/pricing-config.js':sources['assets/pricing-config.js'].replace(/flashStartsAt: (?:null|"[^"]+")/,'flashStartsAt: "'+fixture+'"'),'checkout-server/worker.js':sources['checkout-server/worker.js'].replace(/const FLASH_START_ISO = (?:null|"[^"]+");/,'const FLASH_START_ISO = "'+fixture+'";')};
 function browser(src){
  const ctx={window:{},document:{readyState:'loading',addEventListener(){},querySelectorAll(){return[]},querySelector(){return null}},location:{pathname:'/cart.html',search:''},Date:FakeDate,setInterval(){},localStorage:{getItem(k){return k==='lirunelle_promo_code'?'GIFT25':null},setItem(){},removeItem(){}},sessionStorage:{getItem(){return null},setItem(){}},console};
- vm.createContext(ctx);vm.runInContext(src['assets/pricing-config.js'],ctx);ctx.window.PROMO_CONFIG={storageKey:'promo',cartKey:'cart'};
- vm.runInContext(src['assets/offers.js'].replace(/\}\)\(\);\s*$/,'window.__test={cartDeal,cleanOptions,typedCode,setTypedCode};})();'),ctx);
+ vm.createContext(ctx);vm.runInContext(src['assets/pricing-config.js'],ctx);ctx.window.PROMO_CONFIG={storageKey:'promo',cartKey:'cart'};vm.runInContext(src['assets/hebrew-input.js'],ctx);
+ vm.runInContext(src['assets/offers.js'].replace(/\}\)\(\);\s*$/,'window.__test={cartDeal,cleanOptions,typedCode,setTypedCode,validHebrewOptions,needsHebrewReview,readProductOptions};})();'),ctx);
  return ctx.window;
 }
 let calls=[],override=null,advanceBeforeStripe=null;
@@ -25,10 +25,17 @@ const worker={Date:FakeDate,Request,Response,URL,URLSearchParams,console,fetch:a
 }};
 vm.createContext(worker);vm.runInContext(fixed['checkout-server/worker.js'].replace('export default {','globalThis.handler = {')+'\nglobalThis.test={STYLE_PRICES,MYNSU_LIVE,PRICING_VERSION,LEGACY_VERSION,FLASH_START,FLASH_END,INTRO_END,discountPercent,saleCodeAt,saleEndAt,readLines,centsFor,quote,createSession};',worker);
 const sw=worker.test,web=browser(fixed),P=web.PRICING,ui=web.__test;
+const H=web.LirunelleHebrew, exact='דניאל אברהם', geresh='ג׳ורג׳ ג׳ונתן';
+const renderer=vm.runInNewContext('('+sources['assets/necklace-3d.js'].match(/export function hebrewOnly\(text\) \{[\s\S]*?\n\}/)[0].replace('export ','')+')');
+assert.equal(H.letters(exact),10);assert.equal(exact.length,11);assert.equal(H.transliterate('Daniel'),'דניאל');
+assert.equal(H.transliterate(exact),exact);assert.equal(H.transliterate(geresh),geresh);assert.equal(H.only(geresh),geresh);
+for(const s of [exact,'שירה','אב ג ד ה ו ז ח ט י']){assert(H.valid(s));assert.equal(renderer(s),s);}
+for(const s of [geresh,'דניאל  אברהם',' דניאל','דניאל ','אבגדהוזחטיכ','דניאל1','דניאל A','דָניאל','דניאל\u200f','דניאל\n','']){assert.equal(H.valid(s),false,s);assert.equal(renderer(s),'',s);assert.equal(H.only(s),s);}
+
 assert.equal(P.checkout.pricingVersion,sw.PRICING_VERSION);assert.equal(sw.FLASH_START,start);assert.equal(sw.FLASH_END,end);assert.equal(sw.FLASH_END-sw.FLASH_START,86400000);
 assert.equal(P.mynsuOn(),true);assert.equal(sw.MYNSU_LIVE,true);assert.equal(P.checkout.giftCardSalesPaused,true);assert.equal(ui.typedCode(),'');ui.setTypedCode('GIFT25');assert.equal(ui.typedCode(),'GIFT25');ui.setTypedCode('');
 const expected={"coin-keychain":71,"vertical-bar-keychain":73,"rectangle-keychain":75,"heart-keychain":77,"coin-pendant":92,"vertical-bar-pendant":95,disc:97,"rectangle-pendant":99,square:99,"vertical-bar":101,"heart-pendant":102,"horizontal-bar":103,heart:105,"name-necklace":107,"hebrew-name":109,"birthstone-bar":111,"name-birthstone":115};
-function row(style,metal,chain,qty=1){return{qty,style,metal,chainStyle:chain,chainLength:'18',font:style==='name-necklace'?'font-2':'font-1',name:'Claire',birthMonth:'7',design:P.styleFonts[style]?.length||style==='hebrew-name'?'':'picture'};}
+function row(style,metal,chain,qty=1){return{qty,style,metal,chainStyle:chain,chainLength:'18',font:style==='name-necklace'?'font-2':'font-1',name:style==='hebrew-name'?'דניאל אברהם':'Claire',hebrewReviewed:style==='hebrew-name'?'hebrew-v1':'',birthMonth:'7',design:P.styleFonts[style]?.length||style==='hebrew-name'?'':'picture'};}
 function compare(lines,typed=''){const q=sw.quote(sw.readLines(lines).lines,typed,clock),b=ui.cartDeal({lines:lines.map(l=>({qty:l.qty,options:l}))},typed);assert.equal(b.amountCents,q.amount_cents);assert.equal(b.code,q.code);return q;}
 const items=[];
 for(const [style,base] of Object.entries(expected))for(const metal of ['gold-plated','rose-gold-plated','silver-plated',...(style.includes('keychain')?[]:['sterling-silver'])])for(const chain of ['cable','box','figaro','paperclip']){
@@ -84,6 +91,23 @@ async function timeoutRecovery(healthResponse) {
  clock=start;assert.equal((await health()).pricing_version,sw.PRICING_VERSION);let current=compare(mix,'FLASH50');assert.equal(current.amount_cents,23500);assert.equal(compare(mix,'').code,'FLASH50');assert.equal(compare(mix,'GIFT25').amount_cents,23500);assert.equal(compare(mix,'GIFT25').code,'FLASH50');
  const res=await session(current);assert.equal(res.amount_cents,23500);const form=new URLSearchParams(calls.at(-1).opts.body);assert.match(form.get('line_items[0][price_data][product_data][name]'),/35% off/);assert.match(form.get('line_items[1][price_data][product_data][name]'),/40% off/);
  assert.equal(form.get('line_items[0][price_data][unit_amount]'),'9620');assert.equal(form.get('line_items[1][price_data][unit_amount]'),'4260');
+ const he=row('hebrew-name','gold-plated','cable');
+ const cleanHeb=ui.cleanOptions(he);assert.equal(cleanHeb.name,exact);assert(ui.validHebrewOptions(cleanHeb));
+ assert.equal(sw.readLines([he]).lines[0].name,exact);
+ assert.equal(ui.needsHebrewReview({lines:[{options:he}]}),false);
+ for(const bad of [{name:geresh},{name:'אבגדהוזחטיכ'},{name:'דניאל  אברהם'},{name:'דניאל A'},{name:' דניאל'},{name:'דניאל\n'},{hebrewReviewed:undefined},{design:'picture'}]){
+  const item={...he,...bad}, before=calls.length;
+  assert.equal(ui.cleanOptions(item).name,item.name);
+  assert.equal(ui.needsHebrewReview({lines:[{options:ui.cleanOptions(item)}]}),true);
+  await assert.rejects(sw.createSession({STRIPE_KEY:'mock'},{lines:[item],code:'',pricing_version:sw.PRICING_VERSION,expected_amount_cents:5450}),/hebrew_name/);
+  assert.equal(calls.length,before);
+ }
+ assert.equal(ui.needsHebrewReview({lines:[{options:row('name-necklace','gold-plated','cable')}]}),false);
+ const heQuote=compare([he]);assert.equal(heQuote.amount_cents,5450);
+ await sw.createSession({STRIPE_KEY:'mock'},{lines:[he],code:'',pricing_version:sw.PRICING_VERSION,expected_amount_cents:heQuote.amount_cents});
+ const heForm=new URLSearchParams(calls.at(-1).opts.body);
+ assert(heForm.get('metadata[piece_1]').startsWith(exact+', '));assert(heForm.get('metadata[piece_1]').endsWith('Jeweliful NN-CL-HEB'));
+ assert(heForm.get('custom_text[submit][message]').includes(exact));assert(heForm.get('payment_intent_data[description]').includes(exact));
  const custom=initials("sterling-silver","24"), newQuote=compare([custom]); await sw.createSession({STRIPE_KEY:"mock"},{lines:[custom],code:"",pricing_version:sw.PRICING_VERSION,expected_amount_cents:newQuote.amount_cents}); const newForm=new URLSearchParams(calls.at(-1).opts.body); assert.equal(newForm.get("line_items[0][price_data][unit_amount]"),"5300");assert.match(newForm.get("metadata[piece_1]"),/First initial: A, Second initial: J.*LI-DY10-D001159/);assert.equal(newForm.get("metadata[catalog_font_1]"),"7");assert.doesNotMatch(newForm.get("line_items[0][price_data][product_data][name]"),/off/);
  let previous=calls.length;await assert.rejects(session(old,sw.LEGACY_VERSION),/pricing_version/);await assert.rejects(sw.createSession({STRIPE_KEY:'mock'},{...body(current),expected_amount_cents:1}),/amount_mismatch/);
  await assert.rejects(sw.createSession({STRIPE_KEY:'mock'},{...body(current),code:'REFERRAL'}),/promo_invalid/);assert.equal(calls.length,previous);
@@ -105,6 +129,18 @@ async function timeoutRecovery(healthResponse) {
  await sw.createSession({STRIPE_KEY:"mock"},{...b,catalog_capability:"mynsu-live-v1"});const f=new URLSearchParams(calls.at(-1).opts.body);assert.equal(f.get("line_items[0][price_data][unit_amount]"),String(amt));assert.doesNotMatch(f.get("line_items[0][price_data][product_data][name]"),/off/);assert.match(f.get("metadata[piece_1]"),new RegExp(P.mynsu.pieces[g.style].sku)); 
  if(g.style==="mynsu-heaven")assert.match(f.get("line_items[0][price_data][product_data][name]"),/Gold-tone 925 sterling silver/);
  }}
+ // The new Hebrew review marker must coexist with the deployed gem capability.
+ for (const [at,expected,code] of [[start,11350,'FLASH50'],[end,14075,'GIFT25']]) {
+  clock=at; const mixedHeb=[he,gems[5]], quoteHeb=compare(mixedHeb,'GIFT25');
+  assert.equal(quoteHeb.amount_cents,expected); assert.equal(quoteHeb.code,code);
+  const payload={lines:mixedHeb,code:'GIFT25',pricing_version:sw.PRICING_VERSION,catalog_capability:'mynsu-live-v1',expected_amount_cents:expected};
+  await sw.createSession({STRIPE_KEY:'mock'},payload);
+  const mixedForm=new URLSearchParams(calls.at(-1).opts.body);
+  assert(mixedForm.get('metadata[piece_1]').startsWith(exact+', '));assert.match(mixedForm.get('metadata[piece_2]'),/MYNSU 10027 1ct/);
+  assert.equal(mixedForm.get('line_items[1][price_data][unit_amount]'),'5900');
+  const before=calls.length;await assert.rejects(sw.createSession({STRIPE_KEY:'mock'},{...payload,lines:[{...he,hebrewReviewed:undefined},gems[5]]}),/hebrew_name/);assert.equal(calls.length,before);
+ }
+ console.log('PASS exact Hebrew + MYNSU mixed cart during and after flash; stale Hebrew rejected without touching Stripe');
  assert.equal((await health(sw.PRICING_VERSION,false)).mynsuLive,false);assert.equal((await health(sw.PRICING_VERSION,true)).catalog_capability,"mynsu-live-v1");
  for(const bad of [{metal:"gold-plated"},{name:"Demo"},{giftMessage:"note"},{chainStyle:"figaro"},{chainLength:"18"},{carat:"1"},{font:"font-1"}])assert.throws(()=>sw.readLines([{...gems[0],...bad}]),/line/);
  assert.throws(()=>sw.readLines([{...gems[5],carat:"4"}]),/line/);
