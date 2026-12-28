@@ -1,7 +1,7 @@
 /* The home page necklace builder: one question leads to the next, and the
    3D necklace changes with every answer. Nothing is chosen for the shopper;
    until a question is answered the necklace simply shows an example. */
-import { createStage, ensureFont, showFallback, FONT_NUMBERS, LENGTH_FALL } from "./necklace-3d.js?v=2027-combined4";
+import { createStage, ensureFont, showFallback, FONT_NUMBERS, LENGTH_FALL } from "./necklace-3d.js?v=2027-combined5";
 
 var maker = document.querySelector("[data-maker]");
 if (maker) start();
@@ -123,8 +123,9 @@ function start() {
   function updateProgress() {
     var steps = path(), i = steps.indexOf(step), total = steps.length - 1;
     var count = panel.querySelector(".maker-count"), bar = panel.querySelector(".maker-bar span");
-    if (count) count.textContent = (i + 1) + " of " + total;
-    if (bar) bar.style.width = Math.round((i + (step === "review" ? 0 : 0.5)) / total * 100) + "%";
+    if (count) count.textContent = "Step " + (i + 1) + " of " + total + (TITLE[step] ? " · " + TITLE[step] : "");
+    var pct = step === "review" ? 100 : Math.round((i + 1) / (total + 1) * 100);
+    if (bar && pct !== lastPct) { bar.style.width = pct + "%"; lastPct = pct; }
   }
   function updateNext() {
     var next = panel.querySelector("[data-maker-next]"), note = panel.querySelector("[data-maker-next-note]");
