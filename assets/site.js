@@ -403,6 +403,7 @@
         heartPanel.querySelector(".choice-title").textContent = "Your two initials";
         heartPanel.querySelector(".name-field").innerHTML = '<label for="first-initial">First initial</label><input id="first-initial" maxlength="1" type="text" autocomplete="off" autocapitalize="characters" placeholder="S"><label for="second-initial">Second initial</label><input id="second-initial" maxlength="1" type="text" autocomplete="off" autocapitalize="characters" placeholder="M"><p class="choice-note">A small heart goes between them.</p>';
         stepper.querySelectorAll('[data-choice="metal"]').forEach(function (b) {
+          b.querySelectorAll(".metal-note").forEach(function (n) { n.remove(); });
           var finish = { "gold-plated": "Gold finish", "rose-gold-plated": "Rose gold finish", "silver-plated": "Silver finish" }[b.getAttribute("data-value")];
           if (finish) { var last = b.lastChild; if (last && last.nodeType === 3) last.textContent = finish; else b.appendChild(document.createTextNode(finish)); }
         });

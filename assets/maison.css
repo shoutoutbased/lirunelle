@@ -755,3 +755,4 @@ h3{font-weight:600}
 .viewer-failed .viewer-fallback{padding:4%;object-fit:contain;border-radius:24px}
 .style-card,.shop-tile{position:relative}
 .pick-badge{position:absolute;top:.7rem;left:.7rem;z-index:2;background:#1c1917;color:#fffdfb;font-size:.75rem;font-weight:600;letter-spacing:.02em;padding:.25rem .65rem;border-radius:999px}
+.metal-note{display:block;font-size:.78rem;font-weight:400;color:var(--muted);margin-top:.1rem}.choice-option[aria-pressed="true"] .metal-note{color:#e7e0d6}

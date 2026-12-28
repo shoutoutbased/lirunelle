@@ -1,7 +1,7 @@
 /* The home page necklace builder: one question leads to the next, and the
    3D necklace changes with every answer. Nothing is chosen for the shopper;
    until a question is answered the necklace simply shows an example. */
-import { createStage, ensureFont, showFallback, FONT_NUMBERS, LENGTH_FALL } from "./necklace-3d.js?v=2027-combined2";
+import { createStage, ensureFont, showFallback, FONT_NUMBERS, LENGTH_FALL } from "./necklace-3d.js?v=2027-combined3";
 
 var maker = document.querySelector("[data-maker]");
 if (maker) start();
@@ -59,7 +59,8 @@ function start() {
   var CARATS = [["1", "1 ct equivalent", ""], ["2", "2 ct equivalent", "Reference photo"], ["3", "3 ct equivalent", ""]];
   var NOUN = { "rectangle-pendant": "rectangle", "coin-pendant": "coin", "disc": "disc", "hebrew-name": "name necklace", "name-necklace": "name necklace", "name-birthstone": "name necklace" };
   var HEBREW_DEMO = "\u05e9\u05d9\u05e8\u05d4";
-  var METALS = [["gold-plated", "Gold plated", "gold"], ["rose-gold-plated", "Rose gold plated", "rose"], ["silver-plated", "Silver plated", "silver"], ["sterling-silver", "925 sterling silver", "sterling"]];
+  /* better metal first: solid sterling leads, plated brass follows (Joshua, Dec 28) */
+  var METALS = [["sterling-silver", "925 sterling silver", "sterling", "Solid silver, lasts longest"], ["gold-plated", "Gold plated", "gold", "Plated brass"], ["rose-gold-plated", "Rose gold plated", "rose", "Plated brass"], ["silver-plated", "Silver plated", "silver", "Plated brass"]];
   var CHAINS = [["cable", "Cable", "Classic oval links"], ["box", "Box", "Neat square links"], ["figaro", "Figaro", "Three short, one long"], ["paperclip", "Paperclip", "Long, open links"]];
   var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   var MONTH_HEX = ["#a3102f", "#8a4fd0", "#86d3ec", "#f4f7fa", "#0f9a55", "#e2d0f2", "#d3122e", "#93c83c", "#1c4fcb", "#ee86b2", "#f5a51c", "#27a9dc"];
@@ -280,7 +281,7 @@ function start() {
     if (key === "metal") METALS.forEach(function (m) {
       /* keychains are made plated only */
       if (m[0] === "sterling-silver" && pricing.hasSterling && !pricing.hasSterling(answers.style)) return;
-      box.appendChild(option(m[0], m[1], "", dot("", "metal-" + m[2])));
+      box.appendChild(option(m[0], m[1], m[3] || "", dot("", "metal-" + m[2])));
     });
     if (key === "chainStyle") CHAINS.forEach(function (c) {
       var extra = (pricing.chainExtra || {})[c[0]];
