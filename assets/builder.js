@@ -32,8 +32,19 @@ function start() {
       { value: "rectangle-pendant", label: "Rectangle", note: "Wider, with room for a longer name" }] },
     heart: { label: "Heart", noun: "heart", cover: "heart", ask: "How should your heart hang?", kinds: [
       { value: "heart", label: "From both sides", note: "Sits still against the skin" },
-      { value: "heart-pendant", label: "From one ring", note: "Swings freely" }] }
+      { value: "heart-pendant", label: "From one ring", note: "Swings freely" }] },
+    /* Jeweliful's fixed designs: nothing is engraved */
+    charm: { label: "Charms", noun: "necklace", cover: "charm", ask: "Which charm?", kinds: [
+      { value: "moon-birthstone", label: "Moon with birthstone", note: "A crescent moon set with a birth-month stone" },
+      { value: "soulmate", label: "Soulmate", note: "The word cut from metal, in 5 letterings" },
+      { value: "hope", label: "Hope", note: "The word cut from metal, in 5 letterings" },
+      { value: "leo-constellation", label: "Leo constellation", note: "The Leo stars engraved on a 15 mm square" }] }
   };
+  /* charms: a birth month (moon) or one of Jeweliful's 5 letterings (words) */
+  function isCharm(style) { return !!(pricing.isCharm && pricing.isCharm(style)); }
+  function charmOf(style) { return isCharm(style) ? pricing.charms[style] : null; }
+  /* our closest fonts to Jeweliful's lettering styles 1 to 5, for the 3D only */
+  var WORD_FONTS = [27, 8, 23, 24, 7];
   /* Ready-to-ship collection, not personalized. */
   var MYNSU = (pricing.mynsuOn && pricing.mynsuOn()) ? (pricing.mynsu || { pieces: {} }) : null;
   if (MYNSU) SHAPES.moissanite = { label: "Moissanite", noun: "necklace", cover: "moissanite", ask: "Which moissanite necklace?", kinds: [
@@ -60,6 +71,8 @@ function start() {
      (shape, then the kind), then the name, so the name step already knows
      the piece: its letter limit and, for Hebrew, the Hebrew spelling. */
   function path() {
+    var charm = charmOf(answers.style);
+    if (charm) return ["shape", "style"].concat(charm.month ? ["birthMonth"] : [], charm.variants ? ["variant"] : [], ["metal", "chainStyle", "chainLength", "giftMessage", "review"]);
     /* a moissanite piece is made one way: only its stone size (where MYNSU
        offers a choice) is asked */
     if (isMynsu(answers.style)) return ["shape", "style"].concat(MYNSU.pieces[answers.style].carats ? ["carat"] : []).concat(["review"]);
@@ -75,7 +88,7 @@ function start() {
   }
   /* a font only stays chosen if Jeweliful makes this piece in it */
   function keepAllowedFont() {
-    if (answers.style === "hebrew-name" || !pricing.fontsFor) return;
+    if (answers.style === "hebrew-name" || isCharm(answers.style) || !pricing.fontsFor) return;
     var ok = pricing.fontsFor(answers.style), n = parseInt((answers.font || "").slice(5), 10);
     if (ok.indexOf(n) >= 0) return;
     if (ok.length) answers.font = "font-" + ok[0]; else delete answers.font;
@@ -85,7 +98,7 @@ function start() {
     return !!(window.LirunelleHebrew && window.LirunelleHebrew.letters(answers.name));
   }
   function isPriced(style) { return priced.indexOf(style) >= 0; }
-  var PICK_STEPS = ["shape", "style", "carat", "birthMonth", "metal", "font", "chainStyle", "chainLength"];
+  var PICK_STEPS = ["shape", "style", "carat", "birthMonth", "variant", "metal", "font", "chainStyle", "chainLength"];
   function styleSelectable(value) {
     var shape = SHAPES[answers.shape];
     return !!(shape && shape.kinds.some(function (k) { return k.value === value; }));
@@ -93,11 +106,12 @@ function start() {
   function validAnswer(key) {
     var v = answers[key];
     if (key === "shape") return !!SHAPES[v];
-    if (key === "style") return styleSelectable(v) && isPriced(v) && (isMynsu(v) || v === "hebrew-name" || !pricing.fontsFor || pricing.fontsFor(v).length > 0);
+    if (key === "style") return styleSelectable(v) && isPriced(v) && (isMynsu(v) || isCharm(v) || v === "hebrew-name" || !pricing.fontsFor || pricing.fontsFor(v).length > 0);
     if (key === "carat") return isMynsu(answers.style) && !!(MYNSU.pieces[answers.style].carats || {})[v];
     if (key === "name" && answers.style === "two-initial-disc") return /^[A-Z]$/.test(answers.firstInitial || "") && /^[A-Z]$/.test(answers.secondInitial || "");
     if (key === "name") return !!(answers.name && answers.name.length <= nameLimit() && (answers.style !== "hebrew-name" || hebrewNameReady()));
     if (key === "birthMonth") return /^(1[0-2]|[1-9])$/.test(String(v || ""));
+    if (key === "variant") return /^[1-5]$/.test(String(v || ""));
     if (key === "metal") return METALS.some(function (m) { return m[0] === v; }) && (v !== "sterling-silver" || !pricing.hasSterling || pricing.hasSterling(answers.style));
     if (key === "font") return /^font-\d+$/.test(v || "") && (!pricing.fontsFor || pricing.fontsFor(answers.style).indexOf(parseInt(v.slice(5),10)) >= 0);
     if (key === "chainStyle") return CHAINS.some(function(c) { return c[0] === v; }) && (answers.style !== "name-birthstone" || v === "cable");
@@ -133,6 +147,7 @@ function start() {
     if (key === "shape") return v ? SHAPES[v].label : "";
     if (key === "style") return v ? kindOf(v).label : "";
     if (key === "birthMonth") return v ? MONTHS[v - 1] : "";
+    if (key === "variant") return v ? "Lettering style " + v : "";
     if (key === "carat") return v ? labelOf(CARATS, v) : "";
     if (key === "metal") return isMynsu(answers.style) ? MYNSU.pieces[answers.style].metalLabel : labelOf(METALS, v);
     if (key === "chainStyle") return v ? labelOf(CHAINS, v) + " chain" : "";
@@ -142,7 +157,7 @@ function start() {
     if (key === "giftMessage") return v === undefined ? "" : (v ? "Gift note" : "No gift note");
     return v || "";
   }
-  var TITLE = { carat: "Stone", shape: "Shape", style: "Design", birthMonth: "Birthstone", metal: "Metal", name: "Name", font: "Lettering", chainStyle: "Chain", chainLength: "Length", giftMessage: "Gift note" };
+  var TITLE = { variant: "Lettering", carat: "Stone", shape: "Shape", style: "Design", birthMonth: "Birthstone", metal: "Metal", name: "Name", font: "Lettering", chainStyle: "Chain", chainLength: "Length", giftMessage: "Gift note" };
 
   function question(key) {
     var n = noun();
@@ -150,6 +165,7 @@ function start() {
       shape: "What shape feels right?",
       style: answers.shape ? SHAPES[answers.shape].ask : "",
       birthMonth: "Whose birth month is it?",
+      variant: "Which lettering for " + ((charmOf(answers.style) || {}).word || "your word") + "?",
       carat: "How big should the stone be?",
       metal: "Which metal for your " + n + "?",
       name: answers.style === "two-initial-disc" ? "Which two initials?" : answers.style ? "What name goes on your " + n + "?" : "What name goes on your necklace?",
@@ -157,7 +173,7 @@ function start() {
       chainStyle: "Which chain should hold your " + n + "?",
       chainLength: "Where should your " + n + " sit?",
       giftMessage: "Is it a gift?",
-      review: answers.style === "two-initial-disc" ? "Your intertwined initials." : isMynsu(answers.style) ? "Your " + kindOf(answers.style).label + " necklace." : (answers.name ? "Made for " + answers.name + "." : "Your necklace.")
+      review: isCharm(answers.style) ? "Your " + kindOf(answers.style).label + " necklace." : answers.style === "two-initial-disc" ? "Your intertwined initials." : isMynsu(answers.style) ? "Your " + kindOf(answers.style).label + " necklace." : (answers.name ? "Made for " + answers.name + "." : "Your necklace.")
     }[key];
   }
 
@@ -170,6 +186,8 @@ function start() {
     var style = answers.style || (answers.shape ? SHAPES[answers.shape].kinds[0].value : (building ? "name-necklace" : SHOW[at].style));
     var from = answers.shape || building ? {} : SHOW[at];
     if (isMynsu(style)) return { style: style, carat: answers.carat || "2", metal: MYNSU.pieces[style].metal, name: "", font: "font-1", chainStyle: "cable", chainLength: "16", birthMonth: "7" };
+    var charmLook = charmOf(style);
+    if (charmLook) return { style: style, birthMonth: answers.birthMonth || "7", metal: answers.metal || "gold-plated", name: charmLook.word || "", font: "font-" + (charmLook.word ? WORD_FONTS[(parseInt(answers.variant, 10) || 3) - 1] : 1), chainStyle: answers.chainStyle || "cable", chainLength: answers.chainLength || "18" };
     return {
       style: style, birthMonth: answers.birthMonth || "7", metal: answers.metal || from.metal || "gold-plated",
       name: style === "two-initial-disc" ? (answers.firstInitial || "A") + (answers.secondInitial || "J") : (style === "hebrew-name" ? (answers.hebrewName || answers.name) : answers.name) || (style === "hebrew-name" ? HEBREW_DEMO : DEMO), font: style === "two-initial-disc" ? "font-7" : style === "hebrew-name" ? "font-1" : (answers.font || from.font || "font-1"),
@@ -254,6 +272,11 @@ function start() {
       b.querySelector(".pick-words").appendChild(p); box.appendChild(b);
     });
     if (key === "birthMonth") MONTHS.forEach(function (m, i) { box.appendChild(option(String(i + 1), m, "", dot(MONTH_HEX[i]))); });
+    if (key === "variant") [1, 2, 3, 4, 5].forEach(function (n) {
+      /* Jeweliful's own picture of each lettering, so the choice is the real cut */
+      var art = picture("assets/catalog/" + answers.style + "-style-" + n + ".webp"); art.className = "pick-art pick-art-wide";
+      box.appendChild(option(String(n), "Style " + n, "", art, "pick-tall"));
+    });
     if (key === "metal") METALS.forEach(function (m) {
       /* keychains are made plated only */
       if (m[0] === "sterling-silver" && pricing.hasSterling && !pricing.hasSterling(answers.style)) return;
@@ -381,9 +404,10 @@ function start() {
     });
     if (isPriced(answers.style)) {
       var gem = isMynsu(answers.style);
-      ["style", "birthMonth", "metal", "name", "firstInitial", "secondInitial", "font", "chainStyle", "chainLength", "giftMessage", "carat"].forEach(function (k) {
+      ["style", "birthMonth", "variant", "metal", "name", "firstInitial", "secondInitial", "font", "chainStyle", "chainLength", "giftMessage", "carat"].forEach(function (k) {
         var input = maker.querySelector('[data-option="' + k + '"]');
         if (!input) return;
+        if (isCharm(answers.style)) { var ch = charmOf(answers.style); input.value = k === "birthMonth" ? (ch.month ? answers.birthMonth || "" : "") : k === "variant" ? (ch.variants ? answers.variant || "" : "") : ["style", "metal", "chainStyle", "chainLength", "giftMessage"].indexOf(k) >= 0 ? (answers[k] || "") : ""; return; }
         if (gem) { input.value = k === "style" ? (answers[k] || "") : k === "carat" ? (MYNSU.pieces[answers.style].carats ? answers.carat || "2" : "") : k === "metal" ? MYNSU.pieces[answers.style].metal : k === "chainStyle" ? "cable" : k === "chainLength" ? "16" : ""; return; }
         if (answers.style === "two-initial-disc") { input.value = k === "name" ? answers.firstInitial + answers.secondInitial : k === "font" ? "font-7" : k === "chainStyle" ? "cable" : k === "birthMonth" || k === "carat" ? "" : (answers[k] || ""); return; }
         input.value = k === "firstInitial" || k === "secondInitial" ? "" : k === "birthMonth" && answers.style !== "birthstone-bar" && answers.style !== "name-birthstone" ? "" : k === "carat" ? "" : (answers[k] || "");
@@ -404,6 +428,7 @@ function start() {
           buy.appendChild(el("p", "maker-ship", "Photo shows the 2 ct equivalent reference; actual stone size varies by selection. Adjustable chain: 16–17.7 inches."));
         }
       } else {
+        if (isCharm(answers.style)) buy.appendChild(el("p", "maker-ship", answers.variant ? "Fixed design, nothing engraved. The 3D letters are close to lettering style " + answers.variant + "; the style picture shows the exact cut." : "Fixed design, nothing engraved."));
         var delivery = el("div", "delivery-estimate", "Estimated US delivery: 7–12 business days from order. Arrival is not guaranteed.");
         delivery.setAttribute("data-delivery-estimate", "");
         if (window.LirunelleDelivery) window.LirunelleDelivery.render(delivery);
@@ -524,7 +549,8 @@ function start() {
       if (PICK_STEPS.indexOf(key) < 0) return;
       /* a new shape asks its own follow-up again; everything else is kept */
       if (key === "shape" && answers.shape !== value) { if (isMynsu(answers.style)) { delete answers.metal; delete answers.chainLength; delete answers.carat; } delete answers.style; delete answers.birthMonth; }
-      if (key === "style" && value !== "birthstone-bar" && value !== "name-birthstone") delete answers.birthMonth;
+      if (key === "style" && value !== "birthstone-bar" && value !== "name-birthstone" && !(charmOf(value) || {}).month) delete answers.birthMonth;
+      if (key === "style" && answers.style !== value) delete answers.variant;
       if (key === "style" && (value === "name-birthstone" || value === "two-initial-disc")) answers.chainStyle = "cable";
       if (key === "style" && value === "two-initial-disc") answers.font = "font-7";
       if (key === "style" && isMynsu(value)) { answers.metal = MYNSU.pieces[value].metal; answers.chainStyle = "cable"; answers.chainLength = "16"; if (!MYNSU.pieces[value].carats) delete answers.carat; }
@@ -593,7 +619,10 @@ function start() {
   var wantPiece = new URLSearchParams(location.search).get("piece");
   var unavailablePiece = pausedGem({ style: wantPiece });
   if (unavailablePiece) { saved = null; answers = {}; startInBuilder = true; }
-  if (startInBuilder && isMynsu(wantPiece)) {
+  if (startInBuilder && isCharm(wantPiece)) {
+    answers = { shape: "charm", style: wantPiece };
+    wantPiece = charmOf(wantPiece).month ? "birthMonth" : charmOf(wantPiece).variants ? "variant" : "metal";
+  } else if (startInBuilder && isMynsu(wantPiece)) {
     answers = { shape: "moissanite", style: wantPiece, metal: MYNSU.pieces[wantPiece].metal, chainStyle: "cable", chainLength: "16" };
     if (!MYNSU.pieces[wantPiece].carats) wantPiece = "review"; else wantPiece = "carat";
   } else wantPiece = unavailablePiece ? "shape" : "";
