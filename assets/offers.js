@@ -377,6 +377,108 @@
 
   /* ---------- cart page rendering ---------- */
   var itemsBox;
+  // A last-piece confirmation is a one-time, inline choice per tab session.
+  // Keep/undo never creates a second item or persists a new copy of engraving data.
+  var retention = { pending: null, kept: "", undo: null, asked: false };
+  var RETENTION_KEY = "lirunelle_last_piece_prompt_v1";
+  try { retention.asked = sessionStorage.getItem(RETENTION_KEY) === "1"; } catch (_) {}
+  function lastLine(c) { return c.engraved === 1 && c.lines.length === 1 && c.lines[0].qty === 1 ? c.lines[0] : null; }
+  function canRestore(line) { return !!line && (!mynsuPiece(line.options.style) || (P.mynsuOn && P.mynsuOn())); }
+  function quoteCompanion(c, style) {
+    var line = lastLine(c);
+    if (!line || !P.saleVerified || !useServer() || !linePrice(line.options) || ["name-necklace", "two-initial-disc"].indexOf(style) < 0) return null;
+    var o = line.options, metal = ["gold-plated","rose-gold-plated","silver-plated","sterling-silver"].indexOf(o.metal) >= 0 ? o.metal : "gold-plated";
+    var chain = style === "two-initial-disc" ? "cable" : (["cable","box","figaro","paperclip"].indexOf(o.chainStyle) >= 0 ? o.chainStyle : "cable");
+    var next = {style:style,metal:metal,chainStyle:chain,chainLength:o.chainLength, name:"",font:style === "two-initial-disc" ? "font-7" : "font-2"};
+    var regular = Math.round(linePrice(next)*100);
+    if (!regular) return null;
+    var pair = cartDeal({lines:[line,{qty:1,options:next}]});
+    var firstRegular = Math.round(linePrice(o)*100);
+    var metalNames = {"gold-plated":"Gold plated","rose-gold-plated":"Rose gold plated","silver-plated":"Silver plated","sterling-silver":"925 sterling silver"};
+    var bothEligible = dealLine(line) && dealLine({options:next});
+    var first = Math.round(P.discountUnit(firstRegular/100, P.discountPercent(o.style,pair.code,o.metal,o.chainStyle))*100);
+    var second = Math.round(P.discountUnit(regular/100, P.discountPercent(style,pair.code,metal,chain))*100);
+    // The authoritative cart calculation already excludes fixed-price pieces.
+    if (first + second !== pair.amountCents) return null;
+    return {style:style,metal:metalNames[metal],chain:chain,first:first,second:second,total:pair.amountCents,save:pair.save,code:pair.code,kind:pair.kind,bothEligible:bothEligible,initials:style==="two-initial-disc" || o.style==="two-initial-disc",gem:!!mynsuPiece(o.style)};
+  }
+  function retentionOffer(c) {
+    var line = lastLine(c);
+    if (!line || retention.kept !== optionKey(line.options)) return "";
+    var html = '<h3 tabindex="-1" data-retention-focus>Make it a pair</h3><p class="small">One for you, one for someone special. Choose their own name or initials.</p>';
+    ["name-necklace","two-initial-disc"].forEach(function(style) {
+      var label = style === "name-necklace" ? "Another name necklace" : "Intertwined initials disc";
+      var q = quoteCompanion(c,style);
+      html += '<div class="retention-choice"><strong>' + label + '</strong>';
+      if (q) {
+        html += '<span class="small muted">Example: ' + esc(q.metal) + ' · ' + esc(q.chain) + ' chain</span>' +
+          '<p class="retention-price">' + money(q.total/100) + ' for both <span class="small muted">(' + money(q.first/100) + ' + ' + money(q.second/100) + ')</span></p>';
+        if (q.kind === "multi" && q.bothEligible) html += '<p class="small">15% off both eligible pieces · Save ' + money(q.save) + ' vs regular prices.</p>';
+        else if (q.kind === "automatic" || q.kind === "typed") html += '<p class="small">Your best current offer is included on eligible pieces; no extra couples discount.</p>';
+        else html += '<p class="small">No pair discount on this combination.</p>';
+        if (q.initials || q.gem) html += '<p class="small muted">Fixed-price initials and ready-to-ship moissanite are excluded from promotions.</p>';
+      } else html += '<p class="small muted">Final price shown after choosing your options.</p>';
+      html += '<a class="retention-design" href="product-engraved.html?style=' + style + '">Design the second piece</a></div>';
+    });
+    return html + '<p class="small muted">Example totals use the options shown; choosing a different metal or chain changes the total. One offer per order. <button class="promo-skip" type="button" data-retention-action="dismiss">Dismiss</button></p>';
+  }
+  function renderRetention(c) {
+    var box = document.querySelector("[data-cart-retention]");
+    if (!box) return;
+    var line = lastLine(c), html = "", mode = "";
+    if (retention.pending && (!line || optionKey(line.options) !== retention.pending.key)) retention.pending = null;
+    if (retention.undo && c.engraved) retention.undo = null;
+    if (retention.pending) {
+      mode = "confirm";
+      html = '<h3 tabindex="-1" data-retention-focus>Remove your last piece?</h3><p class="small">You can keep your personalized selection or remove it.</p><div class="retention-actions"><button type="button" class="btn" data-retention-action="remove">Remove</button><button type="button" class="btn" data-retention-action="keep">Keep it</button></div>';
+    } else if (retention.undo && !c.engraved && canRestore(retention.undo)) {
+      mode = "undo";
+      html = '<p class="small" role="status">Your piece was removed.</p><button type="button" class="btn" data-retention-action="undo" data-retention-focus>Undo removal</button><button type="button" class="promo-skip" data-retention-action="dismiss">Dismiss</button>';
+    } else if (line && retention.kept === optionKey(line.options)) {
+      mode = "offer"; html = retentionOffer(c);
+    }
+    // Do not destroy a focused button on a routine pricing refresh.
+    if (box.getAttribute("data-retention-mode") !== mode || box.innerHTML !== html) { box.innerHTML = html; box.setAttribute("data-retention-mode", mode); }
+    box.hidden = !mode;
+  }
+  function focusRetention(selector) {
+    var target = document.querySelector(selector || "[data-cart-retention] [data-retention-focus]");
+    if (target && target.focus) target.focus();
+  }
+  function rememberCart(c) {
+    c.lines = c.lines.filter(function (line) { return line.qty > 0; });
+    c.engraved = c.lines.reduce(function (n, line) { return n + line.qty; }, 0);
+    save(CART,c); maybeStartBogo(c); renderAll(); updateCartCount();
+  }
+  function removeLast(c) {
+    var line = lastLine(c);
+    if (!line) return false;
+    retention.undo = {qty:1,options:line.options}; retention.pending = null; retention.kept = "";
+    c.lines = []; rememberCart(c); focusRetention(); return true;
+  }
+  function requestLastRemoval(c, from) {
+    var line = lastLine(c);
+    if (!line) return false;
+    if (retention.pending) { focusRetention(); return true; }
+    if (retention.asked) return removeLast(c);
+    retention.asked = true;
+    try { sessionStorage.setItem(RETENTION_KEY,"1"); } catch (_) {}
+    retention.pending = {key:optionKey(line.options),from:from};
+    retention.kept = ""; renderRetention(c); focusRetention(); return true;
+  }
+  function retentionAction(action,c) {
+    var pending = retention.pending, line = lastLine(c);
+    if (action === "remove" && pending && line && optionKey(line.options) === pending.key) { removeLast(c); return; }
+    if ((action === "keep" || action === "escape") && pending) {
+      retention.pending = null; retention.kept = action === "keep" && line && optionKey(line.options) === pending.key ? pending.key : "";
+      renderRetention(c); if (retention.kept) focusRetention(); else focusRetention(pending.from); return;
+    }
+    if (action === "undo" && retention.undo && !c.engraved && canRestore(retention.undo)) {
+      var restored = retention.undo; retention.undo = null; c.lines = [restored]; retention.kept = optionKey(restored.options);
+      rememberCart(c); focusRetention(); return;
+    }
+    if (action === "dismiss") { retention.pending = null; retention.kept = ""; retention.undo = null; renderRetention(c); focusRetention(c.engraved ? "[data-remove-line]" : ".cart-items .link-line"); }
+  }
   function renderItems() {
     if (!itemsBox) return;
     var c = cart();
@@ -435,6 +537,7 @@
       slot.querySelector("[data-cart-offers]").innerHTML = "";
       var main = document.querySelector("[data-checkout-main]"), note = document.querySelector("[data-checkout-note]");
       if (main) main.hidden = true;
+      var ups = document.querySelector("[data-cart-upsells]"); if (ups) ups.innerHTML = "";
       if (note) { note.textContent = P.saleHealthFailed ? "Could not verify pricing. " : "Checking the price with our checkout server…";
         if (P.saleHealthFailed && window.LirunelleSale && window.LirunelleSale.retry) { var retry=document.createElement("button"); retry.type="button"; retry.className="btn"; retry.textContent="Retry pricing"; retry.addEventListener("click",function(){window.LirunelleSale.retry();}); note.appendChild(retry); }
       }
@@ -532,19 +635,15 @@
   function renderUpsells(r) {
     var box = document.querySelector("[data-cart-upsells]");
     if (!box) return;
-    var html = [];
-    // Multi-buy: only when a tier applies, or the cart is exactly one item short of the next tier.
-    if (C.multiBuy.enabled && r.qty > 0) {
-      if (r.bundleType === "multi" && r.bundleSave > 0) {
-        // already shown as the applied discount; nothing more to say
-      } else {
-        var next = C.multiBuy.tiers.filter(function (t) { return r.qty < t.qty; })[0];
-        if (next && next.qty - r.qty === 1 && r.bundleType !== "bogo") {
-          html.push('<p class="moment moment-multi">Add one more piece to save ' + next.percent + '%.</p>');
-        }
-      }
-    }
-    box.innerHTML = html.join("");
+    box.innerHTML = "";
+    // The explicit retention panel handles the one-piece offer; never make
+    // a generic extra-discount claim while a stronger current offer wins.
+    if (!C.multiBuy.enabled || !P.saleVerified || !useServer()) return;
+    var eligible = r.c.lines.filter(dealLine);
+    var count = eligible.reduce(function(n,l){return n+l.qty;},0);
+    if (count !== 2 || cartDeal(r.c).kind !== "multi") return;
+    var quote = cartDeal({lines:r.c.lines.concat([{qty:1,options:eligible[0].options}])});
+    if (quote.code === "MULTI20") box.innerHTML = '<p class="moment moment-multi">Add one more eligible personalized piece for 20% off eligible pieces.</p>';
   }
 
   /* ---------- product pages: one relevant offer moment each ---------- */
@@ -556,7 +655,7 @@
     if (up) up.innerHTML = "";
   }
 
-  function renderAll() { renderItems(); renderSummary(); }
+  function renderAll() { renderItems(); renderSummary(); renderRetention(cart()); }
 
   function init() {
     renderProductExtras();
@@ -574,14 +673,20 @@
       mountPromoHint();
       renderAll();
       window.addEventListener("lirunelle:pricing-verified", renderAll);
+      document.addEventListener("keydown", function(e) {
+        if (e.key === "Escape" && retention.pending && e.target.closest("[data-cart-retention]")) { e.preventDefault(); retentionAction("escape",cart()); }
+      });
       document.addEventListener("click", function (e) {
         var c = cart(), changed = false;
+        var act = e.target.closest("[data-retention-action]");
+        if (act) { retentionAction(act.getAttribute("data-retention-action"),c); return; }
         var q = e.target.closest("[data-line]");
         if (q) {
           var idx = parseInt(q.getAttribute("data-line"), 10);
           var line = c.lines[idx];
           if (line) {
             var next = line.qty + parseInt(q.getAttribute("data-d"), 10);
+            if (next <= 0 && requestLastRemoval(c,'[data-line="' + idx + '"][data-d="-1"]')) return;
             var others = c.engraved - line.qty;
             line.qty = Math.max(0, Math.min(9 - others, next));
             changed = true;
@@ -590,7 +695,10 @@
         var rm = e.target.closest("[data-remove-line]");
         if (rm) {
           var ri = parseInt(rm.getAttribute("data-remove-line"), 10);
-          if (c.lines[ri]) { c.lines.splice(ri, 1); changed = true; }
+          if (c.lines[ri]) {
+            if (requestLastRemoval(c,'[data-remove-line="' + ri + '"]')) return;
+            c.lines.splice(ri, 1); changed = true;
+          }
         }
         var ad = e.target.closest("[data-add]");
         if (ad) {
@@ -603,9 +711,8 @@
         if (e.target.closest("[data-gift-add]")) { c.gift = true; changed = true; }
         if (e.target.closest("[data-gift-remove]")) { c.gift = false; changed = true; }
         if (changed) {
-          c.lines = c.lines.filter(function (line) { return line.qty > 0; });
-          c.engraved = c.lines.reduce(function (n, line) { return n + line.qty; }, 0);
-          save(CART, c); maybeStartBogo(c); renderAll(); updateCartCount();
+          retention.pending = null; retention.kept = ""; retention.undo = null;
+          rememberCart(c);
         }
       });
     }

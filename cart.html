@@ -24,7 +24,7 @@
 <meta name="twitter:image" content="https://lirunelle.com/assets/og-image.jpg">
 <link rel="stylesheet" href="assets/styles.css">
 <script src="assets/themes.js"></script>
-<link rel="stylesheet" href="assets/promo.css">
+<link rel="stylesheet" href="assets/promo.css?v=retention1">
 <link rel="stylesheet" href="assets/maison.css?v=soft9">
 <link rel="stylesheet" href="assets/sale-prices.css?v=7-hero-countdown">
 <link rel="stylesheet" href="assets/delivery-estimate.css?v=1">
@@ -35,7 +35,7 @@
 <script src="assets/sale-prices.js?v=2027-flash-v6-mynsu1"></script>
 <script src="assets/promo-config.js?v=4"></script>
 <script src="assets/promo.js?v=2"></script>
-<script src="assets/offers.js?v=2027-flash-v6-mynsu1"></script>
+<script src="assets/offers.js?v=2027-v6-retention1"></script>
 <link rel="stylesheet" href="/assets/help-chat.css?v=2">
 </head>
 <body>
@@ -63,7 +63,8 @@
   <div class="page-head"><p class="eyebrow">Your selection</p><h1>Cart</h1></div>
   <div class="cart" style="padding-top:0">
     <div class="cart-items" style="display:grid;gap:0">
-      <div class="cart-item"></div>
+      <div data-cart-lines><div class="cart-item"></div></div>
+      <section class="cart-retention" data-cart-retention aria-label="Cart selection and matching pieces" hidden></section>
     </div>
     <aside class="summary" data-cart-offer>
       <h2>Order summary</h2>
