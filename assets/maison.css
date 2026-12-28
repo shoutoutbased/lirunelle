@@ -710,3 +710,46 @@ body.section-men .viewer-stage{background:#fff}
 .promo-box [data-promo-msg]{margin:.45rem 0 0}
 .promo-hint{margin:.6rem 0 0;text-align:center}
 .collection-note{margin:.4rem 0 1rem;color:var(--muted);font-size:.95rem}
+
+/* ---------- Modern, readable type and store basics (Dec 28) ----------
+   Headings move from the thin Bodoni display face to Jost, a clean
+   geometric sans already served from assets/fonts. Engraving fonts in the
+   3D preview are separate and unchanged. */
+:root{ --serif:"Jost","Helvetica Neue",Arial,sans-serif; }
+body{font-size:17px;color:#1c1917}
+h1,h2,h3,.maker-title,.quote,.brand{font-family:var(--sans);font-weight:600;letter-spacing:-.025em;line-height:1.1}
+h1 .it,h2 .it,.quote .it,h1 em,h2 em{font-style:normal}
+h3{font-weight:600}
+.eyebrow,.hero-kicker,.countdown-title,.footer-grid h3,.announce,.section-rule{font-size:.8rem;letter-spacing:.06em;font-weight:500}
+.spec-table th,.spec-table td,.welcome-close{font-weight:400}
+.muted,.small,.product-desc{color:#4a443e}
+.choice-kicker{font-size:.85rem}
+
+/* Sale prices read as a real sale: bold sale price, clear % off badge */
+.sale-now{color:#9b1c1c;font-weight:700}
+.sale-badge{display:inline-block;margin-left:.45rem;padding:.12rem .5rem;border-radius:999px;background:#9b1c1c;color:#fff;font-size:.75rem;font-weight:600;letter-spacing:.02em;vertical-align:middle}
+.sale-regular s{color:#6b645d}
+
+/* Trust lines near the buy button */
+.trust-list{list-style:none;margin:1rem 0 1.4rem;padding:0;display:grid;gap:.45rem;font-size:.95rem;color:#3f3a36}
+.trust-list li{display:flex;gap:.55rem;align-items:flex-start}
+.trust-list li::before{content:"";flex:0 0 1.1rem;height:1.1rem;margin-top:.2rem;border-radius:50%;background:#1c1917 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/70% no-repeat}
+
+/* Home: trust row and shop-by-style tiles under the 3D hero */
+.store-basics{padding:1.2rem 0 2.6rem}
+.store-basics .trust-list{grid-template-columns:1fr;max-width:34rem;margin:0 auto 2.2rem}
+@media (min-width:760px){.store-basics .trust-list{grid-template-columns:1fr 1fr;max-width:44rem}}
+.shop-styles h2{text-align:center;font-size:clamp(1.7rem,6vw,2.4rem);margin-bottom:1.2rem}
+.shop-grid{display:grid;grid-template-columns:1fr 1fr;gap:.9rem}
+@media (min-width:900px){.shop-grid{grid-template-columns:repeat(4,1fr)}}
+.shop-tile{display:block;background:#fff;border-radius:22px;overflow:hidden;box-shadow:0 8px 22px rgba(48,38,28,.06)}
+.shop-tile img{display:block;width:100%;aspect-ratio:1/1;object-fit:cover}
+.shop-tile span{display:block;padding:.7rem .9rem 0;font-weight:600}
+.shop-tile .tile-price{padding:.2rem .9rem .9rem;font-size:.9rem;font-weight:400}
+.shop-tile .sale-regular{display:block;font-size:.8rem}
+.shop-all{text-align:center;margin-top:1.4rem}
+.gift-line{text-align:center;margin:1.6rem auto 0;max-width:34rem;color:#3f3a36}
+
+/* 3D fallback note sits on a soft pill so it never runs over the picture */
+.viewer-failed .viewer-hint{background:rgba(255,253,251,.92);border-radius:999px;padding:.35rem .8rem;left:50%;right:auto;transform:translateX(-50%);width:max-content;max-width:calc(100% - 2rem)}
+.viewer-failed .viewer-fallback{padding:4%;object-fit:contain;border-radius:24px}

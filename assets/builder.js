@@ -1,7 +1,7 @@
 /* The home page necklace builder: one question leads to the next, and the
    3D necklace changes with every answer. Nothing is chosen for the shopper;
    until a question is answered the necklace simply shows an example. */
-import { createStage, ensureFont, showFallback, FONT_NUMBERS, LENGTH_FALL } from "./necklace-3d.js?v=11-stones";
+import { createStage, ensureFont, showFallback, FONT_NUMBERS, LENGTH_FALL } from "./necklace-3d.js?v=12-stones";
 
 var maker = document.querySelector("[data-maker]");
 if (maker) start();
@@ -34,8 +34,7 @@ function start() {
       { value: "heart", label: "From both sides", note: "Sits still against the skin" },
       { value: "heart-pendant", label: "From one ring", note: "Swings freely" }] }
   };
-  /* MYNSU moissanite pieces: shown only while previewing, until they have
-     real partner prices (see PRICING.mynsu). */
+  /* Ready-to-ship collection, not personalized. */
   var MYNSU = (pricing.mynsuOn && pricing.mynsuOn()) ? (pricing.mynsu || { pieces: {} }) : null;
   if (MYNSU) SHAPES.moissanite = { label: "Moissanite", noun: "necklace", cover: "moissanite", ask: "Which moissanite necklace?", kinds: [
     { value: "mynsu-truelove", label: "Truelove", note: "A heart-cut stone in six prongs" },
@@ -46,7 +45,7 @@ function start() {
     { value: "mynsu-romantic-token", label: "Romantic Token", note: "One round stone, 1, 2 or 3 ct equivalent" }] };
   function isMynsu(style) { return !!(MYNSU && pricing.isMynsu && pricing.isMynsu(style)); }
   function pausedGem(a) { return !MYNSU && !!(a && (a.shape === "moissanite" || (pricing.isMynsu && pricing.isMynsu(a.style)))); }
-  var CARATS = [["1", "1 ct equivalent", "Approx. 6.5 mm stone"], ["2", "2 ct equivalent", "Approx. 8 mm stone"], ["3", "3 ct equivalent", "Approx. 9 mm stone"]];
+  var CARATS = [["1", "1 ct equivalent", ""], ["2", "2 ct equivalent", "Reference photo"], ["3", "3 ct equivalent", ""]];
   var NOUN = { "rectangle-pendant": "rectangle", "coin-pendant": "coin", "disc": "disc", "hebrew-name": "name necklace", "name-necklace": "name necklace", "name-birthstone": "name necklace" };
   var HEBREW_DEMO = "\u05e9\u05d9\u05e8\u05d4";
   var METALS = [["gold-plated", "Gold plated", "gold"], ["rose-gold-plated", "Rose gold plated", "rose"], ["silver-plated", "Silver plated", "silver"], ["sterling-silver", "925 sterling silver", "sterling"]];
@@ -62,15 +61,17 @@ function start() {
      the piece: its letter limit and, for Hebrew, the Hebrew spelling. */
   function path() {
     /* a moissanite piece is made one way: only its stone size (where MYNSU
-       offers a choice) and the gift note are asked */
-    if (isMynsu(answers.style)) return ["shape", "style"].concat(MYNSU.pieces[answers.style].carats ? ["carat"] : []).concat(["giftMessage", "review"]);
+       offers a choice) is asked */
+    if (isMynsu(answers.style)) return ["shape", "style"].concat(MYNSU.pieces[answers.style].carats ? ["carat"] : []).concat(["review"]);
     var list = ["shape", "style", "name"];
     if (answers.style === "two-initial-disc") return list.concat(["metal", "chainLength", "giftMessage", "review"]);
+    if (answers.style === "hebrew-name") return list.concat(["metal", "chainStyle", "chainLength", "giftMessage", "review"]);
+    /* the font comes straight after the name, everywhere (Joshua, Dec 28) */
+    list.push("font");
     if (answers.style === "birthstone-bar" || answers.style === "name-birthstone") list.push("birthMonth");
     /* comes on a cable chain only */
-    if (answers.style === "name-birthstone") return list.concat(["metal", "font", "chainLength", "giftMessage", "review"]);
-    if (answers.style === "hebrew-name") return list.concat(["metal", "chainStyle", "chainLength", "giftMessage", "review"]);
-    return list.concat(["metal", "font", "chainStyle", "chainLength", "giftMessage", "review"]);
+    if (answers.style === "name-birthstone") return list.concat(["metal", "chainLength", "giftMessage", "review"]);
+    return list.concat(["metal", "chainStyle", "chainLength", "giftMessage", "review"]);
   }
   /* a font only stays chosen if Jeweliful makes this piece in it */
   function keepAllowedFont() {
@@ -177,6 +178,8 @@ function start() {
   }
   function drawLook(flourish) {
     var l = lookNow();
+    if (isMynsu(l.style)) { stageBox.style.display = "none"; return; }
+    stageBox.style.display = "";
     if (stage) stage.set(l, flourish);
     else showFallback(stageBox, l.style);
   }
@@ -381,7 +384,7 @@ function start() {
       ["style", "birthMonth", "metal", "name", "firstInitial", "secondInitial", "font", "chainStyle", "chainLength", "giftMessage", "carat"].forEach(function (k) {
         var input = maker.querySelector('[data-option="' + k + '"]');
         if (!input) return;
-        if (gem) { input.value = k === "style" || k === "giftMessage" ? (answers[k] || "") : k === "carat" ? (MYNSU.pieces[answers.style].carats ? answers.carat || "2" : "") : k === "metal" ? MYNSU.pieces[answers.style].metal : k === "chainStyle" ? "cable" : k === "chainLength" ? "16" : ""; return; }
+        if (gem) { input.value = k === "style" ? (answers[k] || "") : k === "carat" ? (MYNSU.pieces[answers.style].carats ? answers.carat || "2" : "") : k === "metal" ? MYNSU.pieces[answers.style].metal : k === "chainStyle" ? "cable" : k === "chainLength" ? "16" : ""; return; }
         if (answers.style === "two-initial-disc") { input.value = k === "name" ? answers.firstInitial + answers.secondInitial : k === "font" ? "font-7" : k === "chainStyle" ? "cable" : k === "birthMonth" || k === "carat" ? "" : (answers[k] || ""); return; }
         input.value = k === "firstInitial" || k === "secondInitial" ? "" : k === "birthMonth" && answers.style !== "birthstone-bar" && answers.style !== "name-birthstone" ? "" : k === "carat" ? "" : (answers[k] || "");
       });
@@ -389,15 +392,16 @@ function start() {
       var amount = pricing.priceFor ? pricing.priceFor(answers.style, answers.metal, answers.chainStyle, answers.carat) : pricing.products.engraved.price;
       var price = el("p", "maker-price", "$" + amount);
       /* Display the same authoritative introductory price, if active. */
-      if (window.LirunelleSale) price.innerHTML = window.LirunelleSale.priceLabel(amount, false, true, answers.style);
+      if (window.LirunelleSale) price.innerHTML = window.LirunelleSale.priceLabel(amount, false, true, answers.style, answers.metal, answers.chainStyle);
       buy.appendChild(price);
       buy.appendChild(el("p", "maker-ship", "Free US shipping"));
       if (gem) {
         buy.appendChild(el("p", "maker-ship", MYNSU.shipping));
         buy.appendChild(el("p", "maker-ship", "Ready-to-ship lab-created moissanite (not diamond); GRA certificate for the main stone, not accent stones."));
-        buy.appendChild(el("p", "maker-ship", "Adjustable chain, 16 to 17.7 inches. No name, font or chain customization."));
+        buy.appendChild(el("p", "maker-ship", MYNSU.pieces[answers.style].metalLabel + ". Fixed design; no engraving or chain customization. Ships separately in unbranded packaging. Excluded from promotions."));
+        var photo = el("img", "pick-art"); photo.src = "assets/styled/" + answers.style + ".jpg"; photo.alt = MYNSU.pieces[answers.style].name + (answers.style === "mynsu-romantic-token" ? ", 2 ct equivalent reference" : " supplier photograph"); photo.width=600; photo.height=600; photo.style.cssText="width:100%;height:auto;max-width:360px;display:block;margin:1rem auto"; buy.prepend(photo);
         if (answers.style === "mynsu-romantic-token") {
-          buy.appendChild(el("p", "maker-ship", "Collection photo shows the 2 ct equivalent reference; actual stone size varies by your selection. The 3D preview is illustrative."));
+          buy.appendChild(el("p", "maker-ship", "Photo shows the 2 ct equivalent reference; actual stone size varies by selection. Adjustable chain: 16–17.7 inches."));
         }
       } else {
         var delivery = el("div", "delivery-estimate", "Estimated US delivery: 7–12 business days from order. Arrival is not guaranteed.");
@@ -407,7 +411,7 @@ function start() {
       }
       var vd = (pricing.mynsu || {}).valentine || {}, now = Date.now();
       if (gem && vd.end && now < Date.parse(vd.end)) {
-        buy.appendChild(el("p", "maker-ship", now < Date.parse(vd.until) ? vd.before : vd.after));
+        buy.appendChild(el("p", "maker-ship", "Seasonal customs and carrier timing may vary. No guaranteed Valentine’s Day delivery."));
       }
       var add = el("button", "btn btn-primary", "Add to cart"); add.type = "button"; add.setAttribute("data-add-to-cart", "engraved");
       buy.appendChild(add);
@@ -591,7 +595,7 @@ function start() {
   if (unavailablePiece) { saved = null; answers = {}; startInBuilder = true; }
   if (startInBuilder && isMynsu(wantPiece)) {
     answers = { shape: "moissanite", style: wantPiece, metal: MYNSU.pieces[wantPiece].metal, chainStyle: "cable", chainLength: "16" };
-    if (!MYNSU.pieces[wantPiece].carats) wantPiece = "giftMessage"; else wantPiece = "carat";
+    if (!MYNSU.pieces[wantPiece].carats) wantPiece = "review"; else wantPiece = "carat";
   } else wantPiece = unavailablePiece ? "shape" : "";
   if (startInBuilder) step = wantPiece || "shape";
   ensureFont(lookNow().font).then(function () {

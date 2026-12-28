@@ -1,7 +1,8 @@
 /* ============================================================
    PRICING CONFIG. Change values here only.
-   New regular prices start Jan 4, 2027. Until then the GIFT25 introductory
-   offer would apply automatically until the synchronized proposed cutoff Jan 4 at 05:00 UTC (midnight ET). Release date/cutoff must be approved together before deploying.
+   Current regular prices are unchanged. The dated flash is automatic only
+   within its shared UTC window. The separate manually entered code never
+   auto-applies or starts a countdown. Release Worker and storefront together.
    Checkout Worker holds the same version and price table. Change together.
    ============================================================ */
 window.PRICING = {
@@ -9,17 +10,17 @@ window.PRICING = {
   statusLabel: "",
   currency: "USD",
   products: {
-    engraved: { name: "Personalized Engraved Necklace", price: 90 }
+    engraved: { name: "Personalized Engraved Necklace", price: 103 }
   },
   /* Old tier prices, kept only for the gift card and older code paths. */
   tiers: {
-    plated:        { label: "Gold, rose gold or silver plated", price: 90 },
-    platedStone:   { label: "Plated, with birthstone", price: 98 },
-    sterling:      { label: "925 sterling silver", price: 110 },
-    sterlingStone: { label: "925 sterling silver, with birthstone", price: 118 }
+    plated:        { label: "Gold, rose gold or silver plated", price: 103 },
+    platedStone:   { label: "Plated, with birthstone", price: 111 },
+    sterling:      { label: "925 sterling silver", price: 123 },
+    sterlingStone: { label: "925 sterling silver, with birthstone", price: 131 }
   },
   /* Extra for chains that cost more at Jeweliful (+$10 there). Keychains have no chain. */
-  chainExtra: { figaro: 16, paperclip: 16 },
+  chainExtra: { figaro: 21, paperclip: 21 },
   /* The fonts Jeweliful offers for each piece, by catalog number, read from
      each product's own page in Jeweliful's catalog (Dec 24, 2026). A piece
      shows only these, and the checkout server refuses any other.
@@ -43,25 +44,30 @@ window.PRICING = {
       "coin-keychain": [], "vertical-bar-keychain": [], "rectangle-keychain": [], "heart-keychain": []
     };
   })(),
-  /* Each style's price: [plated, 925 sterling]. null = not made in sterling. */
+  /* Each style's price: [plated, 925 sterling]. null = not made in sterling.
+     Raised $13 on Dec 26, 2026 at Josh's word ("raise the prices so
+     everything with 50% off is at least 20"): at 50% off (40% for keychains)
+     every piece, chain and metal still keeps $20 after Jeweliful's cost, $6
+     shipping and Stripe's 2.9% + 30c. The intertwined initials disc keeps its
+     launch price (no discounts apply to it). */
   stylePrices: {
-    "coin-keychain":         [58, null],
-    "vertical-bar-keychain": [60, null],
-    "rectangle-keychain":    [62, null],
-    "heart-keychain":        [64, null],
-    "coin-pendant":          [79, 99],
-    "vertical-bar-pendant":  [82, 102],
-    "disc":                  [84, 104],
-    "rectangle-pendant":     [86, 106],
-    "square":                [86, 106],
-    "vertical-bar":          [88, 108],
-    "heart-pendant":         [89, 109],
-    "horizontal-bar":        [90, 110],
-    "heart":                 [92, 112],
-    "name-necklace":         [94, 114],
-    "hebrew-name":           [96, 116],
-    "birthstone-bar":        [98, 118],
-    "name-birthstone":       [102, 122],
+    "coin-keychain":         [71, null],
+    "vertical-bar-keychain": [73, null],
+    "rectangle-keychain":    [75, null],
+    "heart-keychain":        [77, null],
+    "coin-pendant":          [92, 112],
+    "vertical-bar-pendant":  [95, 115],
+    "disc":                  [97, 117],
+    "rectangle-pendant":     [99, 119],
+    "square":                [99, 119],
+    "vertical-bar":          [101, 121],
+    "heart-pendant":         [102, 122],
+    "horizontal-bar":        [103, 123],
+    "heart":                 [105, 125],
+    "name-necklace":         [107, 127],
+    "hebrew-name":           [109, 129],
+    "birthstone-bar":        [111, 131],
+    "name-birthstone":       [115, 135],
     "two-initial-disc":       [43, 53]
   },
   stoneStyles: ["birthstone-bar", "name-birthstone"],
@@ -78,13 +84,13 @@ window.PRICING = {
     orderEmail: "josh@launchharbor.co",   /* Josh chose this as the business email, Dec 24 */
     /* Site-issued pricing rules. The Worker bakes the exact verified line prices;
        no Stripe coupon is needed, and the code is valid only on this storefront. */
-    pricingVersion: "2027-flash-v4",
-    flashStartsAt: "2026-12-26T09:45:00.000Z", // Fixed, matching checkout Worker UTC start; never automatically reset.
+    pricingVersion: "2027-flash-v6",
+    flashStartsAt: "2026-12-27T17:05:00.000Z", // Fixed, matching checkout Worker UTC start; never automatically reset.
     introEndsAt: "2027-01-04T05:00:00.000Z",
-    automaticSaleCode: "GIFT25",
+    automaticSaleCode: "FLASH50",
     promoCodes: {
-      GIFT25: { percent: 25, min: 0, intro: true },
-      FLASH50: { percent: 50, keychainPercent: 40, min: 0, intro: true },
+      GIFT25: { percent: 25, min: 0, manual: true },
+      FLASH50: { percent: 50, keychainPercent: 40, premiumSterlingPercent: 35, min: 0, intro: true },
       MULTI15: { percent: 15, min: 0, auto: true },
       MULTI20: { percent: 20, min: 0, auto: true }
     },
@@ -143,32 +149,20 @@ window.PRICING.hasSterling = function (style) {
 /* The fonts a piece may use. Unlisted pieces get none. */
 window.PRICING.fontsFor = function (style) { return (window.PRICING.styleFonts || {})[style] || []; };
 
-/* ============================================================
-   MYNSU MOISSANITE PIECES (draft, Dec 25, 2026)
-   Six 925 sterling silver pendants set with moissanite, made and shipped
-   by MYNSU (partner dropshipping). On sale from Dec 25 at Josh's word
-   ("go live with whatever we can go live with"). Aden at MYNSU confirmed
-   on Dec 25 that all six are in stock and there's no minimum advertised
-   price. While live is false there is no public URL preview or purchase bypass.
-   - Regular prices are set conservatively pending verified actual partner cost.
-   - Each piece is made in one metal on an adjustable 16-17.7 in chain, so
-     the site offers no metal, chain, name or font choice. Romantic Token
-     is the only piece with a choice: its stone size.
-   - GIFT25 applies during the introductory period. Multi-buy excludes these pieces.
-   The checkout server (checkout-server/worker.js) holds the same table.
-   ============================================================ */
+/* Ready-to-ship moissanite, fixed prices; all promos excluded. */
 window.PRICING.mynsu = {
-  live: false,
+  live: true,
+  capability: "mynsu-live-v1",
   /* Suggested seasonal order-by date; holiday and transit delays can still occur. */
-  valentine: { until: "2027-01-25T05:00:00Z", end: "2027-02-15T05:00:00Z", before: "For the best chance of Valentine’s Day delivery, order by January 24. Arrival is not guaranteed.", after: "New orders may arrive after Valentine’s Day." },
-  shipping: "Estimated US delivery: 10–15 business days from order. Holidays and customs can add time.",
+  valentine: { until: "2027-01-25T05:00:00Z", end: "2027-02-15T05:00:00Z", before: "Order by January 24 for the best chance of Valentine’s Day delivery.", after: "New orders may arrive after Valentine’s Day." },
+  shipping: "Estimated US delivery: 7–11 business days from order (2–3 for dispatch, 5–8 in transit from China). Customs and holidays may add time.",
   pieces: {
-    "mynsu-truelove":       { sku: "10464", name: "Truelove heart-cut necklace", metal: "sterling-silver", metalLabel: "925 sterling silver", price: 198 },
-    "mynsu-inseparabile":   { sku: "11947", name: "Inseparabile double heart necklace", metal: "sterling-silver", metalLabel: "925 sterling silver", price: 218 },
-    "mynsu-endear":         { sku: "10461", name: "Endear open heart necklace", metal: "sterling-silver", metalLabel: "925 sterling silver", price: 188 },
-    "mynsu-heaven":         { sku: "11961", name: "Heaven winged heart necklace", metal: "gold-plated", metalLabel: "Gold-tone 925 sterling silver", price: 208 },
-    "mynsu-lullaby":        { sku: "10463", name: "Lullaby moon and heart necklace", metal: "sterling-silver", metalLabel: "925 sterling silver", price: 228 },
-    "mynsu-romantic-token": { sku: "10027", name: "Romantic Token solitaire necklace", metal: "sterling-silver", metalLabel: "925 sterling silver", carats: {"1":118,"2":144,"3":198} }
+    "mynsu-truelove":       { sku: "10464", name: "Truelove heart-cut necklace", metal: "sterling-silver", metalLabel: "925 sterling silver", price: 99 },
+    "mynsu-inseparabile":   { sku: "11947", name: "Inseparabile double heart necklace", metal: "sterling-silver", metalLabel: "925 sterling silver", price: 109 },
+    "mynsu-endear":         { sku: "10461", name: "Endear open heart necklace", metal: "sterling-silver", metalLabel: "925 sterling silver", price: 94 },
+    "mynsu-heaven":         { sku: "11961", name: "Heaven winged heart necklace", metal: "gold-tone-sterling", metalLabel: "Gold-tone 925 sterling silver", price: 104 },
+    "mynsu-lullaby":        { sku: "10463", name: "Lullaby moon and heart necklace", metal: "sterling-silver", metalLabel: "925 sterling silver", price: 114 },
+    "mynsu-romantic-token": { sku: "10027", name: "Romantic Token solitaire necklace", metal: "sterling-silver", metalLabel: "925 sterling silver", carats: {"1":59,"2":72,"3":99} }
   }
 };
 (function (P) {
@@ -200,21 +194,20 @@ window.PRICING.mynsu = {
 window.PRICING.saleCodeAt = function (now) {
   var P = window.PRICING, t = now == null ? (P.saleClock ? P.saleClock() : Date.now()) : now;
   var start = Date.parse(P.checkout.flashStartsAt);
-  if (Number.isFinite(start) && t >= start) return t < start + 86400000 ? "FLASH50" : "";
-  return t < Date.parse(P.checkout.introEndsAt) ? "GIFT25" : "";
+  return Number.isFinite(start) && t >= start && t < start + 86400000 ? "FLASH50" : "";
 };
 window.PRICING.saleEndAt = function (now) {
   var P = window.PRICING, start = Date.parse(P.checkout.flashStartsAt), code = P.saleCodeAt(now);
-  return code === "FLASH50" ? start + 86400000 : code === "GIFT25" ? Math.min(Date.parse(P.checkout.introEndsAt), Number.isFinite(start) ? start : Infinity) : null;
+  return code === "FLASH50" ? start + 86400000 : null;
 };
 window.PRICING.introActive = function (now) { return !!window.PRICING.saleCodeAt(now); };
-window.PRICING.discountPercent = function (style, code) {
+window.PRICING.discountPercent = function (style, code, metal, chain) {
   var P = window.PRICING, rule = P.checkout.promoCodes[code];
-  if (!rule || style === "two-initial-disc") return 0;
-  if (code === "FLASH50") return String(style).indexOf("mynsu-") === 0 ? 0 : String(style).indexOf("keychain") >= 0 ? rule.keychainPercent : rule.percent;
+  if (!rule || style === "two-initial-disc" || String(style).indexOf("mynsu-") === 0) return 0;
+  if (code === "FLASH50") return String(style).indexOf("keychain") >= 0 ? rule.keychainPercent : metal === "sterling-silver" && (chain === "figaro" || chain === "paperclip") ? rule.premiumSterlingPercent : rule.percent;
   return rule.percent;
 };
 window.PRICING.saleText = function (code) {
-  return code === "FLASH50" ? "50% off selected necklaces and pendants, 40% off keychains" : code === "GIFT25" ? "25% off selected personalized jewelry" : "";
+  return code === "FLASH50" ? "35–50% off selected necklaces and pendants (35% for sterling Figaro or paperclip), 40% off keychains" : "";
 };
 window.PRICING.discountUnit = function (amount, percent) { return Math.round(Math.round(amount * 100) * (100 - percent) / 100) / 100; };

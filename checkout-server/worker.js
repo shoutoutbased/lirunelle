@@ -3,7 +3,7 @@
    together. Each style has its own price, held here on the server (never
    taken from the browser) and sent to Stripe as the line's amount. One
    discount at a time: the multi-buy discount (2 pieces 15%, 3 or more 20%,
-   engraved pieces only) or GIFT25 (all jewelry until the introductory cutoff),
+   engraved pieces only) or the limited flash and manually entered coupon (eligible pieces only),
    whichever saves more. Discount is applied to authoritative line prices.
 
    Settings (Worker > Settings > Variables and Secrets):
@@ -15,11 +15,11 @@ const ALLOWED_ORIGINS = [SITE, "https://www.lirunelle.com"];
 /* Each style's price in cents: [plated, 925 sterling]. null = not made in
    sterling. Keep in step with assets/pricing-config.js. */
 const STYLE_PRICES = {
-  "coin-keychain": [5800, null], "vertical-bar-keychain": [6000, null], "rectangle-keychain": [6200, null], "heart-keychain": [6400, null],
-  "coin-pendant": [7900, 9900], "vertical-bar-pendant": [8200, 10200], "disc": [8400, 10400], "rectangle-pendant": [8600, 10600],
-  "square": [8600, 10600], "vertical-bar": [8800, 10800], "heart-pendant": [8900, 10900], "horizontal-bar": [9000, 11000],
-  "heart": [9200, 11200], "name-necklace": [9400, 11400], "hebrew-name": [9600, 11600], "birthstone-bar": [9800, 11800],
-  "name-birthstone": [10200, 12200], "two-initial-disc": [4300, 5300]
+  "coin-keychain": [7100, null], "vertical-bar-keychain": [7300, null], "rectangle-keychain": [7500, null], "heart-keychain": [7700, null],
+  "coin-pendant": [9200, 11200], "vertical-bar-pendant": [9500, 11500], "disc": [9700, 11700], "rectangle-pendant": [9900, 11900],
+  "square": [9900, 11900], "vertical-bar": [10100, 12100], "heart-pendant": [10200, 12200], "horizontal-bar": [10300, 12300],
+  "heart": [10500, 12500], "name-necklace": [10700, 12700], "hebrew-name": [10900, 12900], "birthstone-bar": [11100, 13100],
+  "name-birthstone": [11500, 13500], "two-initial-disc": [4300, 5300]
 };
 const STYLE_NAMES = {
   "coin-keychain": "Coin keychain", "vertical-bar-keychain": "Vertical bar keychain", "rectangle-keychain": "Rectangle keychain",
@@ -28,19 +28,17 @@ const STYLE_NAMES = {
   "horizontal-bar": "Horizontal bar necklace", "heart": "Heart necklace", "name-necklace": "Name necklace", "hebrew-name": "Hebrew name necklace",
   "two-initial-disc": "Intertwined initials disc necklace", "birthstone-bar": "Bar with birthstone", "name-birthstone": "Name necklace with birthstone"
 };
-/* MYNSU moissanite pieces (draft, Dec 25, 2026). Each comes in one metal on
-   an adjustable chain, with no name. Romantic Token is priced by stone size.
-   Priced to keep money at a partner cost of half MYNSU's retail; keep in step with
-   PRICING.mynsu in assets/pricing-config.js. GIFT25 applies during intro; multi-buy excludes them. */
+/* Ready-to-ship moissanite; separate catalog capability, not discount-eligible. */
 const MYNSU = {
-  "mynsu-truelove": { sku: "10464", name: "Truelove heart-cut necklace", metal: "sterling-silver", cents: 19800 },
-  "mynsu-inseparabile": { sku: "11947", name: "Inseparabile double heart necklace", metal: "sterling-silver", cents: 21800 },
-  "mynsu-endear": { sku: "10461", name: "Endear open heart necklace", metal: "sterling-silver", cents: 18800 },
-  "mynsu-heaven": { sku: "11961", name: "Heaven winged heart necklace", metal: "gold-plated", cents: 20800 },
-  "mynsu-lullaby": { sku: "10463", name: "Lullaby moon and heart necklace", metal: "sterling-silver", cents: 22800 },
-  "mynsu-romantic-token": { sku: "10027", name: "Romantic Token solitaire necklace", metal: "sterling-silver", carats: {"1":11800,"2":14400,"3":19800} }
+  "mynsu-truelove": { sku: "10464", name: "Truelove heart-cut necklace", metal: "sterling-silver", cents: 9900 },
+  "mynsu-inseparabile": { sku: "11947", name: "Inseparabile double heart necklace", metal: "sterling-silver", cents: 10900 },
+  "mynsu-endear": { sku: "10461", name: "Endear open heart necklace", metal: "sterling-silver", cents: 9400 },
+  "mynsu-heaven": { sku: "11961", name: "Heaven winged heart necklace", metal: "gold-tone-sterling", cents: 10400 },
+  "mynsu-lullaby": { sku: "10463", name: "Lullaby moon and heart necklace", metal: "sterling-silver", cents: 11400 },
+  "mynsu-romantic-token": { sku: "10027", name: "Romantic Token solitaire necklace", metal: "sterling-silver", carats: {"1":5900,"2":7200,"3":9900} }
 };
-const MYNSU_LIVE = false;
+const MYNSU_LIVE = true;
+const MYNSU_CAPABILITY = 'mynsu-live-v1';
 const STYLES = Object.keys(STYLE_PRICES).concat(MYNSU_LIVE ? Object.keys(MYNSU) : []);
 /* The fonts Jeweliful offers for each piece, by catalog number, read from
    each product's page in Jeweliful's catalog. Keep in step with styleFonts
@@ -64,29 +62,30 @@ const CHAINS = ["cable", "box", "figaro", "paperclip"];
 const LENGTHS = ["14", "16", "18", "20", "22", "24"];
 /* Codes the shop offers, with what each takes off and the order minimum in
    cents that Stripe also checks. Only these are accepted. */
-const LEGACY_VERSION = "2027-intro-v3-countdown";
-const PRICING_VERSION = "2027-flash-v4";
+const LEGACY_VERSION = "2027-flash-v5";
+const PREVIOUS_FLASH_START_ISO = "2026-12-26T09:45:00.000Z";
+const PREVIOUS_FLASH_END = Date.parse(PREVIOUS_FLASH_START_ISO) + 86400000;
+const PRICING_VERSION = "2027-flash-v6";
 const INTRO_END = Date.parse("2027-01-04T05:00:00.000Z");
 /* Coordinated release: one exact UTC instant; never auto-reset. Null disables
-   the flash and leaves the existing introductory offer in place. */
-const FLASH_START_ISO = "2026-12-26T09:45:00.000Z";
+   the flash; manual coupon and ordinary regular/multi-buy prices remain. */
+const FLASH_START_ISO = "2026-12-27T17:05:00.000Z";
 const FLASH_START = Date.parse(FLASH_START_ISO);
 const FLASH_END = FLASH_START + 86400000;
 function saleCodeAt(now) {
-  if (Number.isFinite(FLASH_START) && now >= FLASH_START) return now < FLASH_END ? "FLASH50" : "";
-  return now < INTRO_END ? "GIFT25" : "";
+  return Number.isFinite(FLASH_START) && now >= FLASH_START && now < FLASH_END ? "FLASH50" : "";
 }
 function saleEndAt(now) {
   const sale = saleCodeAt(now);
-  return sale === "FLASH50" ? FLASH_END : sale === "GIFT25" ? Math.min(INTRO_END, Number.isFinite(FLASH_START) ? FLASH_START : INTRO_END) : null;
+  return sale === "FLASH50" ? FLASH_END : null;
 }
-const CODES = { GIFT25: { percent: 25, typed: true }, FLASH50: { percent: 50, keychainPercent: 40, typed: true }, MULTI15: { percent: 15 }, MULTI20: { percent: 20 } };
-function discountPercent(style, code) {
-  if (!code || !CODES[code] || style === "two-initial-disc") return 0;
-  if (code === "FLASH50") return style.startsWith("mynsu-") ? 0 : style.includes("keychain") ? CODES[code].keychainPercent : CODES[code].percent;
+const CODES = { GIFT25: { percent: 25, typed: true }, FLASH50: { percent: 50, keychainPercent: 40, premiumSterlingPercent: 35, typed: true }, MULTI15: { percent: 15 }, MULTI20: { percent: 20 } };
+function discountPercent(style, code, metal, chain) {
+  if (!code || !CODES[code] || style === "two-initial-disc" || style.startsWith("mynsu-")) return 0;
+  if (code === "FLASH50") return style.includes("keychain") ? CODES[code].keychainPercent : metal === "sterling-silver" && (chain === "figaro" || chain === "paperclip") ? CODES[code].premiumSterlingPercent : CODES[code].percent;
   return CODES[code].percent;
 }
-function legacyCompatible(now) { return !Number.isFinite(FLASH_START) || now < FLASH_START; }
+function legacyCompatible(now) { return now >= PREVIOUS_FLASH_END && Number.isFinite(FLASH_START) && now < FLASH_START; }
 const MAX_PIECES = 9;
 
 function cors(origin) {
@@ -96,10 +95,66 @@ function cors(origin) {
 function json(body, status, origin) {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...cors(origin) } });
 }
-const METAL_NAMES = { "gold-plated": "gold plated", "rose-gold-plated": "rose gold plated", "silver-plated": "silver plated", "sterling-silver": "925 sterling silver" };
-/* Figaro and paperclip chains cost $10 more at Jeweliful, so they cost $10
-   more here. Keep in step with chainExtra in assets/pricing-config.js. */
-const CHAIN_EXTRA = { figaro: 1600, paperclip: 1600 };
+/* ---------- campaign labels and paid-order checks ----------
+   Campaign labels come from the shopper's browser, so they are cleaned
+   again here: short lowercase words only, no @, no long digit runs (click
+   or ad IDs), four known keys. Same rule as assets/pixels.js. */
+function campaignLabel(v) {
+  v = String(v == null ? "" : v).trim().toLowerCase().replace(/[\s+]+/g, "_");
+  return /^[a-z0-9][a-z0-9_.-]{0,39}$/.test(v) && !/\d{6,}/.test(v) ? v : "";
+}
+function cleanAttribution(a) {
+  if (!a || typeof a !== "object" || Array.isArray(a)) return null;
+  const out = {};
+  for (const k of ["source", "medium", "campaign", "content"]) { const v = campaignLabel(a[k]); if (v) out[k] = v; }
+  return out.source ? out : null;
+}
+/* The thank-you page proves it started this checkout with an HMAC of the
+   Stripe session ID, keyed from the Worker's own Stripe key, so no extra
+   secret is needed and guessed IDs are refused before Stripe is asked. */
+const SESSION_ID_RE = /^cs_(?:live|test)_[A-Za-z0-9_-]{10,200}$/;
+const RECEIPT_VERSION = "3";
+async function receiptProof(env, id) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", enc.encode("lirunelle-receipt-key:" + env.STRIPE_KEY), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", key, enc.encode("lirunelle-receipt-v3:" + id));
+  return Array.from(new Uint8Array(sig), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+function sameProof(a, b) {
+  if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
+  let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+/* Answers only paid / pending / invalid / unavailable, plus the paid total.
+   Never returns the customer's name, email, address or engraving. */
+async function purchaseStatus(env, body) {
+  const id = body && body.session_id, proof = body && body.proof;
+  if (typeof id !== "string" || !SESSION_ID_RE.test(id) || typeof proof !== "string" || !/^[a-f0-9]{64}$/.test(proof)) return { status: "invalid" };
+  if (!sameProof(await receiptProof(env, id), proof)) return { status: "invalid" };
+  let session;
+  try { session = await stripe(env, "GET", "checkout/sessions/" + encodeURIComponent(id)); }
+  catch (e) { return { status: "unavailable" }; }
+  const meta = session.metadata || {}, ageMs = Date.now() - Number(session.created) * 1000;
+  if (session.id !== id || meta.receipt_v !== RECEIPT_VERSION || !(ageMs >= 0 && ageMs < 3 * 86400000)) return { status: "invalid" };
+  if (session.mode !== "payment" || session.status !== "complete" || session.payment_status !== "paid" || session.currency !== "usd" ||
+      !Number.isSafeInteger(session.amount_total) || session.amount_total <= 0 || String(session.amount_total) !== meta.quoted_amount_cents) return { status: "pending" };
+  return { status: "paid", amount_cents: session.amount_total, currency: "USD" };
+}
+/* Whether the Stripe key may read checkout sessions (needed for paid-order
+   checks). Answers true or false only; asked at most every 10 minutes. */
+let readCheck = { at: 0, ok: null };
+async function receiptReadable(env) {
+  if (readCheck.ok !== null && Date.now() - readCheck.at < 600000) return readCheck.ok;
+  let ok = false;
+  try { await stripe(env, "GET", "checkout/sessions?limit=1"); ok = true; } catch (e) { ok = false; }
+  readCheck = { at: Date.now(), ok };
+  return ok;
+}
+const METAL_NAMES = { "gold-tone-sterling": "Gold-tone 925 sterling silver", "gold-plated": "gold plated", "rose-gold-plated": "rose gold plated", "silver-plated": "silver plated", "sterling-silver": "925 sterling silver" };
+/* Figaro and paperclip chains cost $10 more at Jeweliful, so they cost $21
+   more here: at 50% off that still covers the $10. Keep in step with
+   chainExtra in assets/pricing-config.js. */
+const CHAIN_EXTRA = { figaro: 2100, paperclip: 2100 };
 function chainExtra(style, chain) { return style === "two-initial-disc" || style.includes("keychain") ? 0 : (CHAIN_EXTRA[chain] || 0); }
 function centsFor(style, metal, chain, carat) {
   const m = MYNSU[style];
@@ -119,12 +174,12 @@ function readLines(raw) {
     pieces += qty;
     if (!MYNSU_LIVE && l && typeof l.style === 'string' && l.style.startsWith('mynsu-')) throw new Error('unavailable');
     const style = STYLES.includes(l.style) ? l.style : null;
-    const metal = METALS.includes(l.metal) ? l.metal : null;
+    const metal = METALS.includes(l.metal) || (style === "mynsu-heaven" && l.metal === "gold-tone-sterling") ? l.metal : null;
     const name = clean(l.name, 12);
     const gem = style && MYNSU[style];
     if (gem) {
       const carat = gem.carats ? String(l.carat || "") : "";
-      if (metal !== gem.metal || (gem.carats && !gem.carats[carat])) throw new Error("line");
+      if (metal !== gem.metal || (gem.carats && !gem.carats[carat]) || (!gem.carats && l.carat) || l.name || l.giftMessage || l.design || l.font || l.firstInitial || l.secondInitial || l.chainStyle !== "cable" || String(l.chainLength) !== "16") throw new Error("line");
       return { qty, style, metal, name: "", chain: "cable", length: "16", font: "", month: "", gift: clean(l.giftMessage, 200), picture: false, carat, mynsu: true };
     }
     if (style === "two-initial-disc") {
@@ -132,6 +187,7 @@ function readLines(raw) {
       const firstInitial = l.firstInitial.toUpperCase(), secondInitial = l.secondInitial.toUpperCase();
       return { qty, style, metal, name: firstInitial + secondInitial, firstInitial, secondInitial, chain: "cable", length: String(l.chainLength), font: "font-7", month: "", gift: clean(l.giftMessage, 200), picture: false };
     }
+    if (style === "name-birthstone" && l.chainStyle !== "cable") throw new Error("chain_unavailable");
     if (!style || !metal || (!name && l.design !== "picture")) throw new Error("line");
     if (!centsFor(style, metal, "cable")) throw new Error("metal");
     const font = clean(l.font, 10).replace(/[^a-z0-9-]/gi, "");
@@ -150,24 +206,25 @@ function readLines(raw) {
   return { lines, pieces };
 }
 
-/* One offer per cart; GIFT25 covers all jewelry, volume codes only engraved
-   jewelry. The Worker owns both the date and the discounted unit cents. */
+/* One offer per cart; all offers exclude fixed-price supplier and introductory pieces. The Worker owns both the date and the discounted unit cents. */
 function pricedUnit(l, code) {
   const base = centsFor(l.style, l.metal, l.chain, l.carat);
   if (!base) throw new Error("price");
-  if (!code || (l.mynsu && code !== "GIFT25")) return base;
-  return Math.round(base * (100 - discountPercent(l.style, code)) / 100);
+  if (!code || l.mynsu) return base;
+  return Math.round(base * (100 - discountPercent(l.style, code, l.metal, l.chain)) / 100);
 }
 function quote(lines, typed, now = Date.now()) {
   const t = String(typed || "").trim().toUpperCase();
   const sale = saleCodeAt(now);
   if (t && t !== "GIFT25" && t !== "FLASH50") throw new Error("promo_invalid");
-  if ((t === "GIFT25" && !sale) || (t === "FLASH50" && sale !== "FLASH50")) throw new Error("promo_ended");
+  if (t === "FLASH50" && sale !== "FLASH50") throw new Error("promo_ended");
   const count = lines.filter(l => !l.mynsu && l.style !== "two-initial-disc").reduce((n,l) => n + l.qty, 0);
   const auto = count >= 3 ? "MULTI20" : count >= 2 ? "MULTI15" : "";
   const subtotal = lines.reduce((n,l) => n + l.qty * pricedUnit(l, ""), 0);
   const totalFor = code => lines.reduce((n,l) => n + l.qty * pricedUnit(l, code), 0);
-  const code = sale && totalFor(sale) < subtotal && totalFor(sale) <= totalFor(auto) ? sale : auto;
+  const candidates = [sale, t === "GIFT25" ? t : "", auto].filter(Boolean);
+  let code = "", best = subtotal;
+  for (const candidate of candidates) { const amount = totalFor(candidate); if (amount < best) { best = amount; code = candidate; } }
   return { code, subtotal_cents: subtotal, amount_cents: totalFor(code) };
 }
 
@@ -192,7 +249,7 @@ function skuFor(l) {
   return "";
 }
 function describe(l) {
-  if (l.mynsu) return [MYNSU[l.style].name, METAL_NAMES[l.metal], l.carat ? l.carat + " ct" : "", l.qty > 1 ? "x" + l.qty : "", skuFor(l), "order from MYNSU"].filter(Boolean).join(", ");
+  if (l.mynsu) return [MYNSU[l.style].name, METAL_NAMES[l.metal], l.carat ? l.carat + " ct equivalent" : "", l.qty > 1 ? "x" + l.qty : "", skuFor(l), "order from MYNSU"].filter(Boolean).join(", ");
   if (l.style === "two-initial-disc") return ["First initial: " + l.firstInitial, "Second initial: " + l.secondInitial, "two-initial disc pendant", METAL_NAMES[l.metal], "cable " + l.length + "in", "Jeweliful catalog font 7", skuFor(l), l.qty > 1 ? "x" + l.qty : ""].filter(Boolean).join(", ");
   return [l.name || "Picture", l.style.replace(/-/g, " "), l.metal.replace(/-/g, " "), l.chain + " " + l.length + "in", l.font && l.style !== "hebrew-name" ? "Jeweliful catalog font " + l.font.replace("font-", "") : "", l.month ? "month " + l.month : "", l.qty > 1 ? "x" + l.qty : "", skuFor(l)].filter(Boolean).join(", ");
 }
@@ -201,7 +258,9 @@ async function createSession(env, body) {
   const now = Date.now();
   const acceptedVersion = body.pricing_version;
   if (acceptedVersion !== PRICING_VERSION && !(acceptedVersion === LEGACY_VERSION && legacyCompatible(now))) throw new Error("pricing_version");
+  if (acceptedVersion === LEGACY_VERSION && body.code) throw new Error("pricing_version");
   const { lines, pieces } = readLines(body.lines);
+  if (lines.some(l => l.mynsu) && (acceptedVersion !== PRICING_VERSION || body.catalog_capability !== MYNSU_CAPABILITY)) throw new Error("unavailable");
   const q = quote(lines, body.code, now);
   if (!Number.isInteger(body.expected_amount_cents) || body.expected_amount_cents !== q.amount_cents)
     throw new Error("amount_mismatch");
@@ -224,9 +283,9 @@ async function createSession(env, body) {
   for (const r of Object.values(rows)) {
     const cents = pricedUnit(r, code);
     const label = r.mynsu
-      ? MYNSU[r.style].name + ", " + METAL_NAMES[r.metal] + (r.carat ? ", " + r.carat + " ct moissanite" : ", moissanite")
+      ? MYNSU[r.style].name + ", " + METAL_NAMES[r.metal] + (r.carat ? ", " + r.carat + " ct equivalent moissanite" : ", moissanite")
       : STYLE_NAMES[r.style] + ", " + METAL_NAMES[r.metal] + (r.chain ? ", " + r.chain + " chain" : "");
-    const percent = r.mynsu && code !== "GIFT25" ? 0 : discountPercent(r.style, code);
+    const percent = r.mynsu ? 0 : discountPercent(r.style, code, r.metal, r.chain);
     const title = label + (percent ? " (" + percent + "% off)" : "");
     form.set(`line_items[${i}][price_data][currency]`, "usd");
     form.set(`line_items[${i}][price_data][unit_amount]`, String(cents));
@@ -245,11 +304,17 @@ async function createSession(env, body) {
   });
   form.set("metadata[pieces]", String(pieces));
   const summary = lines.map((l, k) => (k + 1) + ". " + describe(l)).join("\n");
-  form.set("custom_text[submit][message]", ((lines.every((l) => l.mynsu) ? "Your order: " : "Engraving: ") + summary).slice(0, 1200));
+  form.set("custom_text[submit][message]", ((lines.some((l) => l.mynsu) ? "Your order: " : "Engraving: ") + summary).slice(0, 1200));
   form.set("payment_intent_data[description]", ("Lirunelle order: " + lines.map((l) => l.mynsu ? MYNSU[l.style].name : l.name || "Picture").join(", ")).slice(0, 1000));
-  if (code) form.set("metadata[discount]", code + (code === "GIFT25" ? " introductory offer" : " on personalized pieces only"));
+  if (code) form.set("metadata[discount]", code + " on eligible personalized pieces only");
   form.set("metadata[pricing_version]", acceptedVersion);
   form.set("metadata[quoted_amount_cents]", String(q.amount_cents));
+  form.set("metadata[receipt_v]", RECEIPT_VERSION);
+  const campaign = cleanAttribution(body.attribution);
+  if (campaign) for (const [k, v] of Object.entries(campaign)) {
+    form.set(`metadata[marketing_${k}]`, v);
+    form.set(`payment_intent_data[metadata][marketing_${k}]`, v);
+  }
   // Recheck the clock just before calling Stripe, and fail closed on mismatch.
   const beforeStripe = Date.now();
   if (acceptedVersion === LEGACY_VERSION && !legacyCompatible(beforeStripe)) throw new Error("pricing_version");
@@ -264,7 +329,12 @@ async function createSession(env, body) {
     }
     throw new Error("amount_mismatch");
   }
-  return { url: session.url, code, amount_cents: q.amount_cents, pricing_version: acceptedVersion };
+  const result = { url: session.url, code, amount_cents: q.amount_cents, pricing_version: acceptedVersion };
+  // Optional extra for the thank-you page; checkout never depends on it.
+  if (SESSION_ID_RE.test(session.id || "")) {
+    try { const proof = await receiptProof(env, session.id); result.session_id = session.id; result.receipt_proof = proof; } catch (e) {}
+  }
+  return result;
 
 }
 
@@ -275,16 +345,26 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === "/health") {
       const now = Date.now();
-      const common = { ok: true, key: !!env.STRIPE_KEY, prices: true, pricing: "per-style", server_time_ms: now, mynsuLive: MYNSU_LIVE, initials_live: true };
-      // Previously cached v3 storefronts remain compatible before the actual start.
-      if (url.searchParams.get("pricing_version") !== PRICING_VERSION && legacyCompatible(now)) {
-        return json({ ...common, pricing_version: LEGACY_VERSION, intro_active: now < INTRO_END, intro_ends_at: new Date(INTRO_END).toISOString() }, 200, origin);
+      const common = { ok: true, key: !!env.STRIPE_KEY, prices: true, pricing: "per-style", server_time_ms: now, mynsuLive: MYNSU_LIVE && url.searchParams.get("catalog_capability") === MYNSU_CAPABILITY, catalog_capability: MYNSU_LIVE && url.searchParams.get("catalog_capability") === MYNSU_CAPABILITY ? MYNSU_CAPABILITY : null, initials_live: true };
+      // Previously cached v5 storefronts stay compatible at regular prices until the new start.
+      if (url.searchParams.get("pricing_version") === LEGACY_VERSION && legacyCompatible(now)) {
+        return json({ ...common, pricing_version: LEGACY_VERSION, intro_active: false, intro_ends_at: null, legacy_ends_at: new Date(INTRO_END).toISOString(), flash_starts_at: PREVIOUS_FLASH_START_ISO, flash_ends_at: new Date(PREVIOUS_FLASH_END).toISOString(), sale_code: "", necklace_percent: 0, keychain_percent: 0 }, 200, origin);
       }
       const sale = saleCodeAt(now), end = saleEndAt(now);
-      return json({ ...common, pricing_version: PRICING_VERSION, intro_active: !!sale, intro_ends_at: end ? new Date(end).toISOString() : null,
+      return json({ ...common, pricing_version: PRICING_VERSION, manual_promo: true, intro_active: !!sale, intro_ends_at: end ? new Date(end).toISOString() : null,
         legacy_ends_at: new Date(INTRO_END).toISOString(), flash_starts_at: Number.isFinite(FLASH_START) ? new Date(FLASH_START).toISOString() : null,
         flash_ends_at: Number.isFinite(FLASH_END) ? new Date(FLASH_END).toISOString() : null, sale_code: sale,
-        necklace_percent: sale ? discountPercent("name-necklace", sale) : 0, keychain_percent: sale ? discountPercent("coin-keychain", sale) : 0 }, 200, origin);
+        necklace_percent: sale ? discountPercent("name-necklace", sale) : 0, keychain_percent: sale ? discountPercent("coin-keychain", sale) : 0, premium_sterling_percent: sale ? discountPercent("name-necklace", sale, "sterling-silver", "figaro") : 0 }, 200, origin);
+    }
+    if (url.pathname === "/receipt-check" && request.method === "GET") {
+      return json({ ok: true, key: !!env.STRIPE_KEY, can_read_sessions: env.STRIPE_KEY ? await receiptReadable(env) : false }, 200, origin);
+    }
+    if (url.pathname === "/purchase-status" && request.method === "POST") {
+      if (!ALLOWED_ORIGINS.includes(origin)) return json({ error: "origin" }, 403, origin);
+      if (!env.STRIPE_KEY) return json({ status: "unavailable" }, 200, origin);
+      let pbody;
+      try { pbody = await request.json(); } catch (e) { return json({ status: "invalid" }, 400, origin); }
+      return json(await purchaseStatus(env, pbody || {}), 200, origin);
     }
     if (url.pathname !== "/checkout" || request.method !== "POST") return json({ error: "not_found" }, 404, origin);
     if (!ALLOWED_ORIGINS.includes(origin)) return json({ error: "origin" }, 403, origin);

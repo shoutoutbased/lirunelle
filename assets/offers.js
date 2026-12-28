@@ -37,7 +37,7 @@
     var gem = mynsuPiece(o.style);
     if (gem) return {
       name: "", font: "", metal: gem.metal, chainStyle: "cable", chainLength: "16",
-      giftMessage: String(o.giftMessage || "").trim(), style: o.style, birthMonth: "", design: "",
+      giftMessage: "", style: o.style, birthMonth: "", design: "",
       carat: gem.carats ? (gem.carats[String(o.carat)] ? String(o.carat) : "2") : ""
     };
     var name = String(o.name || "").trim().slice(0, o.style === "name-necklace" ? 11 : 10);
@@ -90,9 +90,11 @@
     var gem = mynsuPiece(o.style);
     if (gem) {
       var gr = [];
-      if (o.carat) gr.push("Stone: " + o.carat + " ct moissanite");
+      if (o.carat) gr.push("Stone: " + o.carat + " ct equivalent moissanite (2 ct reference photo)");
       gr.push("Metal: " + gem.metalLabel);
-      gr.push("Chain: adjustable, 16 to 17.7 inches");
+      gr.push("Ready-to-ship · fixed design");
+      if (o.style === "mynsu-romantic-token") gr.push("Adjustable chain, 16–17.7 inches");
+      gr.push("Estimated US delivery: 7–11 business days · ships separately, unbranded packaging");
       if (o.giftMessage) gr.push("Gift message: " + o.giftMessage);
       return gr;
     }
@@ -161,9 +163,10 @@
      out per line: the multi-buy code for 2 or 3+ of the same piece, or the
      code the shopper typed, whichever saves more. Never both. */
   var CODES = CO.promoCodes || {};
-  var PROMO_KEY = "lirunelle_promo_code";
-  function typedCode() { try { return (localStorage.getItem(PROMO_KEY) || "").toUpperCase(); } catch (e) { return ""; } }
-  function setTypedCode(v) { try { if (v) localStorage.setItem(PROMO_KEY, v); else localStorage.removeItem(PROMO_KEY); } catch (e) {} }
+  var PROMO_KEY = "lirunelle_manual_promo_v6";
+  var enteredCode = ""; try { enteredCode = (localStorage.getItem(PROMO_KEY) || "").toUpperCase(); } catch(e) {}
+  function typedCode() { return enteredCode; }
+  function setTypedCode(v) { enteredCode = v; try { if (v) localStorage.setItem(PROMO_KEY, v); else localStorage.removeItem(PROMO_KEY); } catch (e) {} }
   function saving(code, amount) {
     var c = CODES[code];
     return c && amount >= c.min ? Math.round(amount * c.percent) / 100 : 0;
@@ -176,7 +179,7 @@
     var typed = P.saleCodeAt();
     var autoSave = auto ? saving(auto, amount) : 0;
     if (typed && CODES[typed]) {
-      var typedSave = line.qty * (Math.round(linePrice(line.options) * 100) - Math.round(P.discountUnit(linePrice(line.options), P.discountPercent(line.options.style, typed)) * 100)) / 100;
+      var typedSave = line.qty * (Math.round(linePrice(line.options) * 100) - Math.round(P.discountUnit(linePrice(line.options), P.discountPercent(line.options.style, typed, line.options.metal, line.options.chainStyle)) * 100)) / 100;
       if (typedSave >= autoSave && typedSave > 0) return { code: typed, save: typedSave, kind: "typed", beat: auto };
       if (auto) return { code: auto, save: autoSave, kind: "multi", beat: typed };
       return { code: typed, save: 0, kind: "short" };
@@ -203,46 +206,56 @@
     function save(code) {
       if (!CODES[code]) return 0;
       return c.lines.reduce(function(n,l){
-        if (code !== "GIFT25" && !dealLine(l)) return n;
+        if (!dealLine(l)) return n;
         var price = linePrice(l.options);
-        return n + l.qty * (Math.round(price * 100) - Math.round(P.discountUnit(price, P.discountPercent(l.options.style, code)) * 100));
+        return n + l.qty * (Math.round(price * 100) - Math.round(P.discountUnit(price, P.discountPercent(l.options.style, code, l.options.metal, l.options.chainStyle)) * 100));
       },0);
     }
     var auto = count >= 3 ? "MULTI20" : count >= 2 ? "MULTI15" : "";
-    var autoSave = save(auto);
-    var saleCode = P.saleCodeAt(), saleSave = save(saleCode);
-    if (saleCode && saleSave > 0 && saleSave >= autoSave) return {code:saleCode,save:saleSave/100,kind:"automatic",amountCents:total-saleSave};
-    return {code:auto,save:autoSave/100,kind:auto?"multi":"",amountCents:total-autoSave};
+    var manual = typed === "GIFT25" ? typed : "", saleCode = P.saleCodeAt(), top = {code:"",save:0,kind:"",amountCents:total};
+    [[saleCode,"automatic"],[manual,"typed"],[auto,"multi"]].forEach(function(pair){
+      var cents=save(pair[0]); if (cents>total-top.amountCents) top={code:pair[0],save:cents/100,kind:pair[1],amountCents:total-cents};
+    });
+    // Do not submit unknown/expired shopper codes. Show a useful message and keep the valid best price.
+    top.manual = manual; top.manualStatus = !typed ? "" : !manual ? "invalid" : !save(manual) ? "ineligible" : top.kind === "typed" ? "applied" : "better";
+    return top;
   }
   function goServer(btn) {
     var c = cart();
     if (!c.lines.length) return;
     if (!P.saleVerified) { var pendingNote = document.querySelector("[data-checkout-note]"); if (pendingNote) pendingNote.textContent = "Pricing is not verified. Refresh and try again. No payment taken."; return; }
-    var deal = cartDeal(c), code = deal.kind === "automatic" ? deal.code : "";
+    var deal = cartDeal(c), code = deal.manual || (deal.kind === "automatic" ? deal.code : "");
     if (deal.error) { renderPromoNote([deal]); return; }
     var lines = [];
     c.lines.forEach(function (l) { var o = cleanOptions(l.options); lines.push({ qty: l.qty, style: o.style || "horizontal-bar", metal: o.metal, chainStyle: o.chainStyle, chainLength: o.chainLength, font: o.font, name: o.name, firstInitial: o.firstInitial, secondInitial: o.secondInitial, birthMonth: o.birthMonth, giftMessage: o.giftMessage, design: o.design, carat: o.carat }); });
     btn.setAttribute("aria-busy", "true"); btn.textContent = "Opening secure checkout…";
-    fetch(SERVER + "/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: lines, code: code, pricing_version: CO.pricingVersion, expected_amount_cents: deal.amountCents }) })
+    fetch(SERVER + "/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: lines, code: code, pricing_version: CO.pricingVersion, catalog_capability: P.mynsuOn() ? P.mynsu.capability : null, expected_amount_cents: deal.amountCents, attribution: window.LirunelleTracking ? window.LirunelleTracking.attribution() : null }) })
       .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.url || d.url.indexOf("https://checkout.stripe.com/") !== 0) throw new Error(d.error || "checkout"); return d; }); })
       .then(function (d) {
         // Never redirect if the server quote/version differs from what was displayed.
         var latest = cartDeal(cart());
         if (d.pricing_version !== CO.pricingVersion || d.amount_cents !== deal.amountCents || d.code !== deal.code || latest.error || latest.amountCents !== deal.amountCents || latest.code !== deal.code) throw new Error("amount_mismatch");
         var sub = c.lines.reduce(function (n, l) { return n + l.qty * linePrice(l.options); }, 0);
-        try { localStorage.setItem("lirunelle_last_total", String(Math.max(0, sub - deal.save))); } catch (e) {}
-        if (window.LirunellePixels) window.LirunellePixels.track("InitiateCheckout", sub - deal.save);
+        var pieces = c.lines.reduce(function (n, l) { return n + l.qty; }, 0);
+        /* Lets the thank-you page ask the server whether Stripe has the order
+           as paid. Only Stripe's checkout ID and the server's proof are kept. */
+        if (/^cs_(?:live|test)_[A-Za-z0-9_-]{10,200}$/.test(d.session_id || "") && /^[a-f0-9]{64}$/.test(d.receipt_proof || "")) {
+          try { sessionStorage.setItem("lirunelle_pending_receipt_v1", JSON.stringify({ id: d.session_id, proof: d.receipt_proof, at: Date.now(), items: pieces })); } catch (e) {}
+        }
+        if (window.LirunelleTracking) window.LirunelleTracking.track("checkout_start", { value: sub - deal.save, items: pieces });
         location.href = d.url;
       })
       .catch(function (err) {
         btn.removeAttribute("aria-busy"); btn.textContent = "Checkout";
         if (err && ["pricing_version","amount_mismatch","promo_ended","promo_invalid"].indexOf(err.message) >= 0) {
           var priceNote = document.querySelector("[data-checkout-note]");
-          if (priceNote) priceNote.textContent = err.message === "promo_ended" ? "This promotion has ended. Clear the code and review your new total before paying. No payment taken." : err.message === "promo_invalid" ? "This promo code is unavailable. Clear it and check your total. No payment taken." : "We couldn't confirm your price. Refresh the page and review your new total before payment. No payment taken.";
+          if (priceNote) priceNote.textContent = err.message === "promo_ended" ? "This promotion has ended. Refresh and review your new total before paying. No payment taken." : err.message === "promo_invalid" ? "This promotion is unavailable. Refresh and check your total. No payment taken." : "We couldn't confirm your price. Refresh the page and review your new total before payment. No payment taken.";
           return;
         }
         /* a piece in a font Jeweliful doesn't make it in */
         if (err && err.message === "initials") { var inf = document.querySelector("[data-checkout-note]"); if (inf) inf.textContent = "Please choose two individual initials, a cable chain and an available length for the intertwined initials necklace. No payment taken."; return; }
+        if (err && err.message === "unavailable") { var un=document.querySelector("[data-checkout-note]"); if(un) un.textContent="A selected design is unavailable. Refresh and review your cart. No payment taken."; return; }
+        if (err && err.message === "chain_unavailable") { var chf=document.querySelector("[data-checkout-note]"); if(chf) chf.textContent="A selected chain is unavailable for this style. Remove that piece and design it again. No payment taken."; return; }
         if (err && err.message === "font") {
           var nf = document.querySelector("[data-checkout-note]");
           if (nf) nf.textContent = "One piece in your cart has a font that style isn't made in. Please remove it and design it again.";
@@ -408,18 +421,28 @@
     var slot = document.querySelector("[data-cart-offer]");
     if (!slot) return;
     var r = compute(), s = st();
-    var delivery = document.querySelector("[data-delivery-estimate]");
-    if (delivery) { delivery.hidden = !r.c.lines.length; if (!delivery.hidden && window.LirunelleDelivery) window.LirunelleDelivery.render(delivery); }
+    var delivery = document.querySelector("[data-cart-delivery], [data-delivery-estimate]");
+    if (delivery) { var gems = r.c.lines.some(function(l){return !!mynsuPiece(l.options.style);}); delivery.hidden = !r.c.lines.length; if (gems) delivery.textContent = r.c.lines.every(function(l){return !!mynsuPiece(l.options.style);}) ? P.mynsu.shipping : "Your personalized and ready-to-ship items may arrive separately. See each item’s delivery estimate."; else if (!delivery.hidden && window.LirunelleDelivery) window.LirunelleDelivery.render(delivery); }
     slot.querySelector("[data-cart-subtotal]").textContent = money(r.sub);
     var hint = document.querySelector(".promo-hint");
-    if (hint) hint.textContent = P.saleVerified && r.c.lines.length && r.c.lines.every(function (l) { return l.options.style === "two-initial-disc"; }) ? "Launch price, excluded from other offers." : P.saleVerified && P.introActive() ? "Sale savings are included in your total. Only one offer applies." : P.saleVerified ? "Buy 2 eligible personalized pieces for 15% off those pieces, or 3+ for 20% off. One offer per order." : "Checking the current checkout offer.";
+    if (hint) {
+      var includesInitials = r.c.lines.some(function (l) { return l.options.style === "two-initial-disc"; });
+      var includesGems = r.c.lines.some(function(l){return !!mynsuPiece(l.options.style);});
+      var onlyGems = includesGems && r.c.lines.every(function(l){return !!mynsuPiece(l.options.style);});
+      var onlyInitials = includesInitials && r.c.lines.every(function (l) { return l.options.style === "two-initial-disc"; });
+      hint.textContent = !P.saleVerified ? "Checking the current checkout offer." : onlyGems ? "Ready-to-ship collection is excluded from promotions." : onlyInitials ? "Launch price, excluded from other offers." : P.introActive() ? "Sale savings are included in your total. Only one offer applies." : "Buy 2 eligible personalized pieces for 15% off those pieces, or 3+ for 20% off. One offer per order.";
+      if (P.saleVerified && includesGems && !onlyGems) hint.textContent += " Ready-to-ship moissanite is excluded from offers.";
+      if (P.saleVerified && includesInitials && !onlyInitials) hint.textContent += " Intertwined initials launch price is excluded from other offers.";
+    }
     if (!P.saleVerified) {
       slot.querySelector("[data-cart-total]").textContent = "Checking price…";
       var dr = slot.querySelector("[data-discount-row]"); if (dr) dr.hidden = true;
       slot.querySelector("[data-cart-offers]").innerHTML = "";
       var main = document.querySelector("[data-checkout-main]"), note = document.querySelector("[data-checkout-note]");
       if (main) main.hidden = true;
-      if (note) note.textContent = P.saleHealthFailed ? "Pricing is temporarily unavailable. Refresh and try again." : "Confirming current pricing.";
+      if (note) { note.textContent = P.saleHealthFailed ? "Could not verify pricing. " : "Checking the price with our checkout server…";
+        if (P.saleHealthFailed && window.LirunelleSale && window.LirunelleSale.retry) { var retry=document.createElement("button"); retry.type="button"; retry.className="btn"; retry.textContent="Retry pricing"; retry.addEventListener("click",function(){window.LirunelleSale.retry();}); note.appendChild(retry); }
+      }
       if (P.saleHealthFailed) slot.querySelector("[data-cart-total]").textContent = "Price unavailable";
       return;
     }
@@ -451,6 +474,7 @@
     var msg = document.querySelector("[data-promo-msg]");
     if (!msg) return;
     var typed = typedCode(), text = "";
+    var manual = deals[0] && deals[0].manualStatus;
     var beat = deals.filter(function (d) { return d.beat === typed && d.kind === "multi"; })[0];
     var used = deals.filter(function (d) { return d.kind === "typed"; })[0];
     if (deals.some(function(d){return d.kind === "automatic";})) text = P.saleText(P.saleCodeAt()) + " applied automatically. No code needed.";
@@ -461,29 +485,28 @@
     else if (used) text = typed + " applied. Only one discount applies, so multi-buy savings don't add to it.";
     else if (deals.some(function (d) { return d.kind === "short"; })) text = typed + " needs a bigger order, so it doesn't apply yet.";
     else if (deals.some(function (d) { return d.kind === "unknown" || d.unknown; })) text = "That code is not available."
+    if (manual === "invalid") text += (text ? " " : "") + "That promo code is not available.";
+    if (manual === "ineligible") text += (text ? " " : "") + "That promo code does not apply to items in this cart.";
+    if (manual === "better") text += (text ? " " : "") + "A better offer is applied. Your entered code is saved; only one offer can apply.";
     if (cart().lines.some(function (l) { return l.options.style === "two-initial-disc"; })) text += (text ? " " : "") + "Intertwined initials launch price is excluded from other offers.";
     msg.textContent = text;
   }
   function mountPromoBox() {
     var row = document.querySelector("[data-discount-row]");
-    if (!row || document.querySelector("[data-promo-form]")) return;
-    var f = document.createElement("form");
-    f.className = "promo-box"; f.setAttribute("data-promo-form", ""); f.noValidate = true;
+    if (!row || !row.parentNode || document.querySelector("[data-promo-form]")) return;
+    var f = document.createElement("form"); f.className = "promo-box"; f.setAttribute("data-promo-form", ""); f.noValidate = true;
     f.innerHTML = '<label class="small" for="promo-code">Promo code</label><div class="promo-box-row"><input id="promo-code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40"><button class="btn" type="submit">Apply</button></div><p class="small muted" data-promo-msg aria-live="polite"></p>';
-    row.parentNode.insertBefore(f, row);
-    var input = f.querySelector("input");
-    input.value = typedCode();
-    f.addEventListener("submit", function (e) {
-      e.preventDefault();
-      setTypedCode(input.value.replace(/[^A-Za-z0-9_-]/g, "").toUpperCase());
-      input.value = typedCode();
-      renderAll();
-    });
+    row.parentNode.insertBefore(f,row); var input=f.querySelector("input"); input.value=typedCode();
+    f.addEventListener("submit",function(e){e.preventDefault(); var code=input.value.trim().toUpperCase(); setTypedCode(code); input.value=code; renderAll();});
+  }
+  function mountPromoHint() {
+    var total = document.querySelector("[data-cart-total]");
+    if (!total || !total.parentNode || document.querySelector(".promo-hint")) return;
+    // Verified server offers and explicitly-entered promo codes use the same quote.
     var hint = document.createElement("p");
     hint.className = "small muted promo-hint";
-    hint.textContent = P.introActive() ? "Sale savings are already included in your total. Only one offer applies." : "Buy 2 eligible personalized pieces for 15% off those pieces, or 3+ for 20% off. One offer per order." ;
-    var total = document.querySelector("[data-cart-total]");
-    if (total && total.parentNode) total.parentNode.parentNode.insertBefore(hint, total.parentNode.nextSibling);
+    hint.textContent = "Checking the current checkout offer.";
+    total.parentNode.parentNode.insertBefore(hint, total.parentNode.nextSibling);
   }
 
   function renderCheckout(r) {
@@ -553,6 +576,7 @@
       }
       maybeStartBogo(cart());
       mountPromoBox();
+      mountPromoHint();
       renderAll();
       window.addEventListener("lirunelle:pricing-verified", renderAll);
       document.addEventListener("click", function (e) {
@@ -613,7 +637,7 @@
       else c.lines.push({ qty: 1, options: opts });
       c.engraved = c.lines.reduce(function (n, line) { return n + line.qty; }, 0);
       save(CART, c); updateCartCount();
-      if (window.LirunellePixels) window.LirunellePixels.track("AddToCart", linePrice(opts));
+      if (window.LirunelleTracking) window.LirunelleTracking.track("add_to_cart", { style: opts.style, metal: opts.metal, value: linePrice(opts) });
       location.href = "cart.html";
     });
     var introState = P.saleCodeAt();
