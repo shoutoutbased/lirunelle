@@ -87,6 +87,12 @@ function discountPercent(style, code, metal, chain) {
 }
 function legacyCompatible(now) { return now >= PREVIOUS_FLASH_END && Number.isFinite(FLASH_START) && now < FLASH_START; }
 const MAX_PIECES = 9;
+const COUPLES_CAPABILITY = "couples-v1";
+function couplesAvailable(now) { return Number.isFinite(FLASH_END) && now >= FLASH_END; }
+function couplesLine(l) { return ["name-necklace","hebrew-name","two-initial-disc"].includes(l.style); }
+function couplesEligible(lines, now, enabled) {
+  return enabled && couplesAvailable(now) && lines.reduce((n,l)=>n+l.qty,0) === 2 && lines.every(couplesLine) && lines.some(l=>l.style === "two-initial-disc");
+}
 
 function cors(origin) {
   const ok = ALLOWED_ORIGINS.includes(origin) ? origin : SITE;
@@ -156,9 +162,10 @@ function pricedUnit(l, code) {
   const base = centsFor(l.style, l.metal, l.chain, l.carat);
   if (!base) throw new Error("price");
   if (!code || l.mynsu) return base;
+  if (code === "COUPLES") return l.style === "two-initial-disc" ? base - 400 : couplesLine(l) ? Math.round(base * 85 / 100) : base;
   return Math.round(base * (100 - discountPercent(l.style, code, l.metal, l.chain)) / 100);
 }
-function quote(lines, typed, now = Date.now()) {
+function quote(lines, typed, now = Date.now(), couplesEnabled = false) {
   const t = String(typed || "").trim().toUpperCase();
   const sale = saleCodeAt(now);
   if (t && t !== "GIFT25" && t !== "FLASH50") throw new Error("promo_invalid");
@@ -167,7 +174,7 @@ function quote(lines, typed, now = Date.now()) {
   const auto = count >= 3 ? "MULTI20" : count >= 2 ? "MULTI15" : "";
   const subtotal = lines.reduce((n,l) => n + l.qty * pricedUnit(l, ""), 0);
   const totalFor = code => lines.reduce((n,l) => n + l.qty * pricedUnit(l, code), 0);
-  const candidates = [sale, t === "GIFT25" ? t : "", auto].filter(Boolean);
+  const candidates = [sale, t === "GIFT25" ? t : "", auto, couplesEligible(lines, now, couplesEnabled) ? "COUPLES" : ""].filter(Boolean);
   let code = "", best = subtotal;
   for (const candidate of candidates) { const amount = totalFor(candidate); if (amount < best) { best = amount; code = candidate; } }
   return { code, subtotal_cents: subtotal, amount_cents: totalFor(code) };
@@ -206,7 +213,8 @@ async function createSession(env, body) {
   if (acceptedVersion === LEGACY_VERSION && body.code) throw new Error("pricing_version");
   const { lines, pieces } = readLines(body.lines);
   if (lines.some(l => l.mynsu) && (acceptedVersion !== PRICING_VERSION || body.catalog_capability !== MYNSU_CAPABILITY)) throw new Error("unavailable");
-  const q = quote(lines, body.code, now);
+  const couplesEnabled = acceptedVersion === PRICING_VERSION && body.couples_capability === COUPLES_CAPABILITY;
+  const q = quote(lines, body.code, now, couplesEnabled);
   if (!Number.isInteger(body.expected_amount_cents) || body.expected_amount_cents !== q.amount_cents)
     throw new Error("amount_mismatch");
   const form = new URLSearchParams();
@@ -231,7 +239,7 @@ async function createSession(env, body) {
       ? MYNSU[r.style].name + ", " + METAL_NAMES[r.metal] + (r.carat ? ", " + r.carat + " ct equivalent moissanite" : ", moissanite")
       : STYLE_NAMES[r.style] + ", " + METAL_NAMES[r.metal] + (r.chain ? ", " + r.chain + " chain" : "");
     const percent = r.mynsu ? 0 : discountPercent(r.style, code, r.metal, r.chain);
-    const title = label + (percent ? " (" + percent + "% off)" : "");
+    const title = label + (code === "COUPLES" ? (r.style === "two-initial-disc" ? " ($4 pair saving)" : " (15% pair saving)") : percent ? " (" + percent + "% off)" : "");
     form.set(`line_items[${i}][price_data][currency]`, "usd");
     form.set(`line_items[${i}][price_data][unit_amount]`, String(cents));
     form.set(`line_items[${i}][price_data][product_data][name]`, title);
@@ -257,7 +265,7 @@ async function createSession(env, body) {
   // Recheck the clock just before calling Stripe, and fail closed on mismatch.
   const beforeStripe = Date.now();
   if (acceptedVersion === LEGACY_VERSION && !legacyCompatible(beforeStripe)) throw new Error("pricing_version");
-  const updated = quote(lines, body.code, beforeStripe);
+  const updated = quote(lines, body.code, beforeStripe, couplesEnabled);
   if (updated.code !== q.code || updated.amount_cents !== q.amount_cents) throw new Error("amount_mismatch");
   const session = await stripe(env, "POST", "checkout/sessions", form);
   if (!session.url || !/^https:\/\/checkout\.stripe\.com\//.test(session.url) ||
@@ -285,7 +293,8 @@ export default {
         return json({ ...common, pricing_version: LEGACY_VERSION, intro_active: false, intro_ends_at: null, legacy_ends_at: new Date(INTRO_END).toISOString(), flash_starts_at: PREVIOUS_FLASH_START_ISO, flash_ends_at: new Date(PREVIOUS_FLASH_END).toISOString(), sale_code: "", necklace_percent: 0, keychain_percent: 0 }, 200, origin);
       }
       const sale = saleCodeAt(now), end = saleEndAt(now);
-      return json({ ...common, pricing_version: PRICING_VERSION, manual_promo: true, intro_active: !!sale, intro_ends_at: end ? new Date(end).toISOString() : null,
+      const couplesClient = url.searchParams.get("couples_capability") === COUPLES_CAPABILITY;
+      return json({ ...common, couples_capability: couplesClient ? COUPLES_CAPABILITY : null, couples_active: couplesClient && couplesAvailable(now), pricing_version: PRICING_VERSION, manual_promo: true, intro_active: !!sale, intro_ends_at: end ? new Date(end).toISOString() : null,
         legacy_ends_at: new Date(INTRO_END).toISOString(), flash_starts_at: Number.isFinite(FLASH_START) ? new Date(FLASH_START).toISOString() : null,
         flash_ends_at: Number.isFinite(FLASH_END) ? new Date(FLASH_END).toISOString() : null, sale_code: sale,
         necklace_percent: sale ? discountPercent("name-necklace", sale) : 0, keychain_percent: sale ? discountPercent("coin-keychain", sale) : 0, premium_sterling_percent: sale ? discountPercent("name-necklace", sale, "sterling-silver", "figaro") : 0 }, 200, origin);
