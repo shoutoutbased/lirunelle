@@ -119,7 +119,12 @@
       { id: "birthstone-bar", name: "Bar with birthstone", cover: "assets/covers/birthstone-bar.webp", photo: "assets/styled/birthstone-bar.jpg", shape: "bars", type: "necklaces" },
       { id: "vertical-bar", name: "Vertical bar", cover: "assets/covers/vertical-bar.webp", photo: "assets/styled/vertical-bar.jpg", shape: "bars", type: "necklaces" },
       { id: "vertical-bar-pendant", name: "Vertical bar pendant", cover: "assets/covers/vertical-bar-pendant.webp", photo: "assets/styled/vertical-bar-pendant.jpg", shape: "bars", type: "necklaces" },
-      { id: "vertical-bar-keychain", name: "Vertical bar keychain", cover: "assets/covers/vertical-bar-keychain.webp", photo: "assets/styled/vertical-bar-keychain.jpg", shape: "bars", type: "keychains" }
+      { id: "vertical-bar-keychain", name: "Vertical bar keychain", cover: "assets/covers/vertical-bar-keychain.webp", photo: "assets/styled/vertical-bar-keychain.jpg", shape: "bars", type: "keychains" },
+      /* fixed-design charms, nothing engraved: they open in the home page designer */
+      { id: "moon-birthstone", name: "Moon with birthstone", cover: "assets/covers/moon-birthstone.webp", photo: "assets/styled/moon-birthstone.jpg", shape: "charms", type: "necklaces", charm: true },
+      { id: "soulmate", name: "Soulmate", cover: "assets/covers/soulmate.webp", photo: "assets/styled/soulmate.jpg", shape: "charms", type: "necklaces", charm: true },
+      { id: "hope", name: "Hope", cover: "assets/covers/hope.webp", photo: "assets/styled/hope.jpg", shape: "charms", type: "necklaces", charm: true },
+      { id: "leo-constellation", name: "Leo constellation", cover: "assets/covers/leo-constellation.webp", photo: "assets/styled/leo-constellation.jpg", shape: "charms", type: "necklaces", charm: true }
     ];
     /* Ready-to-ship collection. */
     var mynsuOn = !!(window.PRICING && window.PRICING.mynsuOn && window.PRICING.mynsuOn());
@@ -130,7 +135,7 @@
     var sectionWanted = query.get("for");
     /* One grid, grouped by shape, with a simple filter: necklaces, keychains
        and each shape. */
-    var FILTERS = [["", "All"], ["necklaces", "Necklaces"], ["keychains", "Keychains"], ["hearts", "Hearts"], ["circles", "Circles"], ["squares", "Squares"], ["bars", "Bars"]];
+    var FILTERS = [["", "All"], ["necklaces", "Necklaces"], ["keychains", "Keychains"], ["hearts", "Hearts"], ["circles", "Circles"], ["squares", "Squares"], ["bars", "Bars"], ["charms", "Charms"]];
     if (mynsuOn) FILTERS.splice(3, 0, ["moissanite", "Moissanite"]);
     var showWanted = query.get("show") || "";
     if (!FILTERS.some(function (f) { return f[0] === showWanted; })) showWanted = "";
@@ -174,7 +179,7 @@
       var page = section === "men" ? "product-engraved-men.html" : "product-engraved.html";
       var demo = section === "men" ? "Marcus" : "Claire";
       grid.innerHTML = styleCatalog.filter(function (style) {
-        if (style.gem && section === "men") return false;
+        if ((style.gem || style.charm) && section === "men") return false;
         return !showWanted || style.type === showWanted || style.shape === showWanted;
       }).map(function (style) {
         var useMen = section === "men";
@@ -182,6 +187,7 @@
         var chosenPhoto = style.id === "two-initial-disc" ? style.photo : useMen ? "assets/styled/men/" + style.id + ".jpg" : style.photo;
         var src = chosenPhoto ? chosenPhoto.replace("assets/styled/", "assets/styled/sm/") : style.cover;
         var cls = chosenPhoto ? "style-card is-photo" : "style-card";
+        if (style.charm) return '<a class="' + cls + '" href="index.html?piece=' + style.id + '#create"><img src="' + src + '" width="800" height="800" loading="lazy" alt="' + style.name + ' necklace"><div class="card-body"><h3>' + style.name + '</h3><p class="small muted">Fixed design · Nothing engraved</p><p class="price">' + priceText(style) + "</p></div></a>";
         /* moissanite pieces open in the home page designer, piece chosen */
         if (style.gem) return '<a class="' + cls + '" href="index.html?piece=' + style.id + '#create"><img src="' + src + '" width="800" height="800" loading="lazy" alt="' + style.name + (style.id === "mynsu-romantic-token" ? ", 2 ct equivalent example" : "") + '"><div class="card-body"><h3>' + style.name + '</h3><p class="small muted">Ready-to-ship · Lab-created moissanite · Excluded from promotions</p><p class="small muted">' + window.PRICING.mynsu.pieces[style.id].metalLabel + '</p>' + (style.id === "mynsu-romantic-token" ? '<p class="small muted">2 ct equivalent shown</p>' : "") + '<p class="price">' + priceText(style) + "</p></div></a>";
         return '<a class="' + cls + '" href="' + page + "?style=" + style.id + '"><img src="' + src + '" width="800" height="800" loading="lazy" alt="' + style.name + (chosenPhoto ? (style.id === "two-initial-disc" ? ", shown with example initials" : ", shown with an example name") : "") + '"><div class="card-body"><h3>' + style.name + '</h3><p class="price">' + priceText(style) + "</p></div></a>";
