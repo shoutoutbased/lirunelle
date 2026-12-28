@@ -7,3 +7,14 @@ compatibility_date = "2026-12-01"
 # `wrangler secret put STRIPE_KEY`), never in this file; deploys keep it.
 # keep_vars stops a deploy from removing variables set in the dashboard.
 keep_vars = true
+
+# One Only registry (checkout-server/one-only.js). Sales stay closed until all
+# of these exist: create a D1 database named "lirunelle-one-only" in the
+# Cloudflare dashboard (Storage & Databases > D1), put its ID below and
+# remove the leading "# " from the three lines, then set ONE_ONLY_SALT
+# (secret, a long random string) and ONE_ONLY_LIVE = "true". The tables are
+# created by the Worker on first use.
+# [[d1_databases]]
+# binding = "ONE_ONLY_DB"
+# database_name = "lirunelle-one-only"
+# database_id = "PASTE-THE-DATABASE-ID-HERE"
