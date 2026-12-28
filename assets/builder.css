@@ -117,3 +117,10 @@
   @keyframes maker-bwd{from{opacity:0;transform:translateX(-28px)}}
 }
 @media (prefers-reduced-motion:reduce){.maker-bar span,.pick{transition:none}.pick:active,.pick[aria-pressed="true"]{transform:none}}
+
+/* Review price and action must not fight for the same narrow mobile row. */
+@media(max-width:600px){
+  .maker-buy{display:grid;grid-template-columns:minmax(0,1fr);gap:.65rem;margin-bottom:.9rem;align-items:start}
+  .maker-buy .maker-price{font-size:1.2rem;line-height:1.35;min-width:0}
+  .maker-buy .btn{width:100%;min-width:0;min-height:44px;padding:.9rem 1rem;letter-spacing:.04em}
+}
