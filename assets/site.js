@@ -483,10 +483,61 @@
           return btn.getAttribute("data-value") === value && !btn.disabled;
         });
       };
+      // Optional shortcut for the two standard cable name necklaces. Nothing is
+      // selected until the shopper explicitly reviews this visible configuration.
+      // Existing choices and gift text are never reset when returning to Name.
+      var quickPanel, quickButton, quickOptions, quickPrice;
+      var quickDefaults = { metal: "gold-plated", chainStyle: "cable", chainLength: "18", font: hebrewPiece ? "font-1" : "font-2" };
+      function quickConfig() {
+        if (piece !== "name-necklace" && !hebrewPiece || !isPriced(piece)) return null;
+        var selected = {};
+        for (var key in quickDefaults) {
+          selected[key] = valueOf(key) || quickDefaults[key];
+          if (key === "font" && hebrewPiece) {
+            if (selected[key] !== "font-1") return null;
+            continue;
+          }
+          var panel = stepper.querySelector('[data-step="' + key + '"]');
+          if (!panel || !Array.prototype.some.call(panel.querySelectorAll("[data-choice]"), function (btn) {
+            return btn.getAttribute("data-value") === selected[key] && !btn.disabled;
+          })) return null;
+        }
+        // The shortcut is deliberately limited to cable chains. Don't replace an
+        // already-chosen premium chain; the full path continues to support it.
+        if (selected.chainStyle !== "cable") return null;
+        return selected;
+      }
+      function renderQuick() {
+        if (!quickPanel) return;
+        var config = quickConfig(), pp = window.PRICING, sale = window.LirunelleSale;
+        quickPanel.hidden = current !== "name" || finished || !config;
+        if (!config) return;
+        var metalText = config.metal === "sterling-silver" ? "925 sterling silver" : labels.metal[config.metal] + " brass";
+        quickOptions.textContent = metalText + " · " + labels.chainLength[config.chainLength] + " cable · " + (hebrewPiece ? "Hebrew lettering" : "Font " + config.font.slice(5)) + " · " + (valueOf("giftMessage") ? "Gift message included" : "No gift message");
+        var amount = pp && pp.priceFor(piece, config.metal, config.chainStyle);
+        quickPrice.innerHTML = sale && Number.isFinite(amount) && amount > 0 ? sale.priceLabel(amount, false, false, piece, config.metal, config.chainStyle) : "Checking price…";
+        quickButton.disabled = !validStep("name") || !pp || !pp.saleVerified || !Number.isFinite(amount) || amount <= 0;
+      }
+      if (quickConfig()) {
+        var namePanel = stepper.querySelector('[data-step="name"]'), fullNext = namePanel.querySelector("[data-step-continue]");
+        quickPanel = document.createElement("div");
+        quickPanel.className = "quick-personalize";
+        quickPanel.innerHTML = '<p class="quick-personalize-title">Quick personalize</p><p data-quick-options></p><p class="quick-personalize-price" data-quick-price aria-live="polite"></p><button class="btn btn-primary" type="button" data-quick-review disabled>Review my design</button><p class="quick-personalize-note">Check your exact name, preview and options before adding to cart.</p>';
+        quickOptions = quickPanel.querySelector("[data-quick-options]");
+        quickPrice = quickPanel.querySelector("[data-quick-price]");
+        quickButton = quickPanel.querySelector("[data-quick-review]");
+        namePanel.insertBefore(quickPanel, fullNext);
+        fullNext.textContent = "Customize every detail";
+        fullNext.classList.remove("btn-primary");
+        fullNext.classList.add("quick-full-path");
+        stepper.classList.add("has-quick-personalize");
+        window.addEventListener("lirunelle:pricing-verified", renderQuick);
+      }
       var updateNext = function () {
         var panel = stepper.querySelector('[data-step="' + current + '"]');
         var next = panel && panel.querySelector("[data-step-continue]");
         if (next) next.disabled = !validStep(current);
+        renderQuick();
       };
       function escapeText(value) { return String(value).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
       var displayOf = function (key) {
@@ -507,6 +558,10 @@
           var kicker = panel.querySelector(".choice-kicker");
           if (kicker) kicker.textContent = "Step " + (idx + 1) + " of " + steps.length;
         });
+        if (quickPanel) {
+          var nameNext = stepper.querySelector('[data-step-continue="name"]');
+          if (nameNext) nameNext.textContent = resumeReview ? "Review changes" : "Customize every detail";
+        }
         var done = finished ? steps.length : Math.max(0, steps.indexOf(current)) + 1;
         stepper.style.setProperty("--step-progress", Math.round(done / steps.length * 100) + "%");
         var summary = stepper.querySelector("[data-choice-summary]");
@@ -581,6 +636,23 @@
         render();
       };
       stepper.addEventListener("click", function (e) {
+        var quick = e.target.closest("[data-quick-review]");
+        if (quick) {
+          var config = quickConfig();
+          if (quick.disabled || finished || current !== "name" || !config || !validStep("name") || !window.PRICING.saleVerified) return;
+          Object.keys(config).forEach(function (key) { setValue(key, config[key]); });
+          // Re-use every existing step validation and review, including the exact
+          // Hebrew name. The Add to cart handler and server remain unchanged.
+          var missing = steps.find(function (key) { return !validStep(key); });
+          if (missing) { current = missing; finished = false; }
+          else { current = "name"; finished = true; resumeReview = false; }
+          render();
+          if (finished) {
+            var summary = stepper.querySelector("[data-choice-summary]");
+            summary.tabIndex = -1; summary.focus();
+          }
+          return;
+        }
         var choice = e.target.closest("[data-choice]");
         if (choice) {
           var key = choice.getAttribute("data-choice");
