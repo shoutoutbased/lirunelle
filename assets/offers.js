@@ -229,15 +229,20 @@
     var lines = [];
     c.lines.forEach(function (l) { var o = cleanOptions(l.options); lines.push({ qty: l.qty, style: o.style || "horizontal-bar", metal: o.metal, chainStyle: o.chainStyle, chainLength: o.chainLength, font: o.font, name: o.name, firstInitial: o.firstInitial, secondInitial: o.secondInitial, birthMonth: o.birthMonth, giftMessage: o.giftMessage, design: o.design, carat: o.carat }); });
     btn.setAttribute("aria-busy", "true"); btn.textContent = "Opening secure checkout…";
-    fetch(SERVER + "/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: lines, code: code, pricing_version: CO.pricingVersion, catalog_capability: P.mynsuOn() ? P.mynsu.capability : null, expected_amount_cents: deal.amountCents }) })
+    fetch(SERVER + "/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: lines, code: code, pricing_version: CO.pricingVersion, catalog_capability: P.mynsuOn() ? P.mynsu.capability : null, expected_amount_cents: deal.amountCents, attribution: window.LirunelleTracking ? window.LirunelleTracking.attribution() : null }) })
       .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.url || d.url.indexOf("https://checkout.stripe.com/") !== 0) throw new Error(d.error || "checkout"); return d; }); })
       .then(function (d) {
         // Never redirect if the server quote/version differs from what was displayed.
         var latest = cartDeal(cart());
         if (d.pricing_version !== CO.pricingVersion || d.amount_cents !== deal.amountCents || d.code !== deal.code || latest.error || latest.amountCents !== deal.amountCents || latest.code !== deal.code) throw new Error("amount_mismatch");
         var sub = c.lines.reduce(function (n, l) { return n + l.qty * linePrice(l.options); }, 0);
-        try { localStorage.setItem("lirunelle_last_total", String(Math.max(0, sub - deal.save))); } catch (e) {}
-        if (window.LirunellePixels) window.LirunellePixels.track("InitiateCheckout", sub - deal.save);
+        var pieces = c.lines.reduce(function (n, l) { return n + l.qty; }, 0);
+        /* Lets the thank-you page ask the server whether Stripe has the order
+           as paid. Only Stripe's checkout ID and the server's proof are kept. */
+        if (/^cs_(?:live|test)_[A-Za-z0-9_-]{10,200}$/.test(d.session_id || "") && /^[a-f0-9]{64}$/.test(d.receipt_proof || "")) {
+          try { sessionStorage.setItem("lirunelle_pending_receipt_v1", JSON.stringify({ id: d.session_id, proof: d.receipt_proof, at: Date.now(), items: pieces })); } catch (e) {}
+        }
+        if (window.LirunelleTracking) window.LirunelleTracking.track("checkout_start", { value: sub - deal.save, items: pieces });
         location.href = d.url;
       })
       .catch(function (err) {
@@ -632,7 +637,7 @@
       else c.lines.push({ qty: 1, options: opts });
       c.engraved = c.lines.reduce(function (n, line) { return n + line.qty; }, 0);
       save(CART, c); updateCartCount();
-      if (window.LirunellePixels) window.LirunellePixels.track("AddToCart", linePrice(opts));
+      if (window.LirunelleTracking) window.LirunelleTracking.track("add_to_cart", { style: opts.style, metal: opts.metal, value: linePrice(opts) });
       location.href = "cart.html";
     });
     var introState = P.saleCodeAt();

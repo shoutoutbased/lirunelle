@@ -95,6 +95,61 @@ function cors(origin) {
 function json(body, status, origin) {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...cors(origin) } });
 }
+/* ---------- campaign labels and paid-order checks ----------
+   Campaign labels come from the shopper's browser, so they are cleaned
+   again here: short lowercase words only, no @, no long digit runs (click
+   or ad IDs), four known keys. Same rule as assets/pixels.js. */
+function campaignLabel(v) {
+  v = String(v == null ? "" : v).trim().toLowerCase().replace(/[\s+]+/g, "_");
+  return /^[a-z0-9][a-z0-9_.-]{0,39}$/.test(v) && !/\d{6,}/.test(v) ? v : "";
+}
+function cleanAttribution(a) {
+  if (!a || typeof a !== "object" || Array.isArray(a)) return null;
+  const out = {};
+  for (const k of ["source", "medium", "campaign", "content"]) { const v = campaignLabel(a[k]); if (v) out[k] = v; }
+  return out.source ? out : null;
+}
+/* The thank-you page proves it started this checkout with an HMAC of the
+   Stripe session ID, keyed from the Worker's own Stripe key, so no extra
+   secret is needed and guessed IDs are refused before Stripe is asked. */
+const SESSION_ID_RE = /^cs_(?:live|test)_[A-Za-z0-9_-]{10,200}$/;
+const RECEIPT_VERSION = "3";
+async function receiptProof(env, id) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", enc.encode("lirunelle-receipt-key:" + env.STRIPE_KEY), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", key, enc.encode("lirunelle-receipt-v3:" + id));
+  return Array.from(new Uint8Array(sig), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+function sameProof(a, b) {
+  if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
+  let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+/* Answers only paid / pending / invalid / unavailable, plus the paid total.
+   Never returns the customer's name, email, address or engraving. */
+async function purchaseStatus(env, body) {
+  const id = body && body.session_id, proof = body && body.proof;
+  if (typeof id !== "string" || !SESSION_ID_RE.test(id) || typeof proof !== "string" || !/^[a-f0-9]{64}$/.test(proof)) return { status: "invalid" };
+  if (!sameProof(await receiptProof(env, id), proof)) return { status: "invalid" };
+  let session;
+  try { session = await stripe(env, "GET", "checkout/sessions/" + encodeURIComponent(id)); }
+  catch (e) { return { status: "unavailable" }; }
+  const meta = session.metadata || {}, ageMs = Date.now() - Number(session.created) * 1000;
+  if (session.id !== id || meta.receipt_v !== RECEIPT_VERSION || !(ageMs >= 0 && ageMs < 3 * 86400000)) return { status: "invalid" };
+  if (session.mode !== "payment" || session.status !== "complete" || session.payment_status !== "paid" || session.currency !== "usd" ||
+      !Number.isSafeInteger(session.amount_total) || session.amount_total <= 0 || String(session.amount_total) !== meta.quoted_amount_cents) return { status: "pending" };
+  return { status: "paid", amount_cents: session.amount_total, currency: "USD" };
+}
+/* Whether the Stripe key may read checkout sessions (needed for paid-order
+   checks). Answers true or false only; asked at most every 10 minutes. */
+let readCheck = { at: 0, ok: null };
+async function receiptReadable(env) {
+  if (readCheck.ok !== null && Date.now() - readCheck.at < 600000) return readCheck.ok;
+  let ok = false;
+  try { await stripe(env, "GET", "checkout/sessions?limit=1"); ok = true; } catch (e) { ok = false; }
+  readCheck = { at: Date.now(), ok };
+  return ok;
+}
 const METAL_NAMES = { "gold-tone-sterling": "Gold-tone 925 sterling silver", "gold-plated": "gold plated", "rose-gold-plated": "rose gold plated", "silver-plated": "silver plated", "sterling-silver": "925 sterling silver" };
 /* Figaro and paperclip chains cost $10 more at Jeweliful, so they cost $21
    more here: at 50% off that still covers the $10. Keep in step with
@@ -254,6 +309,12 @@ async function createSession(env, body) {
   if (code) form.set("metadata[discount]", code + " on eligible personalized pieces only");
   form.set("metadata[pricing_version]", acceptedVersion);
   form.set("metadata[quoted_amount_cents]", String(q.amount_cents));
+  form.set("metadata[receipt_v]", RECEIPT_VERSION);
+  const campaign = cleanAttribution(body.attribution);
+  if (campaign) for (const [k, v] of Object.entries(campaign)) {
+    form.set(`metadata[marketing_${k}]`, v);
+    form.set(`payment_intent_data[metadata][marketing_${k}]`, v);
+  }
   // Recheck the clock just before calling Stripe, and fail closed on mismatch.
   const beforeStripe = Date.now();
   if (acceptedVersion === LEGACY_VERSION && !legacyCompatible(beforeStripe)) throw new Error("pricing_version");
@@ -268,7 +329,12 @@ async function createSession(env, body) {
     }
     throw new Error("amount_mismatch");
   }
-  return { url: session.url, code, amount_cents: q.amount_cents, pricing_version: acceptedVersion };
+  const result = { url: session.url, code, amount_cents: q.amount_cents, pricing_version: acceptedVersion };
+  // Optional extra for the thank-you page; checkout never depends on it.
+  if (SESSION_ID_RE.test(session.id || "")) {
+    try { const proof = await receiptProof(env, session.id); result.session_id = session.id; result.receipt_proof = proof; } catch (e) {}
+  }
+  return result;
 
 }
 
@@ -289,6 +355,16 @@ export default {
         legacy_ends_at: new Date(INTRO_END).toISOString(), flash_starts_at: Number.isFinite(FLASH_START) ? new Date(FLASH_START).toISOString() : null,
         flash_ends_at: Number.isFinite(FLASH_END) ? new Date(FLASH_END).toISOString() : null, sale_code: sale,
         necklace_percent: sale ? discountPercent("name-necklace", sale) : 0, keychain_percent: sale ? discountPercent("coin-keychain", sale) : 0, premium_sterling_percent: sale ? discountPercent("name-necklace", sale, "sterling-silver", "figaro") : 0 }, 200, origin);
+    }
+    if (url.pathname === "/receipt-check" && request.method === "GET") {
+      return json({ ok: true, key: !!env.STRIPE_KEY, can_read_sessions: env.STRIPE_KEY ? await receiptReadable(env) : false }, 200, origin);
+    }
+    if (url.pathname === "/purchase-status" && request.method === "POST") {
+      if (!ALLOWED_ORIGINS.includes(origin)) return json({ error: "origin" }, 403, origin);
+      if (!env.STRIPE_KEY) return json({ status: "unavailable" }, 200, origin);
+      let pbody;
+      try { pbody = await request.json(); } catch (e) { return json({ status: "invalid" }, 400, origin); }
+      return json(await purchaseStatus(env, pbody || {}), 200, origin);
     }
     if (url.pathname !== "/checkout" || request.method !== "POST") return json({ error: "not_found" }, 404, origin);
     if (!ALLOWED_ORIGINS.includes(origin)) return json({ error: "origin" }, 403, origin);
