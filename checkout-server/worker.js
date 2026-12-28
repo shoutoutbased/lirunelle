@@ -205,6 +205,17 @@ function describe(l) {
   return [l.name || "Picture", l.style.replace(/-/g, " "), l.metal.replace(/-/g, " "), l.chain + " " + l.length + "in", l.font && l.style !== "hebrew-name" ? "Jeweliful catalog font " + l.font.replace("font-", "") : "", l.month ? "month " + l.month : "", l.qty > 1 ? "x" + l.qty : "", skuFor(l)].filter(Boolean).join(", ");
 }
 
+/* Customer-facing confirmation must not expose internal partner SKUs, catalog
+   font numbers or fulfillment instructions. Keep describe() exclusively for
+   private order metadata; echo only the shopper's actual customization. */
+function describeForCustomer(l) {
+  const qty = l.qty > 1 ? "x" + l.qty : "";
+  const metal = METAL_NAMES[l.metal];
+  if (l.mynsu) return [MYNSU[l.style].name, metal, l.carat ? l.carat + " ct equivalent moissanite" : "lab-created moissanite", "adjustable 16–17.7 in", qty].filter(Boolean).join(", ");
+  if (l.style === "two-initial-disc") return [STYLE_NAMES[l.style], "First initial: " + l.firstInitial, "Second initial: " + l.secondInitial, metal, "cable " + l.length + " in", qty].filter(Boolean).join(", ");
+  return [STYLE_NAMES[l.style], l.picture ? "Picture engraving" : "Name: " + l.name, metal, l.style.includes("keychain") ? "" : l.chain + " " + l.length + " in", l.month && (l.style === "name-birthstone" || l.style === "birthstone-bar") ? "Birth month: " + l.month : "", qty].filter(Boolean).join(", ");
+}
+
 async function createSession(env, body) {
   const now = Date.now();
   const acceptedVersion = body.pricing_version;
@@ -244,7 +255,7 @@ async function createSession(env, body) {
     form.set(`line_items[${i}][quantity]`, String(r.qty));
     i++;
   }
-  /* Every piece's engraving goes with the payment and on the receipt page. */
+  /* Exact private fulfillment details travel with the payment metadata. */
   lines.forEach((l, k) => {
     form.set(`metadata[piece_${k + 1}]`, describe(l).slice(0, 480));
     /* The font as Jeweliful's catalog numbers it (its order page shows
@@ -254,8 +265,8 @@ async function createSession(env, body) {
     if (l.gift) form.set(`metadata[gift_note_${k + 1}]`, l.gift.slice(0, 480));
   });
   form.set("metadata[pieces]", String(pieces));
-  const summary = lines.map((l, k) => (k + 1) + ". " + describe(l)).join("\n");
-  form.set("custom_text[submit][message]", ((lines.some((l) => l.mynsu) ? "Your order: " : "Engraving: ") + summary).slice(0, 1200));
+  const summary = lines.map((l, k) => (k + 1) + ". " + describeForCustomer(l)).join("\n");
+  form.set("custom_text[submit][message]", ("Your order: " + summary).slice(0, 1200));
   form.set("payment_intent_data[description]", ("Lirunelle order: " + lines.map((l) => l.mynsu ? MYNSU[l.style].name : l.name || "Picture").join(", ")).slice(0, 1000));
   if (code) form.set("metadata[discount]", code + " on eligible personalized pieces only");
   form.set("metadata[pricing_version]", acceptedVersion);
