@@ -47,6 +47,11 @@
       var first = /^[A-Za-z]$/.test(o.firstInitial || "") ? o.firstInitial.toUpperCase() : "", second = /^[A-Za-z]$/.test(o.secondInitial || "") ? o.secondInitial.toUpperCase() : "";
       return { name: first + second, firstInitial: first, secondInitial: second, font: "font-7", metal: o.metal, chainStyle: "cable", chainLength: String(o.chainLength || ""), giftMessage: String(o.giftMessage || "").trim(), style: o.style, birthMonth: "", design: "", carat: "" };
     }
+    /* Teelaunch heart: two initials, steel in three finishes, its own chain */
+    if (o.style === "initial-heart") {
+      var f1 = /^[A-Za-z]$/.test(o.firstInitial || "") ? o.firstInitial.toUpperCase() : "", f2 = /^[A-Za-z]$/.test(o.secondInitial || "") ? o.secondInitial.toUpperCase() : "";
+      return { name: f1 + f2, firstInitial: f1, secondInitial: f2, font: "", metal: o.metal === "sterling-silver" ? "gold-plated" : o.metal, chainStyle: "adjustable", chainLength: "17", giftMessage: "", style: o.style, birthMonth: "", design: "", carat: "" };
+    }
     var gem = mynsuPiece(o.style);
     if (gem) return {
       name: "", font: "", metal: gem.metal, chainStyle: "cable", chainLength: "16",
@@ -114,6 +119,11 @@
     }
     var metal = { "gold-plated": "Gold plated", "rose-gold-plated": "Rose gold plated", "silver-plated": "Silver plated", "sterling-silver": "925 sterling silver" };
     var style = { cable: "Cable", box: "Box", figaro: "Figaro", paperclip: "Paperclip" };
+    if (o.style === "initial-heart") {
+      var hr = ["First initial: " + o.firstInitial + " · Second initial: " + o.secondInitial, "Initials with a heart between", "Finish: " + ({ "gold-plated": "Gold", "rose-gold-plated": "Rose gold", "silver-plated": "Silver" }[o.metal] || o.metal) + " on stainless steel", "Chain: 17 inches plus a 3 inch extension"];
+      if (o.giftMessage) hr.push("Gift message: " + o.giftMessage);
+      return hr;
+    }
     var charm = charmPiece(o.style);
     if (charm) {
       var cr = ["Fixed design, nothing engraved"];
@@ -414,7 +424,7 @@
       var lineStyle = line.options.style || "horizontal-bar";
       var lineName = (P.styleNames && P.styleNames[lineStyle]) || P.products.engraved.name;
       var opts = optionLabels(line.options).map(function (row) { return "<li>" + esc(row) + "</li>"; }).join("");
-      rows.push('<div class="cart-item"><div class="ph ph-photo"><img src="' + (lineStyle === "horizontal-bar" ? "assets/catalog/horizontal-bar.jpg" : "assets/covers/" + esc(lineStyle) + ".webp") + '" alt="" onerror="this.style.visibility=\'hidden\'"></div><div>' +
+      rows.push('<div class="cart-item"><div class="ph ph-photo"><img src="' + "assets/styled/sm/" + esc(lineStyle) + ".jpg" + '" alt="" onerror="if(!this.dataset.f){this.dataset.f=1;this.src=\'assets/covers/' + esc(lineStyle) + '.webp\'}else{this.style.visibility=\'hidden\'}"></div><div>' +
         '<h3 style="margin:0"><a href="' + (mynsuPiece(lineStyle) ? "index.html?piece=" + esc(lineStyle) + "#create" : "product-engraved.html?style=" + esc(lineStyle)) + '" style="color:var(--ink)">' + esc(lineName) + '</a></h3>' +
         '<ul class="cart-options">' + opts + '</ul>' +
         '<p class="price" style="margin:.35rem 0 0">' + money(linePrice(line.options)).replace(".00", "") + ' <span class="price-status">' + esc(P.statusLabel) + '</span></p>' +
@@ -649,10 +659,11 @@
       var opts = readProductOptions();
       var gemPiece = mynsuPiece(opts.style);
       if (gemPiece && !(P.mynsuOn && P.mynsuOn())) return;
-      if (opts.style === "two-initial-disc" && (!/^[A-Z]$/.test(opts.firstInitial) || !/^[A-Z]$/.test(opts.secondInitial) || opts.font !== "font-7" || opts.chainStyle !== "cable")) return;
+      if (opts.style === "initial-heart") { opts.chainStyle = "adjustable"; opts.chainLength = "17"; opts.font = ""; if (!/^[A-Z]$/.test(opts.firstInitial) || !/^[A-Z]$/.test(opts.secondInitial) || !opts.metal || opts.metal === "sterling-silver") return; }
+      else if (opts.style === "two-initial-disc" && (!/^[A-Z]$/.test(opts.firstInitial) || !/^[A-Z]$/.test(opts.secondInitial) || opts.font !== "font-7" || opts.chainStyle !== "cable")) return;
       var charmOpts = charmPiece(opts.style);
       if (charmOpts && (!opts.metal || !opts.chainStyle || !opts.chainLength || (charmOpts.month && !opts.birthMonth) || (charmOpts.variants && !/^[1-5]$/.test(opts.variant || "")))) return;
-      if (!gemPiece && !charmOpts && (!opts.metal || !opts.chainStyle || !opts.chainLength || !opts.font)) return;
+      if (!gemPiece && !charmOpts && opts.style !== "initial-heart" && (!opts.metal || !opts.chainStyle || !opts.chainLength || !opts.font)) return;
       if (!gemPiece && !charmOpts && !opts.name && opts.design !== "picture") return;
       if ((P.pricedStyles || ["horizontal-bar"]).indexOf(opts.style || "horizontal-bar") < 0) return;
       opts = cleanOptions(opts);

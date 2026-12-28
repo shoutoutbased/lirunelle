@@ -2,8 +2,8 @@
    styles page (from PRICING and LirunelleSale). No tracking here. */
 (function () {
   var PICKS = [
-    { id: "name-necklace", name: "Name necklace" },
-    { id: "hebrew-name", name: "Hebrew name" },
+    { id: "name-necklace", name: "Name necklace", pick: true },
+    { id: "hebrew-name", name: "Hebrew name", pick: true },
     { id: "heart", name: "Heart" },
     { id: "name-birthstone", name: "Name with birthstone" }
   ];
