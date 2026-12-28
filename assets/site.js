@@ -1,12 +1,12 @@
 /* Draft store behaviour: theme application, countdown, menu, mock controls.
    No network calls, no payments. Checkout is disabled in this draft. */
 (function () {
-  /* "Our pick" marks the styles Lirunelle chose to feature (Joshua, Dec 28).
-     It's an editorial pick, not a sales ranking. */
+  /* "🔥 Hot" marks the styles Joshua chose to feature (Dec 28).
+     A featured pick, not a sales ranking. */
   var OUR_PICKS = ["hebrew-name", "name-necklace", "two-initial-disc", "mynsu-truelove"];
   function markPick(html) {
     var m = /(?:style|piece)=([a-z0-9-]+)/.exec(html);
-    return m && OUR_PICKS.indexOf(m[1]) >= 0 ? html.replace(/^(<a [^>]*>)/, '$1<span class="pick-badge">Our pick</span>') : html;
+    return m && OUR_PICKS.indexOf(m[1]) >= 0 ? html.replace(/^(<a [^>]*>)/, '$1<span class="pick-badge">🔥 Hot</span>') : html;
   }
   var themes = window.STORE_THEMES || {};
   var params = new URLSearchParams(location.search);
