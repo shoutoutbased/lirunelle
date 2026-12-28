@@ -100,3 +100,20 @@
 .maker-next-row .maker-note{margin:0;color:var(--muted);font-size:.88rem;line-height:1.4}
 .maker-next-row .maker-note[hidden]{display:none}
 @media(max-width:899px){.maker-next-row{position:sticky;bottom:0;z-index:4;box-shadow:0 -7px 18px -15px rgba(28,25,23,.5);padding-bottom:max(.65rem,env(safe-area-inset-bottom))}}
+
+
+/* Designer as an experience (Dec 28): thicker progress bar that grows with
+   each answer, and questions that slide in the way the shopper is moving. */
+.maker-bar{height:5px;border-radius:999px;background:#ebe4d9;overflow:hidden}
+.maker-bar span{border-radius:999px;background:linear-gradient(90deg,#c9a46a,#1c1917);transition:width .6s cubic-bezier(.2,.8,.2,1)}
+.maker-count{font-weight:500}
+.pick{transition:transform .18s ease,box-shadow .18s ease,background-color .18s ease}
+.pick:active{transform:scale(.97)}
+.pick[aria-pressed="true"]{transform:scale(1.02)}
+@media (prefers-reduced-motion:no-preference){
+  .maker-panel.go-forward>.maker-question,.maker-panel.go-forward>.picks{animation:maker-fwd .45s cubic-bezier(.2,.7,.2,1) both}
+  .maker-panel.go-back>.maker-question,.maker-panel.go-back>.picks{animation:maker-bwd .45s cubic-bezier(.2,.7,.2,1) both}
+  @keyframes maker-fwd{from{opacity:0;transform:translateX(28px)}}
+  @keyframes maker-bwd{from{opacity:0;transform:translateX(-28px)}}
+}
+@media (prefers-reduced-motion:reduce){.maker-bar span,.pick{transition:none}.pick:active,.pick[aria-pressed="true"]{transform:none}}

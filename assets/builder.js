@@ -48,7 +48,7 @@ function start() {
   var CARATS = [["1", "1 ct equivalent", ""], ["2", "2 ct equivalent", "Reference photo"], ["3", "3 ct equivalent", ""]];
   var NOUN = { "rectangle-pendant": "rectangle", "coin-pendant": "coin", "disc": "disc", "hebrew-name": "name necklace", "name-necklace": "name necklace", "name-birthstone": "name necklace" };
   var HEBREW_DEMO = "\u05e9\u05d9\u05e8\u05d4";
-  var METALS = [["gold-plated", "Gold plated", "gold"], ["rose-gold-plated", "Rose gold plated", "rose"], ["silver-plated", "Silver plated", "silver"], ["sterling-silver", "925 sterling silver", "sterling"]];
+  var METALS = [["sterling-silver", "925 sterling silver", "sterling", "Solid sterling silver"], ["gold-plated", "Gold plated", "gold", "Plated brass"], ["rose-gold-plated", "Rose gold plated", "rose", "Plated brass"], ["silver-plated", "Silver plated", "silver", "Plated brass"]];
   var CHAINS = [["cable", "Cable", "Classic oval links"], ["box", "Box", "Neat square links"], ["figaro", "Figaro", "Three short, one long"], ["paperclip", "Paperclip", "Long, open links"]];
   var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   var MONTH_HEX = ["#a3102f", "#8a4fd0", "#86d3ec", "#f4f7fa", "#0f9a55", "#e2d0f2", "#d3122e", "#93c83c", "#1c4fcb", "#ee86b2", "#f5a51c", "#27a9dc"];
@@ -108,8 +108,8 @@ function start() {
   function updateProgress() {
     var steps = path(), i = steps.indexOf(step), total = steps.length - 1;
     var count = panel.querySelector(".maker-count"), bar = panel.querySelector(".maker-bar span");
-    if (count) count.textContent = (i + 1) + " of " + total;
-    if (bar) bar.style.width = Math.round((i + (step === "review" ? 0 : 0.5)) / total * 100) + "%";
+    if (count) count.textContent = step === "review" ? "Review" : "Step " + (i + 1) + " of " + total + (TITLE[step] ? " · " + TITLE[step] : "");
+    if (bar) bar.style.width = (step === "review" ? 100 : Math.round((i + 1) / (total + 1) * 100)) + "%";
   }
   function updateNext() {
     var next = panel.querySelector("[data-maker-next]"), note = panel.querySelector("[data-maker-next-note]");
@@ -147,16 +147,16 @@ function start() {
   function question(key) {
     var n = noun();
     return {
-      shape: "What shape feels right?",
+      shape: "Choose a shape",
       style: answers.shape ? SHAPES[answers.shape].ask : "",
-      birthMonth: "Whose birth month is it?",
-      carat: "How big should the stone be?",
-      metal: "Which metal for your " + n + "?",
+      birthMonth: "Choose a birth month",
+      carat: "Choose a stone size",
+      metal: "Choose your metal",
       name: answers.style === "two-initial-disc" ? "Which two initials?" : answers.style ? "What name goes on your " + n + "?" : "What name goes on your necklace?",
-      font: "How should " + (answers.name || "it") + " be written?",
-      chainStyle: "Which chain should hold your " + n + "?",
-      chainLength: "Where should your " + n + " sit?",
-      giftMessage: "Is it a gift?",
+      font: "Choose a font" + (answers.name ? " for " + answers.name : ""),
+      chainStyle: "Choose your chain",
+      chainLength: "Choose a length",
+      giftMessage: "Add a gift note?",
       review: answers.style === "two-initial-disc" ? "Your intertwined initials." : isMynsu(answers.style) ? "Your " + kindOf(answers.style).label + " necklace." : (answers.name ? "Made for " + answers.name + "." : "Your necklace.")
     }[key];
   }
@@ -257,7 +257,7 @@ function start() {
     if (key === "metal") METALS.forEach(function (m) {
       /* keychains are made plated only */
       if (m[0] === "sterling-silver" && pricing.hasSterling && !pricing.hasSterling(answers.style)) return;
-      box.appendChild(option(m[0], m[1], "", dot("", "metal-" + m[2])));
+      box.appendChild(option(m[0], m[1], m[3], dot("", "metal-" + m[2])));
     });
     if (key === "chainStyle") CHAINS.forEach(function (c) {
       var extra = (pricing.chainExtra || {})[c[0]];
@@ -434,18 +434,25 @@ function start() {
     return box;
   }
 
+  var lastPct = 0, lastIndex = -1, lastStep = "";
   function draw(focus) {
     var steps = path(), i = steps.indexOf(step), total = steps.length - 1;
     panel.textContent = "";
+    panel.classList.remove("go-forward", "go-back");
+    if (step !== lastStep && lastIndex >= 0) panel.classList.add(i < lastIndex ? "go-back" : "go-forward");
+    lastIndex = i; lastStep = step;
     var top = el("div", "maker-top");
     var back = el("button", "maker-back", "Back"); back.type = "button"; back.setAttribute("data-back", "");
     top.appendChild(back);
     if (step !== "review") {
-      top.appendChild(el("p", "maker-count", (i + 1) + " of " + total));
+      top.appendChild(el("p", "maker-count", "Step " + (i + 1) + " of " + total + (TITLE[step] ? " · " + TITLE[step] : "")));
     }
     panel.appendChild(top);
-    var bar = el("div", "maker-bar"), fill = el("span"); fill.style.width = Math.round((i + (step === "review" ? 0 : 0.5)) / total * 100) + "%";
+    var bar = el("div", "maker-bar"), fill = el("span"); fill.style.width = lastPct + "%";
     bar.setAttribute("aria-hidden", "true"); bar.appendChild(fill); panel.appendChild(bar);
+    lastPct = step === "review" ? 100 : Math.round((i + 1) / (total + 1) * 100);
+    // Commit the initial width before changing it; only the small bar animates.
+    void fill.offsetWidth; fill.style.width = lastPct + "%";
     var h = el("h2", "maker-question", question(step)); h.tabIndex = -1;
     panel.appendChild(h);
     panel.appendChild(body(step));

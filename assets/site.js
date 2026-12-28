@@ -185,6 +185,10 @@
         /* moissanite pieces open in the home page designer, piece chosen */
         if (style.gem) return '<a class="' + cls + '" href="index.html?piece=' + style.id + '#create"><img src="' + src + '" width="800" height="800" loading="lazy" alt="' + style.name + (style.id === "mynsu-romantic-token" ? ", 2 ct equivalent example" : "") + '"><div class="card-body"><h3>' + style.name + '</h3><p class="small muted">Ready-to-ship · Lab-created moissanite · Excluded from promotions</p><p class="small muted">' + window.PRICING.mynsu.pieces[style.id].metalLabel + '</p>' + (style.id === "mynsu-romantic-token" ? '<p class="small muted">2 ct equivalent shown</p>' : "") + '<p class="price">' + priceText(style) + "</p></div></a>";
         return '<a class="' + cls + '" href="' + page + "?style=" + style.id + '"><img src="' + src + '" width="800" height="800" loading="lazy" alt="' + style.name + (chosenPhoto ? (style.id === "two-initial-disc" ? ", shown with example initials" : ", shown with an example name") : "") + '"><div class="card-body"><h3>' + style.name + '</h3><p class="price">' + priceText(style) + "</p></div></a>";
+      }).map(function (html) {
+        // Editorial selection, not a sales or popularity claim.
+        var match = html.match(/(?:style|piece)=([^"#&]+)/);
+        return match && ["name-necklace", "hebrew-name", "two-initial-disc", "mynsu-truelove"].indexOf(match[1]) >= 0 ? html.replace(/^(<a [^>]*>)/, '$1<span class="pick-badge" aria-label="Hot editorial pick">Hot</span>') : html;
       }).join("");
     });
     {
@@ -493,8 +497,10 @@
           if (!panel) return;
           panel.hidden = finished || key !== current;
           var kicker = panel.querySelector(".choice-kicker");
-          if (kicker) kicker.textContent = (idx + 1) + " of " + steps.length;
+          if (kicker) kicker.textContent = "Step " + (idx + 1) + " of " + steps.length;
         });
+        var done = finished ? steps.length : Math.max(0, steps.indexOf(current)) + 1;
+        stepper.style.setProperty("--step-progress", Math.round(done / steps.length * 100) + "%");
         var summary = stepper.querySelector("[data-choice-summary]");
         var rows = [];
         steps.forEach(function (key) {

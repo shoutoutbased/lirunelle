@@ -426,7 +426,7 @@
       var q = quoteCompanion(c,style);
       html += '<div class="retention-choice"><strong>' + label + '</strong>';
       if (q) {
-        html += '<span class="small muted">Example: ' + esc(q.metal) + ' · ' + esc(q.chain) + ' chain</span>' +
+        html += '<span class="small muted">Second piece example: ' + esc(q.metal) + ' · ' + esc(q.chain) + ' chain</span>' +
           '<p class="retention-price">' + money(q.total/100) + ' for both <span class="small muted">(' + money(q.first/100) + ' + ' + money(q.second/100) + ')</span></p>';
         if (q.kind === "couples") html += '<p class="small">Couples package · Save ' + money(q.save) + ' vs regular prices. One offer per order.</p>';
         else if (q.kind === "multi" && q.bothEligible) html += '<p class="small">15% off both eligible pieces · Save ' + money(q.save) + ' vs regular prices.</p>';
@@ -437,7 +437,7 @@
       } else html += '<p class="small muted">Final price shown after choosing your options.</p>';
       html += '<a class="retention-design" href="product-engraved.html?style=' + style + '">Design the second piece</a></div>';
     });
-    return html + '<p class="small muted">Example totals use the options shown; choosing a different metal or chain changes the total. One offer per order. <button class="promo-skip" type="button" data-retention-action="dismiss">Dismiss</button></p>';
+    return html + '<p class="small muted">For the example total, select the stated metal and chain when designing the second piece. Different options may change the total. One offer per order. <button class="promo-skip" type="button" data-retention-action="dismiss">Dismiss</button></p>';
   }
   function renderRetention(c) {
     var box = document.querySelector("[data-cart-retention]");
@@ -504,7 +504,7 @@
       var lineStyle = line.options.style || "horizontal-bar";
       var lineName = (P.styleNames && P.styleNames[lineStyle]) || P.products.engraved.name;
       var opts = optionLabels(line.options).map(function (row) { return "<li>" + esc(row) + "</li>"; }).join("");
-      rows.push('<div class="cart-item"><div class="ph ph-photo"><img src="' + (lineStyle === "horizontal-bar" ? "assets/catalog/horizontal-bar.jpg" : "assets/covers/" + esc(lineStyle) + ".webp") + '" alt="" onerror="this.style.visibility=\'hidden\'"></div><div>' +
+      rows.push('<div class="cart-item"><div class="ph ph-photo"><img src="' + ("assets/styled/sm/" + esc(lineStyle) + ".jpg") + '" alt="Product example" loading="lazy" onerror="if(!this.dataset.f){this.dataset.f=1;this.src=\'assets/covers/' + esc(lineStyle) + '.webp\'}else{this.style.visibility=\'hidden\'}"></div><div>' +
         '<h3 style="margin:0"><a href="' + (mynsuPiece(lineStyle) ? "index.html?piece=" + esc(lineStyle) + "#create" : "product-engraved.html?style=" + esc(lineStyle)) + '" style="color:var(--ink)">' + esc(lineName) + '</a></h3>' +
         '<ul class="cart-options">' + opts + '</ul>' +
         (!validHebrewOptions(line.options) ? '<p class="small muted" role="alert">' + esc(HEBREW_REVIEW_NOTE) + '</p>' : '') +
