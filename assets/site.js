@@ -321,7 +321,7 @@
         "birthstone-bar": "A horizontal bar about 38 by 6 mm, engraved with a name, with a small birthstone crystal near one end.",
         "vertical-bar": "A vertical bar about 35 by 6.5 mm, engraved with a name down its length.",
         "disc": "A round disc, 16 mm across, engraved with a name.",
-        "two-initial-disc": "Two overlapping serif initials engraved on a round disc. Approx. 18 mm wide, 1 mm thick, with a cable chain. Launch price, excluded from other offers.",
+        "two-initial-disc": "Two overlapping serif initials engraved on a round disc. Approx. 18 mm wide, 1 mm thick, with a cable chain. Launch price; standard promotions excluded. Any eligible couples package is shown in the cart.",
         "square": "A square, 15 by 15 mm, engraved with a name.",
         "heart": "A heart about 17 by 15 mm, engraved with a name and held by a small ring at each side.",
         "heart-pendant": "A heart pendant engraved with a name, hung from a single ring.",

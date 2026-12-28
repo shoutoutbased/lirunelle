@@ -287,7 +287,7 @@ function start() {
         input.addEventListener("input", function () { input.value = /^[A-Za-z]$/.test(input.value) ? input.value.toUpperCase() : ""; answers[field[0]] = input.value; next.disabled = !validAnswer("name"); remember(true); drawLook(false); });
         form.appendChild(label); form.appendChild(input);
       });
-      next.disabled = !validAnswer("name"); form.appendChild(el("p", "maker-note", "One English letter in each field. Fixed overlapping serif lettering. Launch price; excluded from other offers.")); form.appendChild(next);
+      next.disabled = !validAnswer("name"); form.appendChild(el("p", "maker-note", "One English letter in each field. Fixed overlapping serif lettering. Launch price; standard promotions excluded. Any eligible couples package is shown in the cart.")); form.appendChild(next);
       form.addEventListener("submit", function (e) { e.preventDefault(); if (validAnswer("name")) { answers.name = answers.firstInitial + answers.secondInitial; forward(); } }); return form;
     }
     if (key === "name") {

@@ -204,16 +204,16 @@
     var count = c.lines.filter(dealLine).reduce(function(n,l){return n+l.qty;},0);
     var total = c.lines.reduce(function(n,l){return n+l.qty*Math.round(linePrice(l.options)*100);},0);
     function save(code) {
-      if (!CODES[code]) return 0;
+      if (!CODES[code] && code !== "COUPLES") return 0;
       return c.lines.reduce(function(n,l){
-        if (!dealLine(l)) return n;
         var price = linePrice(l.options);
-        return n + l.qty * (Math.round(price * 100) - Math.round(P.discountUnit(price, P.discountPercent(l.options.style, code, l.options.metal, l.options.chainStyle)) * 100));
+        return n + l.qty * (Math.round(price * 100) - P.checkoutUnitCents(l.options,code));
       },0);
     }
     var auto = count >= 3 ? "MULTI20" : count >= 2 ? "MULTI15" : "";
     var manual = typed === "GIFT25" ? typed : "", saleCode = P.saleCodeAt(), top = {code:"",save:0,kind:"",amountCents:total};
-    [[saleCode,"automatic"],[manual,"typed"],[auto,"multi"]].forEach(function(pair){
+    var exactPair = P.couplesOn() && c.lines.reduce(function(n,l){return n+l.qty;},0)===2 && c.lines.every(function(l){return P.couplesStyle(l.options.style);}) && c.lines.some(function(l){return l.options.style==="two-initial-disc";});
+    [[saleCode,"automatic"],[manual,"typed"],[auto,"multi"],[exactPair?"COUPLES":"","couples"]].forEach(function(pair){
       var cents=save(pair[0]); if (cents>total-top.amountCents) top={code:pair[0],save:cents/100,kind:pair[1],amountCents:total-cents};
     });
     // Do not submit unknown/expired shopper codes. Show a useful message and keep the valid best price.
@@ -229,7 +229,7 @@
     var lines = [];
     c.lines.forEach(function (l) { var o = cleanOptions(l.options); lines.push({ qty: l.qty, style: o.style || "horizontal-bar", metal: o.metal, chainStyle: o.chainStyle, chainLength: o.chainLength, font: o.font, name: o.name, firstInitial: o.firstInitial, secondInitial: o.secondInitial, birthMonth: o.birthMonth, giftMessage: o.giftMessage, design: o.design, carat: o.carat }); });
     btn.setAttribute("aria-busy", "true"); btn.textContent = "Opening secure checkout…";
-    fetch(SERVER + "/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: lines, code: code, pricing_version: CO.pricingVersion, catalog_capability: P.mynsuOn() ? P.mynsu.capability : null, expected_amount_cents: deal.amountCents }) })
+    fetch(SERVER + "/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: lines, code: code, pricing_version: CO.pricingVersion, catalog_capability: P.mynsuOn() ? P.mynsu.capability : null, couples_capability: P.couplesVerified ? CO.couplesCapability : null, expected_amount_cents: deal.amountCents }) })
       .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.url || d.url.indexOf("https://checkout.stripe.com/") !== 0) throw new Error(d.error || "checkout"); return d; }); })
       .then(function (d) {
         // Never redirect if the server quote/version differs from what was displayed.
@@ -396,8 +396,8 @@
     var firstRegular = Math.round(linePrice(o)*100);
     var metalNames = {"gold-plated":"Gold plated","rose-gold-plated":"Rose gold plated","silver-plated":"Silver plated","sterling-silver":"925 sterling silver"};
     var bothEligible = dealLine(line) && dealLine({options:next});
-    var first = Math.round(P.discountUnit(firstRegular/100, P.discountPercent(o.style,pair.code,o.metal,o.chainStyle))*100);
-    var second = Math.round(P.discountUnit(regular/100, P.discountPercent(style,pair.code,metal,chain))*100);
+    var first = P.checkoutUnitCents(o,pair.code);
+    var second = P.checkoutUnitCents(next,pair.code);
     // The authoritative cart calculation already excludes fixed-price pieces.
     if (first + second !== pair.amountCents) return null;
     return {style:style,metal:metalNames[metal],chain:chain,first:first,second:second,total:pair.amountCents,save:pair.save,code:pair.code,kind:pair.kind,bothEligible:bothEligible,initials:style==="two-initial-disc" || o.style==="two-initial-disc",gem:!!mynsuPiece(o.style)};
@@ -413,10 +413,12 @@
       if (q) {
         html += '<span class="small muted">Example: ' + esc(q.metal) + ' · ' + esc(q.chain) + ' chain</span>' +
           '<p class="retention-price">' + money(q.total/100) + ' for both <span class="small muted">(' + money(q.first/100) + ' + ' + money(q.second/100) + ')</span></p>';
-        if (q.kind === "multi" && q.bothEligible) html += '<p class="small">15% off both eligible pieces · Save ' + money(q.save) + ' vs regular prices.</p>';
+        if (q.kind === "couples") html += '<p class="small">Couples package · Save ' + money(q.save) + ' vs regular prices. One offer per order.</p>';
+        else if (q.kind === "multi" && q.bothEligible) html += '<p class="small">15% off both eligible pieces · Save ' + money(q.save) + ' vs regular prices.</p>';
         else if (q.kind === "automatic" || q.kind === "typed") html += '<p class="small">Your best current offer is included on eligible pieces; no extra couples discount.</p>';
         else html += '<p class="small">No pair discount on this combination.</p>';
-        if (q.initials || q.gem) html += '<p class="small muted">Fixed-price initials and ready-to-ship moissanite are excluded from promotions.</p>';
+        if (q.gem) html += '<p class="small muted">Ready-to-ship moissanite is excluded from promotions.</p>';
+        if (q.initials && q.kind !== "couples") html += '<p class="small muted">Initials launch price is excluded from standard promotions; the matching-pair offer applies only when eligible and best.</p>';
       } else html += '<p class="small muted">Final price shown after choosing your options.</p>';
       html += '<a class="retention-design" href="product-engraved.html?style=' + style + '">Design the second piece</a></div>';
     });
@@ -529,7 +531,10 @@
       var onlyInitials = includesInitials && r.c.lines.every(function (l) { return l.options.style === "two-initial-disc"; });
       hint.textContent = !P.saleVerified ? "Checking the current checkout offer." : onlyGems ? "Ready-to-ship collection is excluded from promotions." : onlyInitials ? "Launch price, excluded from other offers." : P.introActive() ? "Sale savings are included in your total. Only one offer applies." : "Buy 2 eligible personalized pieces for 15% off those pieces, or 3+ for 20% off. One offer per order.";
       if (P.saleVerified && includesGems && !onlyGems) hint.textContent += " Ready-to-ship moissanite is excluded from offers.";
-      if (P.saleVerified && includesInitials && !onlyInitials) hint.textContent += " Intertwined initials launch price is excluded from other offers.";
+      if (P.saleVerified && includesInitials) {
+        if (P.couplesOn()) hint.textContent = r.c.engraved === 2 && cartDeal(r.c).kind === "couples" ? "Couples package applied automatically. One offer per order." : "Intertwined initials: fixed launch price, except an eligible two-piece couples package. Other offers cannot stack.";
+        else if (!onlyInitials) hint.textContent += " Intertwined initials launch price is excluded from other offers.";
+      }
     }
     if (!P.saleVerified) {
       slot.querySelector("[data-cart-total]").textContent = "Checking price…";
@@ -553,7 +558,7 @@
     var deals = useServer() ? [cartDeal(r.c)] : r.c.lines.map(lineDeal);
     var dealSave = deals.reduce(function (n, d) { return n + d.save; }, 0);
     names = [];
-    deals.forEach(function (d) { if (d.save > 0) { var label = d.kind === "automatic" ? "Automatic sale" : d.code; if (names.indexOf(label) < 0) names.push(label); } });
+    deals.forEach(function (d) { if (d.save > 0) { var label = d.kind === "automatic" ? "Automatic sale" : d.kind === "couples" ? "Couples package" : d.code; if (names.indexOf(label) < 0) names.push(label); } });
     var saved = dealSave;
     r.total = r.sub - dealSave;
     renderPromoNote(deals);
@@ -586,7 +591,8 @@
     if (manual === "invalid") text += (text ? " " : "") + "That promo code is not available.";
     if (manual === "ineligible") text += (text ? " " : "") + "That promo code does not apply to items in this cart.";
     if (manual === "better") text += (text ? " " : "") + "A better offer is applied. Your entered code is saved; only one offer can apply.";
-    if (cart().lines.some(function (l) { return l.options.style === "two-initial-disc"; })) text += (text ? " " : "") + "Intertwined initials launch price is excluded from other offers.";
+    if (deals.some(function(d){return d.kind==="couples";})) text += (text ? " " : "") + "Couples package applied automatically. One offer per order.";
+    else if (cart().lines.some(function(l){return l.options.style==="two-initial-disc";})) text += (text?" ":"") + (P.couplesOn()?"Initials may qualify for an exact two-piece couples package; otherwise fixed price.":"Intertwined initials launch price is excluded from other offers.");
     msg.textContent = text;
   }
   function mountPromoBox() {

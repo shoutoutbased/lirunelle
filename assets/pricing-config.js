@@ -49,7 +49,7 @@ window.PRICING = {
      everything with 50% off is at least 20"): at 50% off (40% for keychains)
      every piece, chain and metal still keeps $20 after Jeweliful's cost, $6
      shipping and Stripe's 2.9% + 30c. The intertwined initials disc keeps its
-     launch price (no discounts apply to it). */
+     launch price (excluded from ordinary discounts; exact pair rule is capability-gated). */
   stylePrices: {
     "coin-keychain":         [71, null],
     "vertical-bar-keychain": [73, null],
@@ -85,6 +85,7 @@ window.PRICING = {
     /* Site-issued pricing rules. The Worker bakes the exact verified line prices;
        no Stripe coupon is needed, and the code is valid only on this storefront. */
     pricingVersion: "2027-flash-v6",
+    couplesCapability: "couples-v1",
     flashStartsAt: "2026-12-27T17:05:00.000Z", // Fixed, matching checkout Worker UTC start; never automatically reset.
     introEndsAt: "2027-01-04T05:00:00.000Z",
     automaticSaleCode: "FLASH50",
@@ -211,3 +212,15 @@ window.PRICING.saleText = function (code) {
   return code === "FLASH50" ? "35–50% off selected necklaces and pendants (35% for sterling Figaro or paperclip), 40% off keychains" : "";
 };
 window.PRICING.discountUnit = function (amount, percent) { return Math.round(Math.round(amount * 100) * (100 - percent) / 100) / 100; };
+
+/* Optional exact two-piece offer; negotiated independently of catalog/price version. */
+window.PRICING.couplesOn = function () {
+  var P=window.PRICING, start=Date.parse(P.checkout.flashStartsAt), now=P.saleClock?P.saleClock():Date.now();
+  return P.couplesVerified === true && Number.isFinite(start) && now >= start+86400000;
+};
+window.PRICING.couplesStyle = function(style) { return ["name-necklace","hebrew-name","two-initial-disc"].indexOf(style)>=0; };
+window.PRICING.checkoutUnitCents = function (o, code) {
+  var P=window.PRICING, base=Math.round(P.priceFor(o.style,o.metal,o.chainStyle,o.carat)*100);
+  if(code==="COUPLES") return o.style==="two-initial-disc"?base-400:P.couplesStyle(o.style)?Math.round(base*85/100):base;
+  return Math.round(P.discountUnit(base/100,P.discountPercent(o.style,code,o.metal,o.chainStyle))*100);
+};
