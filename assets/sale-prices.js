@@ -71,7 +71,7 @@
     var requestedAt = clock();
     var controller = typeof AbortController === "function" ? new AbortController() : null, timeoutId;
     var requestOpts = { cache: "no-store", credentials: "omit" }; if (controller) requestOpts.signal = controller.signal;
-    var healthRequest = fetch(checkout.serverUrl.replace(/\/$/, "") + "/health?pricing_version=" + encodeURIComponent(checkout.pricingVersion) + (pricing.mynsuOn() ? "&catalog_capability=" + encodeURIComponent(pricing.mynsu.capability) : ""), requestOpts).then(function (r) { if (!r.ok) throw Error("health"); return r.json(); });
+    var healthRequest = fetch(checkout.serverUrl.replace(/\/$/, "") + "/health?pricing_version=" + encodeURIComponent(checkout.pricingVersion) + (pricing.mynsuOn() ? "&catalog_capability=" + encodeURIComponent(pricing.mynsu.capability) : "") + "&couples_capability=" + encodeURIComponent(checkout.couplesCapability), requestOpts).then(function (r) { if (!r.ok) throw Error("health"); return r.json(); });
     var timeout = new Promise(function (_, reject) { timeoutId = setTimeout(function () { if (controller) controller.abort(); reject(Error("health timeout")); }, 8000); });
     Promise.race([healthRequest, timeout])
       .then(function (h) {
@@ -82,9 +82,11 @@
             h.necklace_percent !== pricing.discountPercent("name-necklace", code) || h.keychain_percent !== pricing.discountPercent("coin-keychain", code) || h.premium_sterling_percent !== pricing.discountPercent("name-necklace", code, "sterling-silver", "figaro")) throw Error("pricing version");
         var base = clock(), roundTrip = Math.max(0, base - requestedAt);
         pricing.saleClock = function () { return h.server_time_ms + roundTrip + Math.max(0, clock() - base); };
+        var expectedCouples = Number.isFinite(Date.parse(checkout.flashStartsAt)) && h.server_time_ms >= Date.parse(checkout.flashStartsAt)+86400000;
+        pricing.couplesVerified = h.couples_capability === checkout.couplesCapability && h.couples_active === expectedCouples;
         clearTimeout(timeoutId); inFlight = false; verified = true; healthFailed = false; pricing.saleVerified = true; pricing.saleHealthFailed = false; timer = node; phase = pricing.saleCodeAt(); cutoff = pricing.saleEndAt();
         mount(); tick(); if (window.dispatchEvent) window.dispatchEvent(new Event("lirunelle:pricing-verified"));
-      }).catch(function () { clearTimeout(timeoutId); inFlight = false; healthFailed = true; pricing.saleVerified = false; pricing.saleHealthFailed = true; mount(); if (window.dispatchEvent) window.dispatchEvent(new Event("lirunelle:pricing-verified")); if (healthRetries++ < 1) retryTimer = setTimeout(initCountdown, 1500); });
+      }).catch(function () { clearTimeout(timeoutId); inFlight = false; healthFailed = true; pricing.saleVerified = false; pricing.couplesVerified = false; pricing.saleHealthFailed = true; mount(); if (window.dispatchEvent) window.dispatchEvent(new Event("lirunelle:pricing-verified")); if (healthRetries++ < 1) retryTimer = setTimeout(initCountdown, 1500); });
   }
   function retryPricing() { if (inFlight || verified) return; if (retryTimer) clearTimeout(retryTimer); healthRetries=0; healthFailed=false; pricing.saleHealthFailed=false; mount(); if (window.dispatchEvent) window.dispatchEvent(new Event("lirunelle:pricing-verified")); initCountdown(); }
   window.LirunelleSale = { priceLabel: priceLabel, offerText: offerText, remainingAt: remainingAt, retry: retryPricing };

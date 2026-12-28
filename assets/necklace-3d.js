@@ -474,7 +474,9 @@ function ensureHebrew() {
   } catch (err) { hebrewReady = Promise.resolve(); }
   return hebrewReady;
 }
-export function hebrewOnly(text) { return String(text || "").replace(/['\u05F3\u2019]/g, "\u05F3").replace(/[^\u05D0-\u05EA\u05F3 ]/g, "").replace(/ +/g, " ").trim(); }
+export function hebrewOnly(text) {
+  return typeof text === "string" && /^[\u05D0-\u05EA]+(?: [\u05D0-\u05EA]+)*(?![\s\S])/.test(text) && text.replace(/ /g, "").length <= 10 ? text : "";
+}
 
 function cutoutFamily(spec, state) {
   if (spec.script === "hebrew") return '"' + HEBREW_FAMILY + '", "Frank Ruhl Libre", "David Libre", "Noto Serif Hebrew", "David", "Times New Roman", serif';
@@ -484,10 +486,9 @@ function cutoutFamily(spec, state) {
 /* Draw the name, add a thin bar along the top of the letters so they hold
    together as one piece (as the real cut-out does), and return the mask. */
 function nameMask(spec, state) {
-  var label = String(state.name || "").trim();
-  /* the Hebrew piece is cut only in Hebrew letters, so it shows only those */
-  if (spec.script === "hebrew") label = hebrewOnly(label);
-  label = label.slice(0, spec.maxLetters || 10) || (spec.script === "hebrew" ? "שירה" : "Claire");
+  // Preserve every verified Hebrew letter and space. For invalid editor
+  // input, show the example rather than a silently altered name.
+  var label = spec.script === "hebrew" ? (hebrewOnly(state.name) || "שירה") : (String(state.name || "").trim().slice(0, spec.maxLetters || 10) || "Claire");
   var H = 220, pad = 30, c = canvasOf(8, 8), cx = c.getContext("2d", { willReadFrequently: true });
   var family = cutoutFamily(spec, state);
   cx.font = "700 " + H + "px " + family;
@@ -1206,7 +1207,8 @@ export function createStage(box, options) {
 /* ---------- product page viewer ---------- */
 
 function readState(viewer) {
-  var typed = (viewer.getAttribute("data-typed-name") || "").trim();
+  var typed = viewer.getAttribute("data-typed-name") || "";
+  if (viewer.getAttribute("data-style") !== "hebrew-name") typed = typed.trim();
   return {
     style: viewer.getAttribute("data-style") || "horizontal-bar",
     metal: viewer.getAttribute("data-metal") || "gold-plated",

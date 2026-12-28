@@ -40,7 +40,7 @@
       giftMessage: "", style: o.style, birthMonth: "", design: "",
       carat: gem.carats ? (gem.carats[String(o.carat)] ? String(o.carat) : "2") : ""
     };
-    var name = String(o.name || "").trim().slice(0, o.style === "name-necklace" ? 11 : 10);
+    var name = o.style === "hebrew-name" ? (typeof o.name === "string" ? o.name : "") : String(o.name || "").trim().slice(0, o.style === "name-necklace" ? 11 : 10);
     var design = o.design === "picture" ? "picture" : "";
     var font = /^font-(?:[1-9]|[1-3][0-9]|4[0-7]|5[5-9]|60)$/.test(o.font) ? o.font : d.font;
     var metals = { "gold-plated": 1, "rose-gold-plated": 1, "silver-plated": 1, "sterling-silver": 1 };
@@ -48,6 +48,7 @@
     var lengths = { "14": 1, "16": 1, "18": 1, "20": 1, "22": 1, "24": 1 };
     return {
       name: name,
+      hebrewReviewed: o.style === "hebrew-name" ? o.hebrewReviewed || "" : "",
       font: font,
       metal: metals[o.metal] ? o.metal : d.metal,
       chainStyle: styles[o.chainStyle] ? o.chainStyle : d.chainStyle,
@@ -61,7 +62,7 @@
   }
   function optionKey(o) {
     o = cleanOptions(o);
-    return [o.name, o.firstInitial, o.secondInitial, o.font, o.metal, o.chainStyle, o.chainLength, o.giftMessage, o.style, o.birthMonth, o.design, o.carat].join("\u0001");
+    return [o.name, o.hebrewReviewed, o.firstInitial, o.secondInitial, o.font, o.metal, o.chainStyle, o.chainLength, o.giftMessage, o.style, o.birthMonth, o.design, o.carat].join("\u0001");
   }
   function readProductOptions() {
     var box = document.querySelector("[data-product-options]");
@@ -73,7 +74,8 @@
     var style = val("style") || "horizontal-bar";
     return {
       firstInitial: val("firstInitial"), secondInitial: val("secondInitial"),
-      name: String(val("name") || "").trim().slice(0, style === "name-necklace" ? 11 : 10),
+      name: style === "hebrew-name" ? String(val("name") || "") : String(val("name") || "").trim().slice(0, style === "name-necklace" ? 11 : 10),
+      hebrewReviewed: style === "hebrew-name" && window.LirunelleHebrew && window.LirunelleHebrew.valid(val("name")) ? window.LirunelleHebrew.revision : "",
       font: val("font"),
       metal: val("metal"),
       chainStyle: val("chainStyle"),
@@ -85,6 +87,11 @@
       carat: val("carat")
     };
   }
+  function validHebrewOptions(o) {
+    return o.style !== "hebrew-name" || (!!window.LirunelleHebrew && o.hebrewReviewed === window.LirunelleHebrew.revision && !o.design && window.LirunelleHebrew.valid(o.name));
+  }
+  function needsHebrewReview(c) { return c.lines.some(function (line) { return !validHebrewOptions(line.options); }); }
+  var HEBREW_REVIEW_NOTE = "A saved Hebrew name needs review. Remove that piece and design it again to confirm the exact spelling. No payment taken.";
   function optionLabels(o) {
     o = cleanOptions(o);
     var gem = mynsuPiece(o.style);
@@ -117,7 +124,7 @@
   /* One Stripe payment link per price tier (plated, plated with stone,
      sterling, sterling with stone). */
   function linkFor(o) {
-    if (mynsuPiece(o.style)) return "";
+    if (mynsuPiece(o.style) || o.style === "hebrew-name") return "";
     var tier = P.tierFor ? P.tierFor(o.style || "horizontal-bar", o.metal) : "plated";
     var l = (CO.links || {})[tier] || "";
     return LINK_RE.test(l) ? l : "";
@@ -204,16 +211,16 @@
     var count = c.lines.filter(dealLine).reduce(function(n,l){return n+l.qty;},0);
     var total = c.lines.reduce(function(n,l){return n+l.qty*Math.round(linePrice(l.options)*100);},0);
     function save(code) {
-      if (!CODES[code]) return 0;
+      if (!CODES[code] && code !== "COUPLES") return 0;
       return c.lines.reduce(function(n,l){
-        if (!dealLine(l)) return n;
         var price = linePrice(l.options);
-        return n + l.qty * (Math.round(price * 100) - Math.round(P.discountUnit(price, P.discountPercent(l.options.style, code, l.options.metal, l.options.chainStyle)) * 100));
+        return n + l.qty * (Math.round(price * 100) - P.checkoutUnitCents(l.options,code));
       },0);
     }
     var auto = count >= 3 ? "MULTI20" : count >= 2 ? "MULTI15" : "";
     var manual = typed === "GIFT25" ? typed : "", saleCode = P.saleCodeAt(), top = {code:"",save:0,kind:"",amountCents:total};
-    [[saleCode,"automatic"],[manual,"typed"],[auto,"multi"]].forEach(function(pair){
+    var exactPair = P.couplesOn() && c.lines.reduce(function(n,l){return n+l.qty;},0)===2 && c.lines.every(function(l){return P.couplesStyle(l.options.style);}) && c.lines.some(function(l){return l.options.style==="two-initial-disc";});
+    [[saleCode,"automatic"],[manual,"typed"],[auto,"multi"],[exactPair?"COUPLES":"","couples"]].forEach(function(pair){
       var cents=save(pair[0]); if (cents>total-top.amountCents) top={code:pair[0],save:cents/100,kind:pair[1],amountCents:total-cents};
     });
     // Do not submit unknown/expired shopper codes. Show a useful message and keep the valid best price.
@@ -223,13 +230,14 @@
   function goServer(btn) {
     var c = cart();
     if (!c.lines.length) return;
+    if (needsHebrewReview(c)) { var hn = document.querySelector("[data-checkout-note]"); if (hn) hn.textContent = HEBREW_REVIEW_NOTE; return; }
     if (!P.saleVerified) { var pendingNote = document.querySelector("[data-checkout-note]"); if (pendingNote) pendingNote.textContent = "Pricing is not verified. Refresh and try again. No payment taken."; return; }
     var deal = cartDeal(c), code = deal.manual || (deal.kind === "automatic" ? deal.code : "");
     if (deal.error) { renderPromoNote([deal]); return; }
     var lines = [];
-    c.lines.forEach(function (l) { var o = cleanOptions(l.options); lines.push({ qty: l.qty, style: o.style || "horizontal-bar", metal: o.metal, chainStyle: o.chainStyle, chainLength: o.chainLength, font: o.font, name: o.name, firstInitial: o.firstInitial, secondInitial: o.secondInitial, birthMonth: o.birthMonth, giftMessage: o.giftMessage, design: o.design, carat: o.carat }); });
+    c.lines.forEach(function (l) { var o = cleanOptions(l.options); lines.push({ qty: l.qty, style: o.style || "horizontal-bar", metal: o.metal, chainStyle: o.chainStyle, chainLength: o.chainLength, font: o.font, name: o.name, hebrewReviewed: o.hebrewReviewed, firstInitial: o.firstInitial, secondInitial: o.secondInitial, birthMonth: o.birthMonth, giftMessage: o.giftMessage, design: o.design, carat: o.carat }); });
     btn.setAttribute("aria-busy", "true"); btn.textContent = "Opening secure checkout…";
-    fetch(SERVER + "/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: lines, code: code, pricing_version: CO.pricingVersion, catalog_capability: P.mynsuOn() ? P.mynsu.capability : null, expected_amount_cents: deal.amountCents, attribution: window.LirunelleTracking ? window.LirunelleTracking.attribution() : null }) })
+    fetch(SERVER + "/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: lines, code: code, pricing_version: CO.pricingVersion, catalog_capability: P.mynsuOn() ? P.mynsu.capability : null, couples_capability: P.couplesVerified ? CO.couplesCapability : null, expected_amount_cents: deal.amountCents, attribution: window.LirunelleTracking ? window.LirunelleTracking.attribution() : null }) })
       .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.url || d.url.indexOf("https://checkout.stripe.com/") !== 0) throw new Error(d.error || "checkout"); return d; }); })
       .then(function (d) {
         // Never redirect if the server quote/version differs from what was displayed.
@@ -253,6 +261,7 @@
           return;
         }
         /* a piece in a font Jeweliful doesn't make it in */
+        if (err && err.message === "hebrew_name") { var hn = document.querySelector("[data-checkout-note]"); if (hn) hn.textContent = HEBREW_REVIEW_NOTE; return; }
         if (err && err.message === "initials") { var inf = document.querySelector("[data-checkout-note]"); if (inf) inf.textContent = "Please choose two individual initials, a cable chain and an available length for the intertwined initials necklace. No payment taken."; return; }
         if (err && err.message === "unavailable") { var un=document.querySelector("[data-checkout-note]"); if(un) un.textContent="A selected design is unavailable. Refresh and review your cart. No payment taken."; return; }
         if (err && err.message === "chain_unavailable") { var chf=document.querySelector("[data-checkout-note]"); if(chf) chf.textContent="A selected chain is unavailable for this style. Remove that piece and design it again. No payment taken."; return; }
@@ -382,6 +391,111 @@
 
   /* ---------- cart page rendering ---------- */
   var itemsBox;
+  // A last-piece confirmation is a one-time, inline choice per tab session.
+  // Keep/undo never creates a second item or persists a new copy of engraving data.
+  var retention = { pending: null, kept: "", undo: null, asked: false };
+  var RETENTION_KEY = "lirunelle_last_piece_prompt_v1";
+  try { retention.asked = sessionStorage.getItem(RETENTION_KEY) === "1"; } catch (_) {}
+  function lastLine(c) { return c.engraved === 1 && c.lines.length === 1 && c.lines[0].qty === 1 ? c.lines[0] : null; }
+  function canRestore(line) { return !!line && (!mynsuPiece(line.options.style) || (P.mynsuOn && P.mynsuOn())); }
+  function quoteCompanion(c, style) {
+    var line = lastLine(c);
+    if (!line || !validHebrewOptions(line.options) || !P.saleVerified || !useServer() || !linePrice(line.options) || ["name-necklace", "two-initial-disc"].indexOf(style) < 0) return null;
+    var o = line.options, metal = ["gold-plated","rose-gold-plated","silver-plated","sterling-silver"].indexOf(o.metal) >= 0 ? o.metal : "gold-plated";
+    var chain = style === "two-initial-disc" ? "cable" : (["cable","box","figaro","paperclip"].indexOf(o.chainStyle) >= 0 ? o.chainStyle : "cable");
+    var next = {style:style,metal:metal,chainStyle:chain,chainLength:o.chainLength, name:"",font:style === "two-initial-disc" ? "font-7" : "font-2"};
+    var regular = Math.round(linePrice(next)*100);
+    if (!regular) return null;
+    var pair = cartDeal({lines:[line,{qty:1,options:next}]});
+    var firstRegular = Math.round(linePrice(o)*100);
+    var metalNames = {"gold-plated":"Gold plated","rose-gold-plated":"Rose gold plated","silver-plated":"Silver plated","sterling-silver":"925 sterling silver"};
+    var bothEligible = dealLine(line) && dealLine({options:next});
+    var first = P.checkoutUnitCents(o,pair.code);
+    var second = P.checkoutUnitCents(next,pair.code);
+    // The authoritative cart calculation already excludes fixed-price pieces.
+    if (first + second !== pair.amountCents) return null;
+    return {style:style,metal:metalNames[metal],chain:chain,first:first,second:second,total:pair.amountCents,save:pair.save,code:pair.code,kind:pair.kind,bothEligible:bothEligible,initials:style==="two-initial-disc" || o.style==="two-initial-disc",gem:!!mynsuPiece(o.style)};
+  }
+  function retentionOffer(c) {
+    var line = lastLine(c);
+    if (!line || retention.kept !== optionKey(line.options)) return "";
+    if (!validHebrewOptions(line.options)) return '<h3 tabindex="-1" data-retention-focus>Review your Hebrew spelling</h3><p class="small">Please remove and redesign this older saved piece before choosing a matching piece.</p><button type="button" class="promo-skip" data-retention-action="dismiss">Dismiss</button>';
+    var html = '<h3 tabindex="-1" data-retention-focus>Make it a pair</h3><p class="small">One for you, one for someone special. Choose their own name or initials.</p>';
+    ["name-necklace","two-initial-disc"].forEach(function(style) {
+      var label = style === "name-necklace" ? "Another name necklace" : "Intertwined initials disc";
+      var q = quoteCompanion(c,style);
+      html += '<div class="retention-choice"><strong>' + label + '</strong>';
+      if (q) {
+        html += '<span class="small muted">Example: ' + esc(q.metal) + ' · ' + esc(q.chain) + ' chain</span>' +
+          '<p class="retention-price">' + money(q.total/100) + ' for both <span class="small muted">(' + money(q.first/100) + ' + ' + money(q.second/100) + ')</span></p>';
+        if (q.kind === "couples") html += '<p class="small">Couples package · Save ' + money(q.save) + ' vs regular prices. One offer per order.</p>';
+        else if (q.kind === "multi" && q.bothEligible) html += '<p class="small">15% off both eligible pieces · Save ' + money(q.save) + ' vs regular prices.</p>';
+        else if (q.kind === "automatic" || q.kind === "typed") html += '<p class="small">Your best current offer is included on eligible pieces; no extra couples discount.</p>';
+        else html += '<p class="small">No pair discount on this combination.</p>';
+        if (q.gem) html += '<p class="small muted">Ready-to-ship moissanite is excluded from promotions.</p>';
+        if (q.initials && q.kind !== "couples") html += '<p class="small muted">Initials launch price is excluded from standard promotions; the matching-pair offer applies only when eligible and best.</p>';
+      } else html += '<p class="small muted">Final price shown after choosing your options.</p>';
+      html += '<a class="retention-design" href="product-engraved.html?style=' + style + '">Design the second piece</a></div>';
+    });
+    return html + '<p class="small muted">Example totals use the options shown; choosing a different metal or chain changes the total. One offer per order. <button class="promo-skip" type="button" data-retention-action="dismiss">Dismiss</button></p>';
+  }
+  function renderRetention(c) {
+    var box = document.querySelector("[data-cart-retention]");
+    if (!box) return;
+    var line = lastLine(c), html = "", mode = "";
+    if (retention.pending && (!line || optionKey(line.options) !== retention.pending.key)) retention.pending = null;
+    if (retention.undo && c.engraved) retention.undo = null;
+    if (retention.pending) {
+      mode = "confirm";
+      html = '<h3 tabindex="-1" data-retention-focus>Remove your last piece?</h3><p class="small">You can keep your personalized selection or remove it.</p><div class="retention-actions"><button type="button" class="btn" data-retention-action="remove">Remove</button><button type="button" class="btn" data-retention-action="keep">Keep it</button></div>';
+    } else if (retention.undo && !c.engraved && canRestore(retention.undo)) {
+      mode = "undo";
+      html = '<p class="small" role="status">Your piece was removed.</p><button type="button" class="btn" data-retention-action="undo" data-retention-focus>Undo removal</button><button type="button" class="promo-skip" data-retention-action="dismiss">Dismiss</button>';
+    } else if (line && retention.kept === optionKey(line.options)) {
+      mode = "offer"; html = retentionOffer(c);
+    }
+    // Do not destroy a focused button on a routine pricing refresh.
+    if (box.getAttribute("data-retention-mode") !== mode || box.innerHTML !== html) { box.innerHTML = html; box.setAttribute("data-retention-mode", mode); }
+    box.hidden = !mode;
+  }
+  function focusRetention(selector) {
+    var target = document.querySelector(selector || "[data-cart-retention] [data-retention-focus]");
+    if (target && target.focus) target.focus();
+  }
+  function rememberCart(c) {
+    c.lines = c.lines.filter(function (line) { return line.qty > 0; });
+    c.engraved = c.lines.reduce(function (n, line) { return n + line.qty; }, 0);
+    save(CART,c); maybeStartBogo(c); renderAll(); updateCartCount();
+  }
+  function removeLast(c) {
+    var line = lastLine(c);
+    if (!line) return false;
+    retention.undo = {qty:1,options:line.options}; retention.pending = null; retention.kept = "";
+    c.lines = []; rememberCart(c); focusRetention(); return true;
+  }
+  function requestLastRemoval(c, from) {
+    var line = lastLine(c);
+    if (!line) return false;
+    if (retention.pending) { focusRetention(); return true; }
+    if (retention.asked) return removeLast(c);
+    retention.asked = true;
+    try { sessionStorage.setItem(RETENTION_KEY,"1"); } catch (_) {}
+    retention.pending = {key:optionKey(line.options),from:from};
+    retention.kept = ""; renderRetention(c); focusRetention(); return true;
+  }
+  function retentionAction(action,c) {
+    var pending = retention.pending, line = lastLine(c);
+    if (action === "remove" && pending && line && optionKey(line.options) === pending.key) { removeLast(c); return; }
+    if ((action === "keep" || action === "escape") && pending) {
+      retention.pending = null; retention.kept = action === "keep" && line && optionKey(line.options) === pending.key ? pending.key : "";
+      renderRetention(c); if (retention.kept) focusRetention(); else focusRetention(pending.from); return;
+    }
+    if (action === "undo" && retention.undo && !c.engraved && canRestore(retention.undo)) {
+      var restored = retention.undo; retention.undo = null; c.lines = [restored]; retention.kept = optionKey(restored.options);
+      rememberCart(c); focusRetention(); return;
+    }
+    if (action === "dismiss") { retention.pending = null; retention.kept = ""; retention.undo = null; renderRetention(c); focusRetention(c.engraved ? "[data-remove-line]" : ".cart-items .link-line"); }
+  }
   function renderItems() {
     if (!itemsBox) return;
     var c = cart();
@@ -393,6 +507,7 @@
       rows.push('<div class="cart-item"><div class="ph ph-photo"><img src="' + (lineStyle === "horizontal-bar" ? "assets/catalog/horizontal-bar.jpg" : "assets/covers/" + esc(lineStyle) + ".webp") + '" alt="" onerror="this.style.visibility=\'hidden\'"></div><div>' +
         '<h3 style="margin:0"><a href="' + (mynsuPiece(lineStyle) ? "index.html?piece=" + esc(lineStyle) + "#create" : "product-engraved.html?style=" + esc(lineStyle)) + '" style="color:var(--ink)">' + esc(lineName) + '</a></h3>' +
         '<ul class="cart-options">' + opts + '</ul>' +
+        (!validHebrewOptions(line.options) ? '<p class="small muted" role="alert">' + esc(HEBREW_REVIEW_NOTE) + '</p>' : '') +
         '<p class="price" style="margin:.35rem 0 0">' + money(linePrice(line.options)).replace(".00", "") + ' <span class="price-status">' + esc(P.statusLabel) + '</span></p>' +
         '<div class="cart-line-actions"><div class="qty"><button type="button" data-line="' + index + '" data-d="-1" aria-label="Decrease quantity">−</button><span>' + line.qty + '</span><button type="button" data-line="' + index + '" data-d="1" aria-label="Increase quantity">+</button></div>' +
         '<button type="button" class="promo-skip" data-remove-line="' + index + '">Remove</button></div>' +
@@ -432,7 +547,10 @@
       var onlyInitials = includesInitials && r.c.lines.every(function (l) { return l.options.style === "two-initial-disc"; });
       hint.textContent = !P.saleVerified ? "Checking the current checkout offer." : onlyGems ? "Ready-to-ship collection is excluded from promotions." : onlyInitials ? "Launch price, excluded from other offers." : P.introActive() ? "Sale savings are included in your total. Only one offer applies." : "Buy 2 eligible personalized pieces for 15% off those pieces, or 3+ for 20% off. One offer per order.";
       if (P.saleVerified && includesGems && !onlyGems) hint.textContent += " Ready-to-ship moissanite is excluded from offers.";
-      if (P.saleVerified && includesInitials && !onlyInitials) hint.textContent += " Intertwined initials launch price is excluded from other offers.";
+      if (P.saleVerified && includesInitials) {
+        if (P.couplesOn()) hint.textContent = r.c.engraved === 2 && cartDeal(r.c).kind === "couples" ? "Couples package applied automatically. One offer per order." : "Intertwined initials: fixed launch price, except an eligible two-piece couples package. Other offers cannot stack.";
+        else if (!onlyInitials) hint.textContent += " Intertwined initials launch price is excluded from other offers.";
+      }
     }
     if (!P.saleVerified) {
       slot.querySelector("[data-cart-total]").textContent = "Checking price…";
@@ -440,6 +558,7 @@
       slot.querySelector("[data-cart-offers]").innerHTML = "";
       var main = document.querySelector("[data-checkout-main]"), note = document.querySelector("[data-checkout-note]");
       if (main) main.hidden = true;
+      var ups = document.querySelector("[data-cart-upsells]"); if (ups) ups.innerHTML = "";
       if (note) { note.textContent = P.saleHealthFailed ? "Could not verify pricing. " : "Checking the price with our checkout server…";
         if (P.saleHealthFailed && window.LirunelleSale && window.LirunelleSale.retry) { var retry=document.createElement("button"); retry.type="button"; retry.className="btn"; retry.textContent="Retry pricing"; retry.addEventListener("click",function(){window.LirunelleSale.retry();}); note.appendChild(retry); }
       }
@@ -455,7 +574,7 @@
     var deals = useServer() ? [cartDeal(r.c)] : r.c.lines.map(lineDeal);
     var dealSave = deals.reduce(function (n, d) { return n + d.save; }, 0);
     names = [];
-    deals.forEach(function (d) { if (d.save > 0) { var label = d.kind === "automatic" ? "Automatic sale" : d.code; if (names.indexOf(label) < 0) names.push(label); } });
+    deals.forEach(function (d) { if (d.save > 0) { var label = d.kind === "automatic" ? "Automatic sale" : d.kind === "couples" ? "Couples package" : d.code; if (names.indexOf(label) < 0) names.push(label); } });
     var saved = dealSave;
     r.total = r.sub - dealSave;
     renderPromoNote(deals);
@@ -488,7 +607,8 @@
     if (manual === "invalid") text += (text ? " " : "") + "That promo code is not available.";
     if (manual === "ineligible") text += (text ? " " : "") + "That promo code does not apply to items in this cart.";
     if (manual === "better") text += (text ? " " : "") + "A better offer is applied. Your entered code is saved; only one offer can apply.";
-    if (cart().lines.some(function (l) { return l.options.style === "two-initial-disc"; })) text += (text ? " " : "") + "Intertwined initials launch price is excluded from other offers.";
+    if (deals.some(function(d){return d.kind==="couples";})) text += (text ? " " : "") + "Couples package applied automatically. One offer per order.";
+    else if (cart().lines.some(function(l){return l.options.style==="two-initial-disc";})) text += (text?" ":"") + (P.couplesOn()?"Initials may qualify for an exact two-piece couples package; otherwise fixed price.":"Intertwined initials launch price is excluded from other offers.");
     msg.textContent = text;
   }
   function mountPromoBox() {
@@ -515,6 +635,7 @@
     var note = document.querySelector("[data-checkout-note]");
     if (!main || !off || !note) return;
     var lines = r.c.lines;
+    if (needsHebrewReview(r.c)) { main.hidden = true; off.hidden = true; note.textContent = HEBREW_REVIEW_NOTE; return; }
     var live = lines.length > 0 && lines.every(function (l) { return !!payUrl(l.options); });
     if (useServer() && lines.length) {
       main.hidden = false; off.hidden = true; main.href = "#checkout";
@@ -537,19 +658,15 @@
   function renderUpsells(r) {
     var box = document.querySelector("[data-cart-upsells]");
     if (!box) return;
-    var html = [];
-    // Multi-buy: only when a tier applies, or the cart is exactly one item short of the next tier.
-    if (C.multiBuy.enabled && r.qty > 0) {
-      if (r.bundleType === "multi" && r.bundleSave > 0) {
-        // already shown as the applied discount; nothing more to say
-      } else {
-        var next = C.multiBuy.tiers.filter(function (t) { return r.qty < t.qty; })[0];
-        if (next && next.qty - r.qty === 1 && r.bundleType !== "bogo") {
-          html.push('<p class="moment moment-multi">Add one more piece to save ' + next.percent + '%.</p>');
-        }
-      }
-    }
-    box.innerHTML = html.join("");
+    box.innerHTML = "";
+    // The explicit retention panel handles the one-piece offer; never make
+    // a generic extra-discount claim while a stronger current offer wins.
+    if (!C.multiBuy.enabled || !P.saleVerified || !useServer()) return;
+    var eligible = r.c.lines.filter(dealLine);
+    var count = eligible.reduce(function(n,l){return n+l.qty;},0);
+    if (count !== 2 || cartDeal(r.c).kind !== "multi") return;
+    var quote = cartDeal({lines:r.c.lines.concat([{qty:1,options:eligible[0].options}])});
+    if (quote.code === "MULTI20") box.innerHTML = '<p class="moment moment-multi">Add one more eligible personalized piece for 20% off eligible pieces.</p>';
   }
 
   /* ---------- product pages: one relevant offer moment each ---------- */
@@ -561,7 +678,7 @@
     if (up) up.innerHTML = "";
   }
 
-  function renderAll() { renderItems(); renderSummary(); }
+  function renderAll() { renderItems(); renderSummary(); renderRetention(cart()); }
 
   function init() {
     renderProductExtras();
@@ -579,14 +696,20 @@
       mountPromoHint();
       renderAll();
       window.addEventListener("lirunelle:pricing-verified", renderAll);
+      document.addEventListener("keydown", function(e) {
+        if (e.key === "Escape" && retention.pending && e.target.closest("[data-cart-retention]")) { e.preventDefault(); retentionAction("escape",cart()); }
+      });
       document.addEventListener("click", function (e) {
         var c = cart(), changed = false;
+        var act = e.target.closest("[data-retention-action]");
+        if (act) { retentionAction(act.getAttribute("data-retention-action"),c); return; }
         var q = e.target.closest("[data-line]");
         if (q) {
           var idx = parseInt(q.getAttribute("data-line"), 10);
           var line = c.lines[idx];
           if (line) {
             var next = line.qty + parseInt(q.getAttribute("data-d"), 10);
+            if (next <= 0 && requestLastRemoval(c,'[data-line="' + idx + '"][data-d="-1"]')) return;
             var others = c.engraved - line.qty;
             line.qty = Math.max(0, Math.min(9 - others, next));
             changed = true;
@@ -595,7 +718,10 @@
         var rm = e.target.closest("[data-remove-line]");
         if (rm) {
           var ri = parseInt(rm.getAttribute("data-remove-line"), 10);
-          if (c.lines[ri]) { c.lines.splice(ri, 1); changed = true; }
+          if (c.lines[ri]) {
+            if (requestLastRemoval(c,'[data-remove-line="' + ri + '"]')) return;
+            c.lines.splice(ri, 1); changed = true;
+          }
         }
         var ad = e.target.closest("[data-add]");
         if (ad) {
@@ -608,9 +734,8 @@
         if (e.target.closest("[data-gift-add]")) { c.gift = true; changed = true; }
         if (e.target.closest("[data-gift-remove]")) { c.gift = false; changed = true; }
         if (changed) {
-          c.lines = c.lines.filter(function (line) { return line.qty > 0; });
-          c.engraved = c.lines.reduce(function (n, line) { return n + line.qty; }, 0);
-          save(CART, c); maybeStartBogo(c); renderAll(); updateCartCount();
+          retention.pending = null; retention.kept = ""; retention.undo = null;
+          rememberCart(c);
         }
       });
     }
@@ -623,6 +748,7 @@
       if (k !== "engraved") return;
       if (c.engraved >= 9) { location.href = "cart.html"; return; }
       var opts = readProductOptions();
+      if (!validHebrewOptions(opts)) return;
       var gemPiece = mynsuPiece(opts.style);
       if (gemPiece && !(P.mynsuOn && P.mynsuOn())) return;
       if (opts.style === "two-initial-disc" && (!/^[A-Z]$/.test(opts.firstInitial) || !/^[A-Z]$/.test(opts.secondInitial) || opts.font !== "font-7" || opts.chainStyle !== "cable")) return;
