@@ -13,7 +13,8 @@
     grid.innerHTML = PICKS.map(function (p) {
       var amount = P.fromPrice(p.id), sale = window.LirunelleSale;
       var price = sale && P.stylePrices && P.stylePrices[p.id] ? sale.priceLabel(amount, true, false, p.id) : (amount ? "From $" + amount : "");
-      return '<a class="shop-tile" href="product-engraved.html?style=' + p.id + '">' + (p.pick ? '<span class="pick-badge" aria-label="Hot editorial pick">Hot</span>' : '') + '<img src="assets/styled/sm/' + p.id + '.jpg" width="400" height="400" loading="lazy" alt="' + p.name + ', shown with an example name"><span>' + p.name + '</span><p class="tile-price">' + price + '</p></a>';
+      var catalog = window.LirunelleCatalog, canonical = (P.styleNames || {})[p.id] || p.name, displayName = catalog ? catalog.name(p.id, p.name) : p.name;
+      return '<a class="shop-tile" href="product-engraved.html?style=' + p.id + '" data-fulfillment-style="' + p.id + '" data-fulfillment-name="' + canonical + '">' + (catalog && catalog.featured(p.id) ? '<span class="pick-badge" aria-label="Featured editorial pick">Featured</span>' : '') + '<img src="assets/styled/sm/' + p.id + '.jpg" width="400" height="400" loading="lazy" alt="' + canonical + ', shown with an example name"><span>' + displayName + '</span><p class="tile-price">' + price + '</p></a>';
     }).join("");
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", render); else render();

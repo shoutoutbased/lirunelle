@@ -10,7 +10,8 @@ function start() {
   var stageBox = maker.querySelector("[data-maker-stage]"), panel = maker.querySelector("[data-maker-panel]");
   var invite = maker.querySelector("[data-maker-invite]"), look = maker.querySelector("[data-maker-look]");
   var pricing = window.PRICING || {}, priced = pricing.pricedStyles || [];
-  var DEMO = "Claire";
+  var DEMO = "Claire", catalog = window.LirunelleCatalog;
+  function catalogName(id, fallback) { return catalog ? catalog.name(id, fallback) : fallback; }
 
   /* ---------- the questions ---------- */
 
@@ -37,12 +38,12 @@ function start() {
   /* Ready-to-ship collection, not personalized. */
   var MYNSU = (pricing.mynsuOn && pricing.mynsuOn()) ? (pricing.mynsu || { pieces: {} }) : null;
   if (MYNSU) SHAPES.moissanite = { label: "Moissanite", noun: "necklace", cover: "moissanite", ask: "Which moissanite necklace?", kinds: [
-    { value: "mynsu-truelove", label: "Truelove", note: "A heart-cut stone in six prongs" },
-    { value: "mynsu-inseparabile", label: "Inseparabile", note: "A heart-cut stone over an open sparkling heart" },
-    { value: "mynsu-endear", label: "Endear", note: "An open heart lined with stones" },
-    { value: "mynsu-heaven", label: "Heaven", note: "A round stone in a winged heart, gold tone" },
-    { value: "mynsu-lullaby", label: "Lullaby", note: "A crescent moon holding a little heart" },
-    { value: "mynsu-romantic-token", label: "Romantic Token", note: "One round stone, 1, 2 or 3 ct equivalent" }] };
+    { value: "mynsu-truelove", label: catalogName("mynsu-truelove", "Truelove"), note: "A heart-cut stone in six prongs" },
+    { value: "mynsu-inseparabile", label: catalogName("mynsu-inseparabile", "Inseparabile"), note: "A heart-cut stone over an open sparkling heart" },
+    { value: "mynsu-endear", label: catalogName("mynsu-endear", "Endear"), note: "An open heart lined with stones" },
+    { value: "mynsu-heaven", label: catalogName("mynsu-heaven", "Heaven"), note: "A round stone in a winged heart, gold tone" },
+    { value: "mynsu-lullaby", label: catalogName("mynsu-lullaby", "Lullaby"), note: "A crescent moon holding a little heart" },
+    { value: "mynsu-romantic-token", label: catalogName("mynsu-romantic-token", "Romantic Token"), note: "One round stone, 1, 2 or 3 ct equivalent" }] };
   function isMynsu(style) { return !!(MYNSU && pricing.isMynsu && pricing.isMynsu(style)); }
   function pausedGem(a) { return !MYNSU && !!(a && (a.shape === "moissanite" || (pricing.isMynsu && pricing.isMynsu(a.style)))); }
   var CARATS = [["1", "1 ct equivalent", ""], ["2", "2 ct equivalent", "Reference photo"], ["3", "3 ct equivalent", ""]];
@@ -376,7 +377,10 @@ function start() {
       if (k === "review") return;
       var row = el("div");
       row.appendChild(el("dt", "", TITLE[k]));
-      row.appendChild(el("dd", "", k === "giftMessage" ? (answers.giftMessage || "None") : shown(k)));
+      var value = k === "giftMessage" ? (answers.giftMessage || "None") : k === "style" ? catalogName(answers.style, shown(k)) : shown(k);
+      var detail = el("dd", "", value);
+      if (k === "style") detail.setAttribute("data-fulfillment-name", (pricing.styleNames || {})[answers.style] || shown(k));
+      row.appendChild(detail);
       var b = el("button", "", "Change"); b.type = "button"; b.setAttribute("data-go", k); b.setAttribute("aria-label", "Change " + TITLE[k].toLowerCase());
       row.appendChild(b);
       list.appendChild(row);

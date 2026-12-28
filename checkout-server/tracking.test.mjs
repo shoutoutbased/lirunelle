@@ -36,7 +36,12 @@ function mockStripe(state) {
 
 // The $43 intertwined initials necklace (plated, cable). Launch price, no discounts.
 const initials = { qty: 1, style: "two-initial-disc", metal: "gold-plated", chainStyle: "cable", chainLength: "18", font: "font-7", firstInitial: "A", secondInitial: "J" };
-const pricingVersion = "2027-flash-v6";
+// Keep this offline receipt/attribution test pinned to the current Worker's
+// contract rather than whichever earlier flash-sale version was active.
+const health = await worker.fetch(new Request("https://worker.test/health", { headers: { Origin: origin } }), env);
+assert.equal(health.status, 200);
+const { pricing_version: pricingVersion } = await health.json();
+assert.match(pricingVersion, /^2027-[a-z0-9-]+$/);
 
 test("checkout keeps its price, adds only clean campaign labels, and returns a proof", async () => {
   const state = { calls: [], readable: true };

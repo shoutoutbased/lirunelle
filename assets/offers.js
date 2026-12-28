@@ -502,9 +502,10 @@
     var rows = [];
     c.lines.forEach(function (line, index) {
       var lineStyle = line.options.style || "horizontal-bar";
-      var lineName = (P.styleNames && P.styleNames[lineStyle]) || P.products.engraved.name;
+      var canonicalName = (P.styleNames && P.styleNames[lineStyle]) || P.products.engraved.name;
+      var lineName = window.LirunelleCatalog ? window.LirunelleCatalog.name(lineStyle, canonicalName) : canonicalName;
       var opts = optionLabels(line.options).map(function (row) { return "<li>" + esc(row) + "</li>"; }).join("");
-      rows.push('<div class="cart-item"><div class="ph ph-photo"><img src="' + ("assets/styled/sm/" + esc(lineStyle) + ".jpg") + '" alt="Product example" loading="lazy" onerror="if(!this.dataset.f){this.dataset.f=1;this.src=\'assets/covers/' + esc(lineStyle) + '.webp\'}else{this.style.visibility=\'hidden\'}"></div><div>' +
+      rows.push('<div class="cart-item" data-fulfillment-style="' + esc(lineStyle) + '" data-fulfillment-name="' + esc(canonicalName) + '"><div class="ph ph-photo"><img src="' + ("assets/styled/sm/" + esc(lineStyle) + ".jpg") + '" alt="Product example" loading="lazy" onerror="if(!this.dataset.f){this.dataset.f=1;this.src=\'assets/covers/' + esc(lineStyle) + '.webp\'}else{this.style.visibility=\'hidden\'}"></div><div>' +
         '<h3 style="margin:0"><a href="' + (mynsuPiece(lineStyle) ? "index.html?piece=" + esc(lineStyle) + "#create" : "product-engraved.html?style=" + esc(lineStyle)) + '" style="color:var(--ink)">' + esc(lineName) + '</a></h3>' +
         '<ul class="cart-options">' + opts + '</ul>' +
         (!validHebrewOptions(line.options) ? '<p class="small muted" role="alert">' + esc(HEBREW_REVIEW_NOTE) + '</p>' : '') +
