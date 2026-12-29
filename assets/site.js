@@ -213,10 +213,12 @@
       });
     }
 
-    // Picture upload: a drop area with a preview, in place of the plain file button
+    // Picture quote: local-only drop area and preview. The email app handles attachments.
     var uploadInput = document.querySelector("[data-upload-input]");
     var dropzone = document.querySelector("[data-dropzone]");
     if (uploadInput && dropzone) {
+      // Discard obsolete filename metadata from earlier versions of this page.
+      try { localStorage.removeItem("lirunelle_upload_name"); } catch (err) {}
       var emptyBox = dropzone.querySelector("[data-dropzone-empty]");
       var fileBox = dropzone.querySelector("[data-dropzone-file]");
       var preview = dropzone.querySelector("[data-upload-preview]");
@@ -239,6 +241,8 @@
         lastUrl = "";
         uploadInput.value = "";
         if (preview) preview.removeAttribute("src");
+        if (nameEl) nameEl.textContent = "";
+        if (sizeEl) sizeEl.textContent = "";
         fileBox.hidden = true;
         emptyBox.hidden = false;
         dropzone.classList.remove("has-file");
@@ -266,7 +270,6 @@
         fileBox.hidden = false;
         dropzone.classList.add("has-file");
         if (submitBtn) submitBtn.disabled = false;
-        try { localStorage.setItem("lirunelle_upload_name", file.name); } catch (err) {}
       };
       uploadInput.addEventListener("change", function () {
         useFile(uploadInput.files && uploadInput.files[0]);
@@ -800,11 +803,11 @@
           var co = (window.PRICING && window.PRICING.checkout) || {};
           var to = /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(co.orderEmail || "") ? co.orderEmail : "";
           if (!to) return;
-          var file = f.querySelector("[data-upload-input]"), note = f.querySelector("#upload-note");
-          var body = ["Hi Lirunelle,", "", "I'd like this picture engraved on a pendant. I've attached it to this email.",
-            file && file.files && file.files[0] ? "Picture: " + file.files[0].name : "",
-            note && note.value ? "Note: " + note.value : "", "", "Thank you"].filter(function (l, i) { return l !== "" || i === 1 || i === 5; });
-          location.href = "mailto:" + to + "?subject=" + encodeURIComponent("Picture engraving") + "&body=" + encodeURIComponent(body.join("\n"));
+          var note = f.querySelector("#upload-note");
+          var body = ["Hi Lirunelle,", "", "I’d like a quote to engrave a picture on a pendant."];
+          if (note && note.value) body.push("Note: " + note.value);
+          body.push("", "Thank you");
+          location.href = "mailto:" + to + "?subject=" + encodeURIComponent("Picture engraving quote") + "&body=" + encodeURIComponent(body.join("\n"));
         }
       });
     });
