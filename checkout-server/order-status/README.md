@@ -9,6 +9,22 @@ The storefront currently has no durable order DB, authenticated order tracking p
 - Show “Estimated arrival” separately, labeled as a non-guaranteed date range and adjusted only with a documented real update. No elapsed-time-driven advancement or invented warehouse/carrier events. Tracking links appear only for real confirmed shipment, validated carrier provider/number. Do not expose supplier IDs or customer addresses in the public status view.
 - If the customer loses the private link, accept Lirunelle order number + checkout email and send a fresh one-time magic link only when the verified email matches. Show the same response whether an order exists or not; rate-limit by IP and hashed lookup key. An order number/email pair alone must never return order details. Expired or wrong-order credentials fail closed.
 
+## Estimated workshop timeline (customer-facing copy; Dec 29 request)
+
+Alongside the verified status, show a separate card headed **Your jewelry journey — estimated**. Caption: “Here's what typically happens while your custom piece is being made. These steps are estimates; your confirmed order status and tracking appear above.” The card is a planning aid, never an event log.
+
+| Typical business days after supplier acceptance | Estimated preparation |
+| --- | --- |
+| 1–2 | Design preparation — “Your personalization is typically reviewed and prepared for engraving.” |
+| 3–4 | Making your piece — “Your jewelry is typically engraved and finished during this part of production.” |
+| 5–6 | Final touches — “This is when pieces are usually checked and prepared for dispatch.” |
+
+- Confirmed labels outside this card: “Order received!” only after verified payment; “Our workshop has your order” only after confirmed supplier acceptance and recorded internal order reference; “In production” only with supplier confirmation. Never automatically promote a confirmed status, send an email claiming a stage, or create a shipment based solely on time.
+- Highlight a typical time window with an explicit **Estimated** label only after recorded supplier acceptance, using Eastern business dates and known supplier holidays/closures. Do not display an individual task completion checkmark or percent complete from elapsed time. Supplier-specific timing (Jeweliful normal 3–6 business days production, then tracked transit) is separate from the estimated arrival already shown; use actual supplier evidence to adjust. Never reuse the custom production phases for ready-to-ship items, holds, or refunded/canceled orders.
+- At the end of the usual production window with no real shipment, show “Tracking not available yet” plus the human help link and flag the owner to check dispatch. Only say “We're checking with our workshop” after an actual check was initiated. If the supplier confirms an exception, show a current verified update; do not keep restarting the estimated timeline.
+- Use actual tracking/carrier data for shipment and delivery, including partial orders. Test with a synthetic paid order and time offsets, weekend/holiday/hold, partial shipment, delayed or canceled fulfillment, and signed-out access. The estimated presentation must not mutate the lifecycle database or make fake emails.
+- Validate the flow against the owner's mother's sample order once it arrives: actual confirmation-to-dispatch timing, tracking, finish, and packaging. No customer-visible tracker or messages until the existing release gates are met.
+
 ## Backend and owner workflow
 
 1. Provision a private Cloudflare D1 database (draft schema in this folder) or an equivalent owner-controlled durable transaction store, connected to the existing Worker only after authenticating the account. Create an `/api/order/*` route on the Lirunelle origin with no public DB access. Admin endpoints require verified identity and role via a protected admin hostname / Cloudflare Access JWT, signature, issuer and audience verification, CSRF protection and an audit actor ID; never rely on a browser-only password, guessed order number or hidden admin URL.
