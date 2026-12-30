@@ -1,0 +1,31 @@
+/* Lirunelle One Only pages */
+.oo .oo-lead{max-width:38rem;color:var(--muted)}
+.oo-grid{display:grid;gap:2rem;align-items:start;margin:1.5rem 0 2.5rem}
+@media (min-width:860px){.oo-grid{grid-template-columns:1fr 1fr}}
+.oo-preview{margin:0;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:1.5rem;text-align:center}
+.oo-heart{width:min(100%,300px);height:auto;display:block;margin:0 auto}
+.oo-preview .oo-metal{fill:#e6c98f;stroke:#b08d57;stroke-width:2}
+.oo-preview[data-metal="rose-gold-plated"] .oo-metal{fill:#ecc3b3;stroke:#b98572}
+.oo-preview[data-metal="silver-plated"] .oo-metal,.oo-preview[data-metal="sterling-silver"] .oo-metal{fill:#dfe1e4;stroke:#9da2a8}
+.oo-preview text{fill:rgba(60,40,20,.62)}
+.oo-preview[data-metal="silver-plated"] text,.oo-preview[data-metal="sterling-silver"] text{fill:rgba(40,44,50,.6)}
+.oo-name{font-family:"Jeweliful 1",var(--serif);font-size:30px}
+.oo-small{font-family:"Jeweliful 1",var(--serif);font-size:11px;letter-spacing:.12em}
+.oo-number{font-family:"Jeweliful 1",var(--serif);font-size:24px;letter-spacing:.04em}
+.oo-sides{display:inline-flex;gap:.4rem;margin:.8rem 0 .4rem}
+.oo-side{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:.35rem .9rem;font:inherit;color:var(--ink);cursor:pointer}
+.oo-side.is-on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.oo-form{display:grid;gap:1rem;max-width:30rem}
+.oo-form fieldset{border:1px solid var(--line);border-radius:12px;padding:.8rem 1rem;margin:0;display:grid;gap:.35rem}
+.oo-form legend{padding:0 .3rem;font-weight:600}
+.oo-field{display:grid;gap:.35rem;font-weight:600}
+.oo-field input,.oo-field select{font:inherit;font-weight:400;padding:.65rem .75rem;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)}
+.oo-check{display:flex;gap:.5rem;align-items:flex-start;font-size:.92rem}
+.oo-price{font-size:1.6rem;font-family:var(--serif);margin:0}
+.oo-next{margin:0;font-weight:600;color:var(--accent)}
+.oo-error{color:#a3122e;margin:0}
+.oo-form .btn[disabled]{opacity:.55;cursor:not-allowed}
+.oo-rules{max-width:46rem;margin-bottom:3rem}
+.oo-rules li{margin:.4rem 0}
+.oo-lookup{grid-template-columns:1fr auto;align-items:end;margin:1rem 0}
+.oo-result{font-size:1.15rem;font-weight:600;min-height:1.6em}

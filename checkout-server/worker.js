@@ -368,6 +368,12 @@ export default {
     const origin = request.headers.get("Origin") || "";
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(origin) });
     const url = new URL(request.url);
+    /* One Only (one per person, numbered): its own routes, prices and rules
+       in one-only.js; never touches cart prices or codes. */
+    if (url.pathname.startsWith("/one-only/")) {
+      const oneOnly = await import("./one-only.js");
+      return oneOnly.handleOneOnly(request, env, { json, origin, allowed: ALLOWED_ORIGINS, site: SITE, stripe });
+    }
     if (url.pathname === "/health") {
       const now = Date.now();
       const common = { ok: true, key: !!env.STRIPE_KEY, prices: true, pricing: "per-style", server_time_ms: now, mynsuLive: MYNSU_LIVE && url.searchParams.get("catalog_capability") === MYNSU_CAPABILITY, catalog_capability: MYNSU_LIVE && url.searchParams.get("catalog_capability") === MYNSU_CAPABILITY ? MYNSU_CAPABILITY : null, initials_live: true };
