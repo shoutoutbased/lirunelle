@@ -1,0 +1,32 @@
+# Lirunelle branded email lifecycle — private draft
+**Not live; do not merge or deploy as an email fix.** This draft has isolated templates, welcome-code generation/HMAC, Stripe raw-body signature verification and paid-event filter, and a mocked provider adapter. No production routes, network sends, pricing changes or DNS edits. Owner approved free Resend only on Dec 30; Google authentication deferred until owner is home.
+
+## Root cause
+The legacy promo frontend explicitly discarded signup emails and stored only local flags; the promo config is currently disabled. No branded email webhook, durable signup/consent store, or recovery worker is wired to live checkout. Stripe payment receipt and a branded order confirmation are distinct. On Dec 30, 32 expired unpaid sessions included 4 documented QA and 9 other Test/Demo-like sessions; 19 unclassified, only 9 since Dec 25 ET. None has a saved email. Do not backfill unsolicited recovery mail or call every session a customer.
+
+## Launch requirements (all must pass)
+1. Connect owner's authorized business Google account to Resend **Free**, no paid plan or overages. Verify a separate sending subdomain such as orders.lirunelle.com with the exact provider-provided DNS records. Keep root website, existing MX and authentication routing untouched. Verify DKIM/SPF and review DMARC. Do not guess DNS values. Use working owner-approved Reply-To; no spoofed From. Preserve secrets only in Worker secret bindings; never in repo, logs, or client JS.
+2. First ship **branded transactional confirmation** independent of any discount: configure a dedicated Stripe endpoint signing secret, verified raw request signatures, timestamp window, re-read the real checkout (paid/complete/USD, server-quoted amount matches, correct account/livemode, safe line item descriptions), and durable unique outbox keyed by session+message type, not only event ID. Async successful payments supported; never send for unpaid/refunded/QA. Create random public order reference mapped server-side to session, no session IDs or receipt URLs in logs. Avoid exposing supplier codes, private metadata or address. Retry with stable idempotency key within Resend's documented window; reconcile ambiguous outcomes/provider events before retry outside it. Record accepted/delivered/bounced status. No email on a browser redirect alone.
+3. Welcome offer: replace local-only signup with explicit consent, server input validation, anti-abuse/Turnstile, per-address and IP rate limit, durable record of consent source/time/policy, suppression/unsubscribe. Issue an opaque WELCOME10 code only after authoritative cost/competitor-offer validation; hold only HMAC at rest, send only after store transaction commits, allow safe reissue without user enumeration. Never say "sent" if provider rejects. Keep first-order/unique-use reservation and paid-event release/consume atomic. Checkout must bind verified code to same email, validate against historical paid identity, server pricing and exact quote, never stack (FLASH50/GIFT25/COUPLES/multi wins if better), exclude unapproved/margin-risk items and compare complete cart. Clearly disclose eligible regular-price pieces and expiry at signup, do not promise another 10% on top of current sale. Update privacy/copy, backend + frontend price parity, fail closed if provider/ledger unavailable. Existing WELCOME15 draft is not the 10% offer; do not enable it as a shortcut. Obtain verified business mailing address for marketing footer; no fabricated postal address. Use one-click unsubscribe handler and suppression before any follow-up.
+4. Cart recovery: offer optional checkout email with explicit consent **before** redirect, create encrypted/minimal durable cart record and opaque expiry-bound restore token, store no email or names in analytics/URLs, only send opted-in reminder if still unpaid and not unsubscribed, suppress on paid event, expire tokens/default retention. Reprice restored carts, no stale checkout price. No retroactive recovery from missing addresses. No email of payment info. One reminder initially, not an aggressive sequence.
+5. Shipping email: trigger only after actual supplier/carrier-confirmed shipment/tracking; one outbox key per shipment. Mixed fulfillments send distinct status, no fabricated milestones. Allowed carrier domains verified.
+6. Test using synthetic Stripe fixtures and owner-approved email only, not live customer addresses/payment. Verify owner inbox, actual sender alignment, unsubscribe, dedupe, provider suppression, error handling and age checks. Test production checkout regression via mocks without changing price. Enable each feature only when corresponding event is verified. Deploy Worker first with explicit feature flags and secrets, then frontend once capability is live. Roll back flags if any email issue. No external customer sends until tested.
+
+## Proposed storage (private D1/DO or equivalent)
+- Consent records keyed by HMAC normalized email identity, address encrypted, consent scopes/timestamp/source/version, unsubscribed at, retention expiry. No plaintext in logs.
+- Welcome codes keyed by HMAC; member key, valid_from/expires_at, status issued/reserved/consumed; atomic reservation with exact quote/session and expiry, one active code per member.
+- Verified paid orders with unique session ID, private event ID, public order ref, paid amount and status, minimal recipient; never use unverified client data as authority.
+- Outbox unique logical message key (order confirmation session, welcome issuance, cart reminder token, shipment ID), provider acceptance ID, attempt timestamps and final result. Durable atomic claim; handle eventual provider acceptance vs delivered separately. Maintain dedupe even after provider idempotency TTL.
+- Checkout cart recovery consent and opaque restore token, expiry/last activity, paid/unsubscribed flags, encrypted required selections; no raw PII in links.
+
+## Public documentation
+- https://resend.com/docs/api-reference/emails/send-email
+- https://resend.com/docs/dashboard/domains/introduction
+- https://resend.com/pricing
+- https://docs.stripe.com/webhooks
+- https://docs.stripe.com/payments/checkout/abandoned-carts
+- https://docs.stripe.com/receipts
+
+## Local test
+`node --test checkout-server/email-lifecycle.test.mjs`
+The fixtures do not contact Stripe or Resend. Passing this isolated test does not mean the sender is connected or production emails work.
