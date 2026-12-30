@@ -748,7 +748,7 @@ function stoneMaterial() {
   m.onBeforeCompile = function (sh) {
     sh.fragmentShader = sh.fragmentShader.replace("#include <opaque_fragment>",
       "float lum = dot(outgoingLight, vec3(0.299, 0.587, 0.114));\n" +
-      "outgoingLight = outgoingLight * (0.35 + 1.9 * smoothstep(0.32, 1.25, lum));\n" +
+      "outgoingLight = outgoingLight * (0.22 + 1.5 * smoothstep(0.42, 1.5, lum));\n" +
       "float fire = fract(sin(dot(floor(normal * 9.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);\n" +
       "outgoingLight *= mix(vec3(1.06, 0.98, 0.9), vec3(0.9, 0.98, 1.08), fire);\n" +
       "#include <opaque_fragment>");
@@ -757,20 +757,27 @@ function stoneMaterial() {
   return m;
 }
 
-/* A faceted stone cut to any outline (points round the girdle, in mm):
-   a flat table, star and girdle facets above, a pointed pavilion below. */
+/* A faceted stone cut to any outline (points round the girdle, in mm), like
+   a brilliant: a small table, a ring of star facets, upper girdle facets
+   down to the girdle, and a pointed pavilion behind. */
 function cutStone(outline, size) {
-  var v = [], n = outline.length, i, crown = size * 0.3, deep = -size * 0.48;
+  var v = [], n = outline.length, i, crown = size * 0.32, deep = -size * 0.46;
   function tri(a, b, c) { v.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]); }
   function at(p, k, z) { return [p.x * k, p.y * k, z]; }
   for (i = 0; i < n; i++) {
     var p = outline[i], q = outline[(i + 1) % n];
     var mid = new THREE.Vector2((p.x + q.x) / 2, (p.y + q.y) / 2);
-    var t0 = at(p, 0.56, crown), t1 = at(q, 0.56, crown), star = at(mid, 0.84, crown * 0.55);
-    var g0 = at(p, 1, 0), g1 = at(q, 1, 0), low = at(mid, 0.5, deep * 0.55);
-    tri([0, 0, crown], t0, t1);
-    tri(t0, star, t1); tri(t0, g0, star); tri(star, g1, t1); tri(g0, g1, star);
-    tri(g0, low, g1); tri(g0, [0, 0, deep], low); tri(low, [0, 0, deep], g1);
+    var t0 = at(p, 0.46, crown), t1 = at(q, 0.46, crown);
+    var star = at(mid, 0.7, crown * 0.74);
+    var u0 = at(p, 0.86, crown * 0.36), u1 = at(q, 0.86, crown * 0.36), um = at(mid, 0.93, crown * 0.18);
+    var g0 = at(p, 1, 0), g1 = at(q, 1, 0), gm = at(mid, 1, 0), low = at(mid, 0.52, deep * 0.5);
+    tri([0, 0, crown], t0, t1);              /* table */
+    tri(t0, star, t1);                       /* star facet */
+    tri(t0, u0, star); tri(star, u1, t1);    /* kite (main) facets */
+    tri(u0, um, star); tri(star, um, u1);    /* upper girdle facets */
+    tri(u0, g0, um); tri(um, g0, gm); tri(um, gm, g1); tri(um, g1, u1);
+    tri(g0, low, gm); tri(gm, low, g1);      /* pavilion */
+    tri(g0, [0, 0, deep], low); tri(low, [0, 0, deep], g1);
   }
   var geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
@@ -879,6 +886,12 @@ function buildGem(state, spec, group, body, metal) {
   if (d === "truelove") {
     var hw = 8, ho = heartOutline(hw, hw);
     setStone(body, metal, stone, ho, hw, 0, 0, 0.5, pick(ho, [0, 4, 8, 12, 16, 20]));
+    /* the fine wire that circles the stone, as in the supplier's photo */
+    var orbit = new THREE.Mesh(new THREE.TorusGeometry(hw * 0.6, 0.16, 10, 72), metal);
+    orbit.scale.set(1.12, 1, 1);
+    orbit.rotation.set(1.22, 0, -0.12);
+    orbit.position.set(0, -hw * 0.12, 0.45);
+    body.add(orbit);
     top = bailTab(body, metal, hw / 2 + 0.9, 1);
   } else if (d === "romantic-token") {
     var size = CARAT_MM[state.carat] || 8, ro = roundOutline(size, 16);
