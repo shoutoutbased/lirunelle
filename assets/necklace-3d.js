@@ -751,9 +751,10 @@ function stoneMaterial(small) {
       (small ? "outgoingLight = outgoingLight * (0.75 + 0.9 * smoothstep(0.3, 1.2, lum));\n" : "outgoingLight = outgoingLight * (0.22 + 1.5 * smoothstep(0.42, 1.5, lum));\n") +
       "float fire = fract(sin(dot(floor(normal * 9.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);\n" +
       "outgoingLight *= mix(vec3(1.06, 0.98, 0.9), vec3(0.9, 0.98, 1.08), fire);\n" +
+      "outgoingLight = mix(outgoingLight, max(outgoingLight, vec3(0.6)), smoothstep(0.9, 0.99, normal.z));\n" +
       "#include <opaque_fragment>");
   };
-  m.customProgramCacheKey = function () { return small ? "lirunelle-pave-1" : "lirunelle-brilliant-1"; };
+  m.customProgramCacheKey = function () { return small ? "lirunelle-pave-2" : "lirunelle-brilliant-2"; };
   return m;
 }
 
