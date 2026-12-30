@@ -179,7 +179,7 @@ function start() {
   }
   function drawLook(flourish) {
     var l = lookNow();
-    if (isMynsu(l.style)) { stageBox.style.display = "none"; return; }
+    /* moissanite pieces show their 3D model too, like every other piece */
     stageBox.style.display = "";
     if (stage) stage.set(l, flourish);
     else showFallback(stageBox, l.style);
