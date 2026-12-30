@@ -952,7 +952,7 @@ function buildGem(state, spec, group, body, metal) {
       body.add(bezel);
     });
     var lho = heartOutline(5.6, 5.6);
-    setStone(body, metal, stone, lho, 5.6, 2.6, -1.4, 0.5, pick(lho, [0, 8, 16]), -0.35);
+    setStone(body, metal, stone, lho, 5.6, 3.0, -3.3, 0.5, pick(lho, [0, 8, 16]), -0.3);
     body = outer;
     top = bailTab(body, metal, 8.6 * (spec.scale || 1), 1);
   }
