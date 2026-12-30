@@ -1,6 +1,8 @@
 -- Draft migration. Apply only to a new private, dedicated D1 database after review.
 CREATE TABLE IF NOT EXISTS order_mail (
   mail_key TEXT PRIMARY KEY NOT NULL,
+  public_reference TEXT NOT NULL UNIQUE,
+  encrypted_session TEXT NOT NULL,
   encrypted_payload TEXT,
   state TEXT NOT NULL CHECK(state IN ('pending','sending','accepted','review')),
   created_ms INTEGER NOT NULL,
