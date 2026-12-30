@@ -895,8 +895,9 @@ function buildGem(state, spec, group, body, metal) {
     body.add(orbit);
     top = bailTab(body, metal, hw / 2 + 0.9, 1);
   } else if (d === "romantic-token") {
-    var size = CARAT_MM[state.carat] || 8, ro = roundOutline(size, 16);
-    setStone(body, metal, stone, ro, size, 0, 0, 0.5, pick(ro, [2, 6, 10, 14]));
+    /* six claws, as in the supplier's photo */
+    var size = CARAT_MM[state.carat] || 8, ro = roundOutline(size, 18);
+    setStone(body, metal, stone, ro, size, 0, 0, 0.5, pick(ro, [0, 3, 6, 9, 12, 15]));
     top = bailTab(body, metal, size / 2 + 0.9, 1);
   } else if (d === "endear") {
     openHeart(body, metal, pave, spec.w, spec.h, 2.0, t, 0.6);
