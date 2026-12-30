@@ -57,7 +57,7 @@ export function welcomeEmail({code,expiresAt,consented,unsubscribeUrl,mailingAdd
 }
 export function orderConfirmation({reference,amountCents,items}) {
   const ref=orderRef(reference), total=amount(amountCents), products=detailLines(items);
-  return message({subject:"Your Lirunelle order is confirmed | "+ref,lines:["Thank you for choosing Lirunelle. We've received your payment and confirmed your order.","Order "+ref,...products,"Total paid: "+total,"Personalized pieces are made to order. Ready-to-ship pieces can arrive separately. We'll email you when tracking is available."],cta:{label:"Questions about your order?",url:SITE+"/contact.html"}});
+  return message({subject:"Your Lirunelle order is confirmed | "+ref,lines:["Thank you for choosing Lirunelle. We've received your payment and confirmed your order.","Order "+ref,...products,"Total paid: "+total,"Personalized pieces are made to order. Ready-to-ship pieces can arrive separately."],cta:{label:"Questions about your order?",url:SITE+"/contact.html"}});
 }
 export function cartReminder({consented,unsubscribeUrl,mailingAddress,restoreUrl}) {
   const m=marketing({consented,unsubscribeUrl,mailingAddress});
