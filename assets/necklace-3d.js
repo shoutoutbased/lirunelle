@@ -740,11 +740,21 @@ function finishSideCutout(state, spec, group, body, metal, made) {
 var CARAT_MM = { "1": 6.5, "2": 8, "3": 9 };
 
 function stoneMaterial() {
-  return new THREE.MeshPhysicalMaterial({
-    color: 0xffffff, metalness: 0.12, roughness: 0, clearcoat: 1, clearcoatRoughness: 0,
-    envMapIntensity: 1.9, flatShading: true, side: THREE.DoubleSide,
-    iridescence: 0.55, iridescenceIOR: 1.9, iridescenceThicknessRange: [180, 620]
-  });
+  /* A brilliant reads as a mosaic of bright and dark facets with a little
+     fire, not as white glass: each flat facet is a perfect mirror of the
+     light tent, the light is pushed toward black and white, and a faint
+     warm or cool tint changes from facet to facet. */
+  var m = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 1, roughness: 0.02, envMapIntensity: 2.4, flatShading: true });
+  m.onBeforeCompile = function (sh) {
+    sh.fragmentShader = sh.fragmentShader.replace("#include <opaque_fragment>",
+      "float lum = dot(outgoingLight, vec3(0.299, 0.587, 0.114));\n" +
+      "outgoingLight = outgoingLight * (0.35 + 1.9 * smoothstep(0.32, 1.25, lum));\n" +
+      "float fire = fract(sin(dot(floor(normal * 9.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);\n" +
+      "outgoingLight *= mix(vec3(1.06, 0.98, 0.9), vec3(0.9, 0.98, 1.08), fire);\n" +
+      "#include <opaque_fragment>");
+  };
+  m.customProgramCacheKey = function () { return "lirunelle-brilliant-1"; };
+  return m;
 }
 
 /* A faceted stone cut to any outline (points round the girdle, in mm):
@@ -779,12 +789,13 @@ function heartOutline(w, h) { return heartShape(w, h).getSpacedPoints(24).slice(
 function claws(group, metal, at, size, x, y, z) {
   at.forEach(function (p) {
     var dir = new THREE.Vector2(p.x, p.y).normalize();
-    var post = new THREE.Mesh(new THREE.CylinderGeometry(size * 0.05, size * 0.06, size * 0.36, 10), metal);
+    var post = new THREE.Mesh(new THREE.CylinderGeometry(size * 0.032, size * 0.04, size * 0.36, 10), metal);
     post.rotation.x = Math.PI / 2;
     post.position.set(x + p.x * 0.99, y + p.y * 0.99, z - size * 0.06);
     group.add(post);
-    var tip = new THREE.Mesh(new THREE.SphereGeometry(size * 0.075, 12, 8), metal);
-    tip.position.set(x + p.x * 0.95, y + p.y * 0.95, z + size * 0.1);
+    var tip = new THREE.Mesh(new THREE.SphereGeometry(size * 0.048, 12, 8), metal);
+    tip.scale.set(1, 1, 0.7);
+    tip.position.set(x + p.x * 0.97, y + p.y * 0.97, z + size * 0.07);
     group.add(tip);
   });
 }
@@ -835,9 +846,9 @@ function openHeart(group, metal, stone, w, h, band, t, gemR) {
 
 /* A small loop on top of a stone piece for the chain ring. */
 function bailTab(body, metal, y, t) {
-  var tab = roundedRect(2.3, 3.2, 1.15);
-  addHole(tab, 0, 0.45, 0.6);
-  var m = new THREE.Mesh(plateBody(tab, t), metal);
+  var tab = roundedRect(1.7, 2.6, 0.85);
+  addHole(tab, 0, 0.4, 0.5);
+  var m = new THREE.Mesh(plateBody(tab, Math.min(t, 0.7)), metal);
   m.position.set(0, y, -0.4);
   body.add(m);
   return y + 0.45;
