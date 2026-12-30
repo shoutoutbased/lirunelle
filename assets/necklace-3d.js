@@ -887,8 +887,8 @@ function buildGem(state, spec, group, body, metal) {
     var hw = 8, ho = heartOutline(hw, hw);
     setStone(body, metal, stone, ho, hw, 0, 0, 0.5, pick(ho, [0, 4, 8, 12, 16, 20]));
     /* the fine wire that circles the stone, as in the supplier's photo */
-    var orbit = new THREE.Mesh(new THREE.TorusGeometry(hw * 0.6, 0.16, 10, 72), metal);
-    orbit.scale.set(1.12, 1, 1);
+    var orbit = new THREE.Mesh(new THREE.TorusGeometry(hw * 0.52, 0.15, 10, 72), metal);
+    orbit.scale.set(1.04, 1, 1);
     orbit.rotation.set(1.22, 0, -0.12);
     orbit.position.set(0, -hw * 0.12, 0.45);
     body.add(orbit);
