@@ -739,7 +739,7 @@ function finishSideCutout(state, spec, group, body, metal, made) {
      2 ct (8 mm) or 3 ct (9 mm). */
 var CARAT_MM = { "1": 6.5, "2": 8, "3": 9 };
 
-function stoneMaterial() {
+function stoneMaterial(small) {
   /* A brilliant reads as a mosaic of bright and dark facets with a little
      fire, not as white glass: each flat facet is a perfect mirror of the
      light tent, the light is pushed toward black and white, and a faint
@@ -748,12 +748,12 @@ function stoneMaterial() {
   m.onBeforeCompile = function (sh) {
     sh.fragmentShader = sh.fragmentShader.replace("#include <opaque_fragment>",
       "float lum = dot(outgoingLight, vec3(0.299, 0.587, 0.114));\n" +
-      "outgoingLight = outgoingLight * (0.22 + 1.5 * smoothstep(0.42, 1.5, lum));\n" +
+      (small ? "outgoingLight = outgoingLight * (0.75 + 0.9 * smoothstep(0.3, 1.2, lum));\n" : "outgoingLight = outgoingLight * (0.22 + 1.5 * smoothstep(0.42, 1.5, lum));\n") +
       "float fire = fract(sin(dot(floor(normal * 9.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);\n" +
       "outgoingLight *= mix(vec3(1.06, 0.98, 0.9), vec3(0.9, 0.98, 1.08), fire);\n" +
       "#include <opaque_fragment>");
   };
-  m.customProgramCacheKey = function () { return "lirunelle-brilliant-1"; };
+  m.customProgramCacheKey = function () { return small ? "lirunelle-pave-1" : "lirunelle-brilliant-1"; };
   return m;
 }
 
@@ -882,7 +882,7 @@ function crescentShape(R, r, off) {
 }
 
 function buildGem(state, spec, group, body, metal) {
-  var stone = stoneMaterial(), t = spec.t, d = spec.design, holes = [], top = 0;
+  var stone = stoneMaterial(), pave = stoneMaterial(true), t = spec.t, d = spec.design, holes = [], top = 0;
   if (d === "truelove") {
     var hw = 8, ho = heartOutline(hw, hw);
     setStone(body, metal, stone, ho, hw, 0, 0, 0.5, pick(ho, [0, 4, 8, 12, 16, 20]));
@@ -898,16 +898,16 @@ function buildGem(state, spec, group, body, metal) {
     setStone(body, metal, stone, ro, size, 0, 0, 0.5, pick(ro, [2, 6, 10, 14]));
     top = bailTab(body, metal, size / 2 + 0.9, 1);
   } else if (d === "endear") {
-    openHeart(body, metal, stone, spec.w, spec.h, 2.0, t, 0.6);
+    openHeart(body, metal, pave, spec.w, spec.h, 2.0, t, 0.6);
     top = spec.h * 0.32;
     centreHang(group, state, metal, top - 0.4, top + 1.2, false);
   } else if (d === "inseparabile") {
-    openHeart(body, metal, stone, spec.w, spec.h, 1.8, t, 0.55);
+    openHeart(body, metal, pave, spec.w, spec.h, 1.8, t, 0.55);
     var so = heartOutline(8, 8);
     setStone(body, metal, stone, so, 8, 2.9, -2.7, t / 2 + 1.1, pick(so, [0, 8, 16]), -0.28);
     holes = [{ x: -spec.w * 0.36, y: spec.h * 0.3, side: -1 }, { x: spec.w * 0.36, y: spec.h * 0.3, side: 1 }];
   } else if (d === "heaven") {
-    openHeart(body, metal, stone, 12, 11, 1.5, t, 0.48);
+    openHeart(body, metal, pave, 12, 11, 1.5, t, 0.48);
     [-1, 1].forEach(function (side) {
       var wing = new THREE.Mesh(plateBody(wingShape(side), 1.1), metal);
       wing.position.set(side * 5.4, 0.6, -0.15);
@@ -925,12 +925,12 @@ function buildGem(state, spec, group, body, metal) {
     body.add(new THREE.Mesh(plateBody(moon, t), metal));
     var mid = [], k;
     for (k = 0; k < 21; k++) { var a = 1.3 + (Math.PI * 2 - 2.6) * k / 20; mid.push(new THREE.Vector2(Math.cos(a) * 7.15, Math.sin(a) * 7.15)); }
-    var g = cutStone(roundOutline(1.2, 8), 1.2), inst = new THREE.InstancedMesh(g, stone, mid.length), mm = new THREE.Matrix4();
+    var g = cutStone(roundOutline(1.2, 8), 1.2), inst = new THREE.InstancedMesh(g, pave, mid.length), mm = new THREE.Matrix4();
     mid.forEach(function (p, i) { mm.makeTranslation(p.x, p.y, t / 2 + 0.02); inst.setMatrixAt(i, mm); });
     inst.instanceMatrix.needsUpdate = true;
     body.add(inst);
     var little = new THREE.Group();
-    openHeart(little, metal, stone, 6, 5.5, 1.3, t, 0.42);
+    openHeart(little, metal, pave, 6, 5.5, 1.3, t, 0.42);
     little.position.set(2.3, -2.6, 0.25);
     little.rotation.z = 0.32;
     body.add(little);
