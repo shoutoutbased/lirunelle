@@ -922,19 +922,37 @@ function buildGem(state, spec, group, body, metal) {
     moonG.scale.setScalar(spec.scale || 1);
     body.add(moonG);
     body = moonG;
-    var moon = crescentShape(8, 6.4, 3.2);
-    body.add(new THREE.Mesh(plateBody(moon, t), metal));
-    var mid = [], k;
-    for (k = 0; k < 21; k++) { var a = 1.3 + (Math.PI * 2 - 2.6) * k / 20; mid.push(new THREE.Vector2(Math.cos(a) * 7.15, Math.sin(a) * 7.15)); }
-    var g = cutStone(roundOutline(1.2, 8), 1.2), inst = new THREE.InstancedMesh(g, pave, mid.length), mm = new THREE.Matrix4();
-    mid.forEach(function (p, i) { mm.makeTranslation(p.x, p.y, t / 2 + 0.02); inst.setMatrixAt(i, mm); });
-    inst.instanceMatrix.needsUpdate = true;
-    body.add(inst);
-    var little = new THREE.Group();
-    openHeart(little, metal, pave, 6, 5.5, 1.3, t, 0.42);
-    little.position.set(2.3, -2.6, 0.25);
-    little.rotation.z = 0.32;
-    body.add(little);
+    /* an open crescent of fine wires, woven, with round stones in bezels
+       along it and a heart-cut stone resting in its mouth */
+    var R = 8, r = 6.4, off = 3.2, cx0 = (R * R - r * r + off * off) / (2 * off), cy0 = Math.sqrt(R * R - cx0 * cx0);
+    var a0 = Math.atan2(cy0, cx0), b0 = Math.atan2(cy0, cx0 - off);
+    function outerAt(u) { var a = a0 + (Math.PI * 2 - 2 * a0) * u; return new THREE.Vector3(Math.cos(a) * R, Math.sin(a) * R, 0); }
+    function innerAt(u) { var b = b0 + (Math.PI * 2 - 2 * b0) * u; return new THREE.Vector3(off + Math.cos(b) * r, Math.sin(b) * r, 0); }
+    function wire(fn, rad) {
+      var pts = [], k;
+      for (k = 0; k <= 80; k++) pts.push(fn(k / 80));
+      body.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 160, rad, 8, false), metal));
+    }
+    wire(outerAt, 0.34);
+    wire(innerAt, 0.3);
+    [0, Math.PI].forEach(function (phase) {
+      wire(function (u) {
+        var o = outerAt(u), n = innerAt(u), w = 0.5 + 0.38 * Math.sin(u * Math.PI * 7 + phase);
+        return new THREE.Vector3(o.x + (n.x - o.x) * w, o.y + (n.y - o.y) * w, 0.12 * Math.cos(u * Math.PI * 7 + phase));
+      }, 0.2);
+    });
+    var bezelGeo = new THREE.TorusGeometry(0.98, 0.16, 8, 28);
+    [0.1, 0.22, 0.36, 0.5, 0.64, 0.78, 0.9].forEach(function (u) {
+      var o = outerAt(u), n = innerAt(u), x = (o.x + n.x) / 2, y = (o.y + n.y) / 2;
+      var gemS = new THREE.Mesh(cutStone(roundOutline(1.7, 12), 1.7), pave);
+      gemS.position.set(x, y, 0.42);
+      body.add(gemS);
+      var bezel = new THREE.Mesh(bezelGeo, metal);
+      bezel.position.set(x, y, 0.42);
+      body.add(bezel);
+    });
+    var lho = heartOutline(5.6, 5.6);
+    setStone(body, metal, stone, lho, 5.6, 2.6, -1.4, 0.5, pick(lho, [0, 8, 16]), -0.35);
     body = outer;
     top = bailTab(body, metal, 8.6 * (spec.scale || 1), 1);
   }
