@@ -16,7 +16,8 @@
     ".hebrew-translate label{color:inherit}" +
     ".hebrew-translate input{width:100%;border:0;border-radius:18px;background:#fff;box-shadow:inset 0 0 0 1px rgba(28,25,23,.18);padding:1rem 1.2rem;font:inherit;font-size:1.25rem;letter-spacing:.02em;color:inherit}" +
     ".hebrew-translate input:focus{outline:2px solid currentColor;outline-offset:0}" +
-    ".hebrew-translate-help{margin:0;font-size:.88rem;line-height:1.4;color:inherit;opacity:.78}";
+    ".hebrew-translate-help{margin:0;font-size:.88rem;line-height:1.4;color:inherit;opacity:.78}" +
+    ".hebrew-spelling-help{display:inline-block;margin:.45rem 0 0;font-weight:600;text-decoration:underline;text-underline-offset:.16em;color:inherit;padding:.4rem 0}.hebrew-spelling-help:focus-visible{outline:2px solid currentColor;outline-offset:3px}";
   function addStyle() {
     if (document.getElementById("hebrew-input-css")) return;
     var st = document.createElement("style"); st.id = "hebrew-input-css"; st.textContent = CSS;
@@ -225,7 +226,9 @@
     heb.placeholder = "שם בעברית";
     var help = document.createElement("p");
     help.className = "hebrew-translate-help";
+    help.id = id + "-help";
     help.setAttribute("aria-live", "polite");
+    heb.setAttribute("aria-describedby", help.id);
     box.appendChild(lab); box.appendChild(heb); box.appendChild(help);
 
     var anchor = opts.after || source;
@@ -240,10 +243,17 @@
       heb.value = transliterate(source.value);
     }
     function syncHebrew() {
-      help.textContent = "Review the suggested Hebrew spelling; you can edit it. " + guidance(heb.value);
-      if (heb.value && !valid(heb.value)) {
-        help.textContent += " The preview shows an example until corrected. ";
-        var contact = document.createElement("a"); contact.href = "/contact.html"; contact.textContent = "Contact us"; help.appendChild(contact);
+      var blocked = !!heb.value && !valid(heb.value);
+      var suggested = !edited && /^[A-Za-z]+(?:[ -][A-Za-z]+)*(?![\s\S])/.test(source.value);
+      var unconfirmedMark = /[\u05F3\u05F4'\u2019]/.test(heb.value);
+      if (blocked && suggested && unconfirmedMark) {
+        help.textContent = "Our suggested spelling includes a punctuation mark the workshop has not confirmed it can cut. We have kept the spelling unchanged. If you already know a supported spelling, edit it above; otherwise, ask us before ordering. ";
+      } else {
+        help.textContent = "Review the exact Hebrew spelling; you can edit it. " + guidance(heb.value);
+      }
+      if (blocked) {
+        help.textContent += " The preview shows an example until the spelling is supported. ";
+        var contact = document.createElement("a"); contact.href = "/contact.html"; contact.textContent = "Ask us about Hebrew spelling"; contact.className = "hebrew-spelling-help"; help.appendChild(contact);
       }
       heb.setAttribute("aria-invalid", String(!!heb.value && !valid(heb.value)));
       if (opts.onChange) opts.onChange(only(heb.value), source.value);
