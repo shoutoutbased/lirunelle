@@ -27,7 +27,7 @@
 <link rel="stylesheet" href="assets/promo.css">
 <link rel="stylesheet" href="assets/maison.css?v=guided-compact3">
 <script src="assets/pixels.js?v=2027-consent-tracking1"></script>
-<script src="assets/site.js?v=2027-v6-integrity-guide2"></script>
+<script src="assets/site.js?v=2027-picture-quote1"></script>
 <script src="assets/pricing-config.js?v=2027-valentine-v7"></script>
 <script src="assets/sale-prices.js?v=2027-valentine-v7"></script>
 <script src="assets/promo-config.js?v=3"></script>
@@ -64,7 +64,7 @@
     <h1>Send a picture or design</h1>
   </div>
   <section class="upload-card">
-    <p>Choose a picture or design for a custom engraved pendant, then email it to us and we'll reply about engraving it on one of our pendant shapes. It's engraved on the pendant, not cut into a new shape.</p>
+    <p>Choose a picture or design to preview here, then email it to us for a quote. We’ll reply about engraving it on one of our pendant shapes. It’s engraved on the pendant, not cut into a new shape.</p>
     <form data-draft-form data-upload-form>
       <div class="dropzone" data-dropzone>
         <input id="design-file" class="dropzone-input" type="file" aria-label="Choose a picture" accept="image/png,image/jpeg,image/webp,image/heic,image/svg+xml" data-upload-input>
@@ -92,8 +92,10 @@
         <label for="upload-note">Note, optional</label>
         <input id="upload-note" type="text" maxlength="80" placeholder="What should be engraved">
       </div>
-      <button class="btn btn-primary" type="submit" style="margin-top:1rem" data-upload-submit disabled>Email this picture</button>
-      <p class="small" data-form-note hidden>Your email app opens with a message to us. Attach the same picture there and send it, and we'll reply about your pendant. Nothing is ordered until you pay.</p>
+      <p id="picture-quote-instructions" class="small" style="margin-top:1rem">Attach your picture in your email app before sending. Your file is not uploaded here. This is a quote request, not an order.</p>
+      <p class="small">Email us at <a href="mailto:josh@launchharbor.co">josh@launchharbor.co</a> if you prefer to start the draft yourself.</p>
+      <button class="btn btn-primary" type="submit" style="margin-top:1rem" data-upload-submit aria-describedby="picture-quote-instructions" disabled>Open email draft</button>
+      <p class="small" data-form-note role="status" hidden>When your email app opens, attach the picture manually, then send your message. If it doesn’t open, copy the email address above and create a new message.</p>
     </form>
   </section>
 </main>
